@@ -96,6 +96,7 @@ describe("createSave", () => {
     expect(state.visited.has(expected.startArticle.ordinal)).toBe(true);
     expect(state.expanded.count).toBe(0);
     expect(state.automation.bots).toEqual([{ source: NO_SOURCE, cursor: 0 }]);
+    expect(state.rooms.general.showAutos).toBe(true);
     expect(state.game).toMatchObject({ knowledge: 1, autos: 0, history: [], nextSeq: 1 });
   });
 });
@@ -125,6 +126,7 @@ describe("encodeSave and decodeSave", () => {
     const state = playedState();
     state.rooms.general.newlyUnlocked = true;
     state.rooms.general.hasAutoActivity = true;
+    state.rooms.general.showAutos = false;
     state.game.hasLeftGeneralRoom = true;
     state.game.doorUnlocked = true;
     state.game.doorHintPurchased = true;
@@ -147,6 +149,7 @@ describe("encodeSave and decodeSave", () => {
     const decoded = decodeSave(encodeSave(state));
     expect(decoded.rooms.general.newlyUnlocked).toBe(true);
     expect(decoded.rooms.general.hasAutoActivity).toBe(true);
+    expect(decoded.rooms.general.showAutos).toBe(false);
     expect(decoded.game.hasLeftGeneralRoom).toBe(true);
     expect(decoded.game.doorUnlocked).toBe(true);
     expect(decoded.game.doorHintPurchased).toBe(true);
@@ -170,6 +173,12 @@ describe("encodeSave and decodeSave", () => {
       label: "Video games",
     });
     expect(decoded.game.history[0].alreadyOpened).toBe(true);
+  });
+
+  it("shows automated history by default in older saves", () => {
+    const record = encodeSave(playedState());
+    delete record.rooms.general.showAutos;
+    expect(decodeSave(record).rooms.general.showAutos).toBe(true);
   });
 
   it("produces records that do not alias live state", () => {

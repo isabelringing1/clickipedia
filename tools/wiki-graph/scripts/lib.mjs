@@ -60,6 +60,8 @@ export function objectHeaders(key) {
   let contentType;
   if (key.endsWith(".json")) {
     contentType = "application/json";
+  } else if (key.endsWith(".jsonl")) {
+    contentType = "application/x-ndjson";
   } else if (key.endsWith(".bin")) {
     contentType = "application/octet-stream";
   } else {
@@ -68,7 +70,17 @@ export function objectHeaders(key) {
   if (key === LATEST_KEY) {
     return { contentType, cacheControl: LATEST_CACHE_CONTROL };
   }
+  if (/^topic-revisions\/[A-Za-z0-9_-]{1,64}\/latest\.json$/.test(key)) {
+    return { contentType, cacheControl: LATEST_CACHE_CONTROL };
+  }
   if (/^snapshots\/[A-Za-z0-9_-]{1,64}\/.+/.test(key)) {
+    return { contentType, cacheControl: IMMUTABLE_CACHE_CONTROL };
+  }
+  if (
+    /^topic-revisions\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}\/.+/.test(
+      key,
+    )
+  ) {
     return { contentType, cacheControl: IMMUTABLE_CACHE_CONTROL };
   }
   throw new UsageError(`"${key}" is not part of the published layout.`);

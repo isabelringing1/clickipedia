@@ -11,14 +11,20 @@
     {
       "table": "page",
       "file": "tinywiki-20260101-page.sql",
-      "bytes": 4030,
-      "sha1": "1e1a08459a9072fa9f69bcbf5c75545807c4d7f3"
+      "bytes": 4306,
+      "sha1": "b97de43556dbb9f593b88573cfd9436ff1c19246"
     },
     {
       "table": "redirect",
       "file": "tinywiki-20260101-redirect.sql",
       "bytes": 1474,
       "sha1": "3ba0693dc32263548b979bdd7db4d79ce7c287b0"
+    },
+    {
+      "table": "categorylinks",
+      "file": "tinywiki-20260101-categorylinks.sql",
+      "bytes": 1003,
+      "sha1": "d09337abf8a965c89bb9902c1d33f6e528c6e513"
     },
     {
       "table": "linktarget",
@@ -77,7 +83,7 @@
     "index": {
       "path": "topics/index.bin",
       "bytes": 160,
-      "sha256": "8515fcc6233a7a145382ce82c1b45d05960fdfb7fc55374171336eb775409d1f"
+      "sha256": "7ed7b8dfefcf48cf0712e255185de71354092a582ac3dfd3afac49595015aa19"
     },
     "catalog": [
       {
@@ -156,7 +162,7 @@
         "id": "software",
         "label": "Software",
         "bit": 12,
-        "count": 0
+        "count": 1
       },
       {
         "id": "television",
@@ -414,7 +420,7 @@
         "id": "computing",
         "label": "Computing",
         "bit": 55,
-        "count": 2
+        "count": 3
       },
       {
         "id": "earth-and-environment",
@@ -498,6 +504,26 @@
       "path": "reports/isolated.bin",
       "bytes": 4,
       "sha256": "7aa8ca4a02506da9133d8f889678b76f716ce45d02e22fdb7b70a15e56a0eff8"
+    },
+    "topicAudit": {
+      "path": "reports/topic-audit.json",
+      "bytes": 2385,
+      "sha256": "ed1764396ab47b4aa022531eaf91c52719121a380af074b61d5ecf0c419e8f67"
+    },
+    "topicEvidence": {
+      "path": "reports/topic-evidence.jsonl",
+      "bytes": 2242,
+      "sha256": "1504a75f1b10dac8beab0c5e0dbcbc9128608ed1a50a218a5e88bbd170231737"
+    },
+    "topicGoldenSet": {
+      "path": "reports/topic-golden-set.json",
+      "bytes": 277,
+      "sha256": "a82bad66aaf6f0d40adcc1021104592c4b974c35fbb98c731bbc7105229d08c7"
+    },
+    "topicReviewSample": {
+      "path": "reports/topic-review-sample.json",
+      "bytes": 1928,
+      "sha256": "facbd0b78a207d6cfd41d88b6c4d3820ecaee4d7e6b94d6573113cf74f5aeb41"
     },
     "unreachableFromStart": {
       "path": "reports/unreachable-from-start.bin",

@@ -3,6 +3,13 @@
   "wiki": "enwiki",
   "dumpDate": "20261001",
   "files": {
+    "categorylinks": {
+      "file": "enwiki-20261001-categorylinks.sql.gz",
+      "url": "https://dumps.wikimedia.org/enwiki/20261001/enwiki-20261001-categorylinks.sql.gz",
+      "bytes": 2549901446,
+      "sha1": "2f3a6a42ea5ed05e9a871c0decc0576d7b4d3dec",
+      "md5": "e9f168c00c5f076fef0a5fabae85d8b0"
+    },
     "linktarget": {
       "file": "enwiki-20261001-linktarget.sql.gz",
       "url": "https://dumps.wikimedia.org/enwiki/20261001/enwiki-20261001-linktarget.sql.gz",

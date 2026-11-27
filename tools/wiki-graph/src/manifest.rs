@@ -16,8 +16,14 @@ pub const MANIFEST_FILE: &str = "manifest.json";
 pub const LATEST_FILE: &str = "latest.json";
 pub const SNAPSHOTS_DIR: &str = "snapshots";
 
-/// The four tables the builder needs, in processing order.
-pub const TABLES: [&str; 4] = ["page", "redirect", "linktarget", "pagelinks"];
+/// SQL tables the builder needs, in processing order.
+pub const TABLES: [&str; 5] = [
+    "page",
+    "redirect",
+    "categorylinks",
+    "linktarget",
+    "pagelinks",
+];
 
 /// Exact inputs for one snapshot, written by `resolve` and committed to Git.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]

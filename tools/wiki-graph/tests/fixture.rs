@@ -122,7 +122,7 @@ fn fixture_builds_the_expected_graph() {
         manifest.titles.bucket_count as u64,
         expected["format"]["titleBuckets"].as_u64().unwrap()
     );
-    assert_eq!(manifest.sources.len(), 5);
+    assert_eq!(manifest.sources.len(), 6);
     assert_eq!(manifest.topics.catalog.len(), 64);
     assert_eq!(manifest.topics.classified_articles, 9);
     assert_eq!(manifest.topics.threshold.value, 600_000);
@@ -149,6 +149,14 @@ fn fixture_builds_the_expected_graph() {
     }
     assert_eq!(reader.topic_mask(0).unwrap(), (1u64 << 14) | (1u64 << 55));
     assert_eq!(reader.topic_mask(5).unwrap(), 3);
+    assert_eq!(
+        reader.topic_mask(2).unwrap(),
+        (1u64 << 5) | (1u64 << 12)
+    ); // model literature + category software
+    assert_eq!(
+        reader.topic_mask(8).unwrap(),
+        (1u64 << 47) | (1u64 << 55)
+    ); // model history + category computing
     assert_eq!(reader.topic_mask(7).unwrap(), 0);
     assert_eq!(reader.topic_mask(9).unwrap(), (1u64 << 47) | (1u64 << 63));
     assert!(reader.article(manifest.counts.articles).is_err());
@@ -541,8 +549,8 @@ fn verify_accepts_the_fixture_and_expected_links() {
     ];
     let outcome = verify(&options).unwrap();
     assert_eq!(outcome.manifest_sha256, built.summary.manifest_sha256);
-    // manifest + 4 indexes + 3 adjacency + 4 metadata + 4 topic + 4 title + 4 reports
-    assert_eq!(outcome.files, 24);
+    // manifest + 4 indexes + 3 adjacency + 4 metadata + 4 topic + 4 title + 8 reports
+    assert_eq!(outcome.files, 28);
     assert_eq!(outcome.files, built.summary.file_count);
     assert_eq!(outcome.bytes, built.summary.total_bytes);
 

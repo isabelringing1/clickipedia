@@ -43,7 +43,10 @@ function Log(props) {
             ? (alertsByArticle.get(entry.seq) ?? [])
             : [];
         const isReopened = entry.alreadyOpened || entry.kind === "reopen";
-        const hasDetails = entry.unlockedTopic || alerts.length > 0;
+        const unlockedTopics =
+          entry.unlockedTopics ??
+          (entry.unlockedTopic ? [entry.unlockedTopic] : []);
+        const hasDetails = unlockedTopics.length > 0 || alerts.length > 0;
         return (
           <Fragment key={"log-" + entry.seq}>
             <div
@@ -57,10 +60,16 @@ function Log(props) {
                 {formatTopic(entry.title)}
               </a>
             </div>
-            {entry.unlockedTopic && (
+            {unlockedTopics.length > 0 && (
               <div className="log-entry topic-unlock-entry">
                 <strong>{formatTopic(entry.title)}</strong> unlocked{" "}
-                <strong>{entry.unlockedTopic.label}</strong>!
+                {unlockedTopics.map((topic, index) => (
+                  <Fragment key={topic.id}>
+                    {index > 0 && (index === unlockedTopics.length - 1 ? " and " : ", ")}
+                    <strong>{topic.label}</strong>
+                  </Fragment>
+                ))}
+                !
               </div>
             )}
             {alerts.map((alert) => (

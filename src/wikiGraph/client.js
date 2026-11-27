@@ -25,6 +25,7 @@ import { TITLE_HASH_NAME, bucketFor, normalizeTitle, titleBytes } from "./titles
 
 export const SCHEMA_VERSION = 1;
 export const LATEST_FILE = "latest.json";
+export const TOPIC_REVISIONS_DIR = "topic-revisions";
 
 const MIB = 1024 * 1024;
 const SNAPSHOT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -369,6 +370,88 @@ export async function openSnapshot(baseUrl, { snapshotId, manifestSha256 }, opti
   return new GraphClient({ baseUrl, manifest, manifestSha256, options });
 }
 
+// Loads the newest topic-only revision compatible with an immutable base
+// snapshot. Callers may ignore failures to retain the base masks offline.
+export async function loadTopicRevision(
+  baseUrl,
+  { snapshotId, manifestSha256, articleCount, catalogSha256 },
+  options,
+) {
+  const base = normalizeBaseUrl(baseUrl);
+  const resolved = resolveOptions(options);
+  const pointerUrl = `${base}${TOPIC_REVISIONS_DIR}/${snapshotId}/latest.json`;
+  const pointer = parseJson(
+    await fetchBytes(pointerUrl, null, { ...resolved, revalidate: true }),
+    pointerUrl,
+  );
+  if (
+    !pointer ||
+    pointer.schemaVersion !== SCHEMA_VERSION ||
+    pointer.snapshotId !== snapshotId ||
+    typeof pointer.revisionId !== "string" ||
+    !SNAPSHOT_ID_PATTERN.test(pointer.revisionId) ||
+    typeof pointer.manifestSha256 !== "string" ||
+    !SHA256_PATTERN.test(pointer.manifestSha256)
+  ) {
+    throw new GraphError("corrupt", `${pointerUrl} is not a valid topic revision pointer.`);
+  }
+  const expectedPath = `${TOPIC_REVISIONS_DIR}/${snapshotId}/${pointer.revisionId}/manifest.json`;
+  if (pointer.manifestPath !== expectedPath) {
+    throw new GraphError("corrupt", `${pointerUrl} names an unexpected revision manifest.`);
+  }
+  const manifestUrl = base + expectedPath;
+  const buffer = await fetchBytes(manifestUrl, null, resolved);
+  if (resolved.verifyHashes && resolved.subtle) {
+    const actual = await sha256Hex(resolved.subtle, buffer);
+    if (actual !== pointer.manifestSha256) {
+      throw new GraphError("corrupt", `${manifestUrl} does not match its pointer.`);
+    }
+  }
+  const revision = parseJson(buffer, manifestUrl);
+  if (
+    !revision ||
+    revision.schemaVersion !== SCHEMA_VERSION ||
+    revision.snapshotId !== snapshotId ||
+    revision.revisionId !== pointer.revisionId ||
+    revision.baseManifestSha256 !== manifestSha256 ||
+    revision.articleCount !== articleCount ||
+    (catalogSha256 !== undefined &&
+      revision.topics?.source?.catalogSha256 !== catalogSha256) ||
+    !revision.topics
+  ) {
+    throw new GraphError("corrupt", `${manifestUrl} is incompatible with the base snapshot.`);
+  }
+  validateManifest({
+    schemaVersion: SCHEMA_VERSION,
+    snapshotId,
+    counts: { articles: articleCount },
+    startArticle: { title: "_", ordinal: 0 },
+    adjacency: {
+      dir: "_",
+      shardSize: articleCount,
+      shardCount: 1,
+      index: { path: "_", bytes: 0, sha256: "0".repeat(64) },
+    },
+    metadata: {
+      dir: "_",
+      shardSize: articleCount,
+      shardCount: 1,
+      index: { path: "_", bytes: 0, sha256: "0".repeat(64) },
+    },
+    topics: revision.topics,
+    titles: {
+      dir: "_",
+      bucketCount: 1,
+      hash: TITLE_HASH_NAME,
+      index: { path: "_", bytes: 0, sha256: "0".repeat(64) },
+    },
+  });
+  return {
+    revision,
+    root: `${base}${TOPIC_REVISIONS_DIR}/${snapshotId}/${pointer.revisionId}/`,
+  };
+}
+
 const KINDS = {
   adjacency: { kind: KIND_ADJACENCY, decode: decodeAdjacencyShard },
   metadata: { kind: KIND_METADATA, decode: decodeMetadataShard },
@@ -385,6 +468,9 @@ export class GraphClient {
     this.manifestSha256 = manifestSha256;
     this.options = resolveOptions(options);
     this.root = this.baseUrl + snapshotRoot(manifest.snapshotId);
+    this.topicSection = this.manifest.topics;
+    this.topicRoot = this.root;
+    this.topicRevisionId = null;
     this.caches = {
       adjacency: new LruCache(this.options.cache.adjacency),
       metadata: new LruCache(this.options.cache.metadata),
@@ -405,7 +491,7 @@ export class GraphClient {
   }
 
   get hasTopics() {
-    return this.manifest.topics !== undefined;
+    return this.topicSection !== undefined;
   }
 
   get startArticle() {
@@ -413,7 +499,8 @@ export class GraphClient {
   }
 
   shardCount(name) {
-    return name === "titles" ? this.manifest.titles.bucketCount : this.manifest[name].shardCount;
+    const section = name === "topics" ? this.topicSection : this.manifest[name];
+    return name === "titles" ? section.bucketCount : section.shardCount;
   }
 
   adjacencyShardOf(ordinal) {
@@ -436,7 +523,15 @@ export class GraphClient {
   }
 
   topicShardOf(ordinal) {
-    return Math.floor(ordinal / this.manifest.topics.shardSize);
+    return Math.floor(ordinal / this.topicSection.shardSize);
+  }
+
+  applyTopicRevision({ revision, root }) {
+    this.topicSection = revision.topics;
+    this.topicRoot = root;
+    this.topicRevisionId = revision.revisionId;
+    this.indexes.delete("topics");
+    this.caches.topics.clear();
   }
 
   // True when getArticle for this shard's articles needs no download.
@@ -444,8 +539,8 @@ export class GraphClient {
     return this.caches.metadata.has(shardIndex);
   }
 
-  async fetchFile(relativePath, expected) {
-    const buffer = await fetchBytes(this.root + relativePath, expected, this.options);
+  async fetchFile(relativePath, expected, root = this.root) {
+    const buffer = await fetchBytes(root + relativePath, expected, this.options);
     this.stats.requests += 1;
     this.stats.bytes += buffer.byteLength;
     return buffer;
@@ -468,8 +563,10 @@ export class GraphClient {
       return Promise.resolve(cached);
     }
     return this.once(`index:${name}`, async () => {
-      const ref = this.manifest[name].index;
-      const buffer = await this.fetchFile(ref.path, ref);
+      const section = name === "topics" ? this.topicSection : this.manifest[name];
+      const ref = section.index;
+      const root = name === "topics" ? this.topicRoot : this.root;
+      const buffer = await this.fetchFile(ref.path, ref, root);
       const index = this.decode(ref.path, () => decodeShardIndex(buffer));
       if (index.kind !== KINDS[name].kind || index.count !== this.shardCount(name)) {
         throw new GraphError("corrupt", `${ref.path} does not describe the ${name} shards.`);
@@ -500,8 +597,10 @@ export class GraphClient {
     }
     return this.once(`${name}:${shardIndex}`, async () => {
       const index = await this.loadIndex(name);
-      const path = shardPath(this.manifest[name].dir, shardIndex);
-      const buffer = await this.fetchFile(path, index.entry(shardIndex));
+      const section = name === "topics" ? this.topicSection : this.manifest[name];
+      const path = shardPath(section.dir, shardIndex);
+      const root = name === "topics" ? this.topicRoot : this.root;
+      const buffer = await this.fetchFile(path, index.entry(shardIndex), root);
       const shard = this.decode(path, () => KINDS[name].decode(buffer));
       this.checkShardHeader(name, shardIndex, shard, path);
       this.caches[name].set(shardIndex, shard, shard.byteLength);
@@ -514,7 +613,8 @@ export class GraphClient {
     if (name === "titles") {
       valid = shard.bucket === shardIndex;
     } else {
-      const size = this.manifest[name].shardSize;
+      const section = name === "topics" ? this.topicSection : this.manifest[name];
+      const size = section.shardSize;
       const first = shardIndex * size;
       valid =
         shard.firstOrdinal === first &&
@@ -579,7 +679,7 @@ export class GraphClient {
     if (!this.hasTopics) {
       return 0n;
     }
-    const size = this.manifest.topics.shardSize;
+    const size = this.topicSection.shardSize;
     const shard = await this.loadShard("topics", Math.floor(ordinal / size));
     return shard.mask(ordinal % size);
   }

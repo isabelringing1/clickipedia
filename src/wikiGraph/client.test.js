@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { BASE_URL, FakeBucket, expected, fastOptions } from "../testing/fixtureGraph.js";
+import {
+  BASE_URL,
+  FakeBucket,
+  expected,
+  fastOptions,
+  sha256Hex,
+} from "../testing/fixtureGraph.js";
 import {
   GraphClient,
   GraphError,
   fetchManifest,
   loadLatest,
+  loadTopicRevision,
   normalizeBaseUrl,
   openSnapshot,
   snapshotRoot,
@@ -158,6 +165,60 @@ describe("openSnapshot", () => {
     expect(code({ ...manifest, topics: undefined })).toBe("accepted");
     expect(code({ ...manifest, topics: {} })).toBe("corrupt");
     expect(code(null)).toBe("corrupt");
+  });
+});
+
+describe("topic revisions", () => {
+  it("loads a compatible overlay and uses its topic shards", async () => {
+    const graph = await open();
+    const baseManifest = bucket.json(`${ROOT}manifest.json`);
+    const revisionId = "topics-v2";
+    const revisionRoot = `topic-revisions/${expected.snapshotId}/${revisionId}/`;
+    for (const [path, bytes] of [...bucket.files]) {
+      if (path.startsWith(`${ROOT}topics/`)) {
+        bucket.put(`${revisionRoot}${path.slice(ROOT.length)}`, bytes);
+      }
+    }
+    const revision = {
+      schemaVersion: 1,
+      snapshotId: expected.snapshotId,
+      revisionId,
+      baseManifestSha256: graph.manifestSha256,
+      articleCount: graph.articleCount,
+      topics: baseManifest.topics,
+    };
+    const revisionBytes = new TextEncoder().encode(
+      `${JSON.stringify(revision)}\n`,
+    );
+    bucket.put(`${revisionRoot}manifest.json`, revisionBytes);
+    bucket.put(
+      `topic-revisions/${expected.snapshotId}/latest.json`,
+      JSON.stringify({
+        schemaVersion: 1,
+        snapshotId: expected.snapshotId,
+        revisionId,
+        manifestPath: `${revisionRoot}manifest.json`,
+        manifestSha256: sha256Hex(revisionBytes),
+      }),
+    );
+
+    graph.applyTopicRevision(
+      await loadTopicRevision(
+        BASE_URL,
+        {
+          snapshotId: expected.snapshotId,
+          manifestSha256: graph.manifestSha256,
+          articleCount: graph.articleCount,
+        },
+        fastOptions(bucket),
+      ),
+    );
+
+    expect(graph.topicRevisionId).toBe(revisionId);
+    expect(await graph.getTopicMask(0)).not.toBe(0n);
+    expect(bucket.requests.at(-1).path).toMatch(
+      /^topic-revisions\/.*\/topics\//,
+    );
   });
 });
 

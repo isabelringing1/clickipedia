@@ -17,7 +17,9 @@
     "graph:serve": "node tools/wiki-graph/scripts/serve.mjs",
     "graph:publish": "node tools/wiki-graph/scripts/publish.mjs",
     "graph:verify-public": "node tools/wiki-graph/scripts/verify-public.mjs",
-    "graph:promote": "node tools/wiki-graph/scripts/promote.mjs"
+    "graph:promote": "node tools/wiki-graph/scripts/promote.mjs",
+    "graph:topic-revision": "node tools/wiki-graph/scripts/build-topic-revision.mjs",
+    "graph:publish-topic-revision": "node tools/wiki-graph/scripts/publish-topic-revision.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

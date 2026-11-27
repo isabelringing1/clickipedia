@@ -232,7 +232,12 @@ describe("Crawler", () => {
     await session.crawler.run(1000);
     expect(bucket.requests.length).toBeGreaterThan(0);
     for (const { path } of bucket.requests) {
-      expect(path === "latest.json" || path.startsWith(ROOT), path).toBe(true);
+      expect(
+        path === "latest.json" ||
+          path === `topic-revisions/${expected.snapshotId}/latest.json` ||
+          path.startsWith(ROOT),
+        path,
+      ).toBe(true);
       expect(path).not.toMatch(/metadata|titles/);
     }
   });

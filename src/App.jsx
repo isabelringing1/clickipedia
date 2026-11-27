@@ -646,22 +646,19 @@ function Game({ session }) {
       setVisitedCount(session.visitedCount);
       setRoomRevision((value) => value + 1);
       checkpointer.markDirty();
-      const unlockedTopicId = result.unlocked[0];
-      const unlockedRoom = unlockedTopicId
-        ? session.room(unlockedTopicId)
-        : null;
+      const unlockedRooms = result.unlocked.map((id) => session.room(id));
       const [entry] = pushHistory([
         {
           kind: "article",
           ordinal: result.ordinal,
           title: result.title,
           ...(!result.globalNew ? { alreadyOpened: true } : {}),
-          ...(unlockedRoom
+          ...(unlockedRooms.length > 0
             ? {
-                unlockedTopic: {
+                unlockedTopics: unlockedRooms.map((unlockedRoom) => ({
                   id: unlockedRoom.id,
                   label: unlockedRoom.label,
-                },
+                })),
               }
             : {}),
         },
@@ -834,6 +831,7 @@ function Game({ session }) {
                   rootEntry={rootEntry}
                   knowledge={knowledge}
                   autos={activeRoom.autos}
+                  showAutos={activeRoom.showAutos}
                   automationStatus={
                     automationStatuses[activeRoomId] ?? "running"
                   }
@@ -841,6 +839,9 @@ function Game({ session }) {
                   roomLabel={activeRoom.label}
                   setKnowledge={setKnowledge}
                   setAutos={(update) => updateActiveRoom("autos", update)}
+                  setShowAutos={(value) =>
+                    updateActiveRoom("showAutos", value)
+                  }
                   setInfo={setInfo}
                   purchasedItems={activeRoom.purchasedItems}
                   setPurchasedItems={(update) =>

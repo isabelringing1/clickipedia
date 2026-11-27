@@ -4,7 +4,14 @@
 // (which snapshot a save uses, what counts as opening an article, what gets
 // written) can be tested directly.
 
-import { GraphClient, GraphError, fetchManifest, loadLatest, openSnapshot } from "../wikiGraph/client.js";
+import {
+  GraphClient,
+  GraphError,
+  fetchManifest,
+  loadLatest,
+  loadTopicRevision,
+  openSnapshot,
+} from "../wikiGraph/client.js";
 import {
   HISTORY_LIMIT,
   MANUAL_HISTORY_LIMIT,
@@ -187,9 +194,9 @@ export class Session {
       if (!(error instanceof GraphError)) throw error;
     }
     const unlocked = [];
-    // An article can introduce only one room, and only the first time that
-    // article is opened anywhere. Opening it again in another room cannot be
-    // used to unlock another one of its topics.
+    // Every supported topic can introduce a room, but only the first time the
+    // article is opened anywhere. Reopening it in another room is not another
+    // unlock event.
     const foundDoor = title.replaceAll("_", " ") === "Door";
     if (globalNew && foundDoor && !this.rooms.architecture) {
       this.unlockArchitectureRoom({
@@ -206,7 +213,6 @@ export class Session {
           const unlockedRoom = this.unlockRoom(definition, { ordinal, title });
           unlockedRoom.newlyUnlocked = true;
           unlocked.push(definition.id);
-          break;
         }
       }
     }
@@ -378,6 +384,24 @@ export async function startSession({ baseUrl, store, graphOptions, now = Date.no
       manifestSha256: state.manifestSha256,
       options: graphOptions,
     });
+    try {
+      graph.applyTopicRevision(
+        await loadTopicRevision(
+          baseUrl,
+          {
+            snapshotId: state.snapshotId,
+            manifestSha256: state.manifestSha256,
+            articleCount: graph.articleCount,
+            catalogSha256: graph.manifest.topics?.source?.catalogSha256,
+          },
+          { ...graphOptions, retries: 0 },
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof GraphError)) throw error;
+      // Revisions are optional overlays. The immutable masks in the save's
+      // snapshot remain the safe offline and not-yet-published fallback.
+    }
     return new Session({
       baseUrl,
       graph,
@@ -391,6 +415,22 @@ export async function startSession({ baseUrl, store, graphOptions, now = Date.no
 
   const latest = await loadLatest(baseUrl, graphOptions);
   const graph = await openSnapshot(baseUrl, latest, graphOptions);
+  try {
+    graph.applyTopicRevision(
+      await loadTopicRevision(
+        baseUrl,
+        {
+          snapshotId: latest.snapshotId,
+          manifestSha256: latest.manifestSha256,
+          articleCount: graph.articleCount,
+          catalogSha256: graph.manifest.topics?.source?.catalogSha256,
+        },
+        { ...graphOptions, retries: 0 },
+      ),
+    );
+  } catch (error) {
+    if (!(error instanceof GraphError)) throw error;
+  }
   const state = createSave({
     manifest: graph.manifest,
     manifestSha256: latest.manifestSha256,

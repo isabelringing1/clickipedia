@@ -78,6 +78,7 @@ export function createRoomState({
     history: [],
     historyDroppedCount: 0,
     hasAutoActivity: false,
+    showAutos: true,
     nextSeq: 1,
     spawnCount: 0,
     blocked: false,
@@ -163,9 +164,17 @@ export function encodeSave(state, now = Date.now()) {
           ...(entry.unlockedTopic
             ? { unlockedTopic: { ...entry.unlockedTopic } }
             : {}),
+          ...(entry.unlockedTopics
+            ? {
+                unlockedTopics: entry.unlockedTopics.map((topic) => ({
+                  ...topic,
+                })),
+              }
+            : {}),
         })),
         historyDroppedCount: room.historyDroppedCount,
         hasAutoActivity: room.hasAutoActivity,
+        showAutos: room.showAutos !== false,
         nextSeq: room.nextSeq,
         spawnCount: room.spawnCount,
         blocked: room.blocked,
@@ -252,6 +261,18 @@ function decodeHistory(value, articleCount) {
               label: entry.unlockedTopic.label,
             }
           : null;
+      const hasUnlockedTopics = Array.isArray(entry.unlockedTopics);
+      const unlockedTopics = hasUnlockedTopics
+        ? entry.unlockedTopics
+            .filter(
+              (topic) =>
+                isPlainObject(topic) &&
+                typeof topic.id === "string" &&
+                typeof topic.label === "string" &&
+                topic.label !== "",
+            )
+            .map((topic) => ({ id: topic.id, label: topic.label }))
+        : [];
       history.push({
         seq: entry.seq,
         kind: "article",
@@ -260,7 +281,11 @@ function decodeHistory(value, articleCount) {
         spawn: Number.isInteger(entry.spawn) && entry.spawn > 0 ? entry.spawn : 1,
         ...(entry.source === "auto" ? { source: "auto" } : {}),
         ...(entry.alreadyOpened === true ? { alreadyOpened: true } : {}),
-        ...(unlockedTopic ? { unlockedTopic } : {}),
+        ...(hasUnlockedTopics && unlockedTopics.length > 0
+          ? { unlockedTopics }
+          : unlockedTopic
+            ? { unlockedTopic }
+            : {}),
       });
     } else {
       throw invalid("its history has an unreadable entry");
@@ -411,6 +436,7 @@ function decodeRoom(value, articleCount) {
     hasAutoActivity:
       value.hasAutoActivity === true ||
       history.some((entry) => entry.source === "auto"),
+    showAutos: value.showAutos !== false,
     nextSeq: Math.max(Number.isInteger(value.nextSeq) ? value.nextSeq : 1, lastSeq + 1),
     spawnCount:
       Number.isInteger(value.spawnCount) && value.spawnCount >= 0 ? value.spawnCount : 0,

@@ -25,6 +25,7 @@ fn job_for(table: &str) -> &'static str {
     match table {
         "page" => "pagetable",
         "redirect" => "redirecttable",
+        "categorylinks" => "categorylinkstable",
         "linktarget" => "linktargettable",
         "pagelinks" => "pagelinkstable",
         other => panic!("no dump job is known for table {other}"),
@@ -260,6 +261,7 @@ mod tests {
         [
             table_job("pagetable", "page", state),
             table_job("redirecttable", "redirect", state),
+            table_job("categorylinkstable", "categorylinks", state),
             table_job("linktargettable", "linktarget", state),
             table_job("pagelinkstable", "pagelinks", state),
         ]
@@ -312,7 +314,7 @@ mod tests {
             page.md5.as_deref(),
             Some("c0b4cfd8479b0b8be33c41155ceed64d")
         );
-        assert_eq!(lock.files.len(), 4);
+        assert_eq!(lock.files.len(), 5);
     }
 
     #[test]
@@ -321,6 +323,7 @@ mod tests {
             &[
                 table_job("pagetable", "page", "done"),
                 table_job("redirecttable", "redirect", "done"),
+                table_job("categorylinkstable", "categorylinks", "done"),
                 table_job("linktargettable", "linktarget", "done"),
                 table_job("pagelinkstable", "pagelinks", "in-progress"),
             ]

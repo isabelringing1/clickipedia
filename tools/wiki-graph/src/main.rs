@@ -127,6 +127,14 @@ enum Command {
         #[arg(long)]
         allow_regression: bool,
     },
+    /// Print the topic coverage audit generated with a snapshot.
+    Audit {
+        /// Snapshot ID or directory.
+        #[arg(long)]
+        snapshot: String,
+        #[command(flatten)]
+        data: DataDir,
+    },
     /// Point the local latest.json at a verified snapshot.
     Promote {
         /// Snapshot ID under the data directory.
@@ -316,6 +324,20 @@ fn run(cli: Cli) -> Result<()> {
                 &snapshot_dir(&new, &data.data_dir)?,
                 allow_regression,
             )?;
+            Ok(())
+        }
+        Command::Audit { snapshot, data } => {
+            let dir = snapshot_dir(&snapshot, &data.data_dir)?;
+            let (manifest, _) = manifest::Manifest::load(&dir)?;
+            let report = manifest
+                .reports
+                .get("topicAudit")
+                .context("snapshot has no topic audit report")?;
+            let bytes = fs::read(dir.join(&report.path))
+                .with_context(|| format!("reading {}", report.path))?;
+            let value: serde_json::Value =
+                serde_json::from_slice(&bytes).context("parsing topic audit report")?;
+            println!("{}", serde_json::to_string_pretty(&value)?);
             Ok(())
         }
         Command::Promote { snapshot, data } => {

@@ -299,6 +299,11 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyOutcome> {
             topic_counts[bit],
             topic.count
         );
+        ensure!(
+            topic.count as u64 * 100 <= articles as u64 * 60,
+            "topic {:?} classifies more than 60% of Wikipedia; inspect its category roots",
+            topic.id
+        );
     }
 
     // ---- titles ----
@@ -454,6 +459,20 @@ pub fn verify(options: &VerifyOptions) -> Result<VerifyOutcome> {
             .get(name)
             .with_context(|| format!("manifest has no `{name}` report"))?;
         report_bytes.push(checker.read_ref(reference)?);
+    }
+    for (name, reference) in &manifest.reports {
+        if ![
+            connectivity::REPORT_CONNECTIVITY,
+            connectivity::REPORT_ZERO_INDEGREE,
+            connectivity::REPORT_ISOLATED,
+            connectivity::REPORT_UNREACHABLE,
+        ]
+        .contains(&name.as_str())
+        {
+            checker
+                .read_ref(reference)
+                .with_context(|| format!("checking report {name:?}"))?;
+        }
     }
     let report: ConnectivityReport =
         serde_json::from_slice(&report_bytes[0]).context("parsing the connectivity report")?;
@@ -719,6 +738,28 @@ pub fn compare_snapshots(
             old_manifest.counts.redirect_aliases as u64,
             new_manifest.counts.redirect_aliases as u64,
             thresholds.redirect_aliases,
+        ),
+        check_count(
+            "classified articles",
+            old_manifest.topics.classified_articles as u64,
+            new_manifest.topics.classified_articles as u64,
+            (0.05, f64::INFINITY),
+        ),
+        check_count(
+            "topic assignments",
+            old_manifest
+                .topics
+                .catalog
+                .iter()
+                .map(|topic| topic.count as u64)
+                .sum(),
+            new_manifest
+                .topics
+                .catalog
+                .iter()
+                .map(|topic| topic.count as u64)
+                .sum(),
+            (0.10, 0.50),
         ),
         check_count(
             "zero-indegree articles",

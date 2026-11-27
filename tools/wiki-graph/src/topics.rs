@@ -69,11 +69,17 @@ struct TopicRow {
     scores: Vec<(String, u32)>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TopicScores {
+    pub mask: u64,
+    pub scores: Vec<(String, u32)>,
+}
+
 pub struct TopicReader {
     lines: std::io::Lines<BufReader<File>>,
     bits: BTreeMap<String, u32>,
     threshold: u32,
-    next: Option<(u32, u64)>,
+    next: Option<(u32, TopicScores)>,
     previous_page_id: Option<u32>,
     line_number: u64,
 }
@@ -125,6 +131,7 @@ impl TopicReader {
             self.previous_page_id = Some(row.page_id);
             let mut mask = 0u64;
             let mut seen = BTreeSet::new();
+            let mut scores = Vec::with_capacity(row.scores.len());
             for (id, score) in row.scores {
                 ensure!(
                     score <= 1_000_000,
@@ -142,8 +149,9 @@ impl TopicReader {
                 if score >= self.threshold {
                     mask |= 1u64 << bit;
                 }
+                scores.push((id, score));
             }
-            self.next = Some((row.page_id, mask));
+            self.next = Some((row.page_id, TopicScores { mask, scores }));
             return Ok(());
         }
         Ok(())
@@ -152,15 +160,32 @@ impl TopicReader {
     /// Returns the mask for an article page ID. Source rows not present in
     /// the graph are streamed past; graph articles without a row get mask 0.
     pub fn mask_for(&mut self, page_id: u32) -> Result<u64> {
-        while self.next.is_some_and(|(source_id, _)| source_id < page_id) {
+        Ok(self.scores_for(page_id)?.mask)
+    }
+
+    /// Returns both the thresholded mask and all model scores so offline
+    /// provenance can explain accepted and rejected candidates.
+    pub fn scores_for(&mut self, page_id: u32) -> Result<TopicScores> {
+        while self
+            .next
+            .as_ref()
+            .is_some_and(|(source_id, _)| *source_id < page_id)
+        {
             self.advance()?;
         }
-        if self.next.is_some_and(|(source_id, _)| source_id == page_id) {
-            let mask = self.next.unwrap().1;
+        if self
+            .next
+            .as_ref()
+            .is_some_and(|(source_id, _)| *source_id == page_id)
+        {
+            let scores = self.next.take().unwrap().1;
             self.advance()?;
-            Ok(mask)
+            Ok(scores)
         } else {
-            Ok(0)
+            Ok(TopicScores {
+                mask: 0,
+                scores: Vec::new(),
+            })
         }
     }
 

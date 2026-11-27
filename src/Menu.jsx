@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import Log from "./Log";
 import Progress, { AutomationStatus } from "./Progress";
 import Quests from "./Quests";
@@ -14,11 +13,13 @@ function Menu(props) {
     rootEntry,
     knowledge,
     autos,
+    showAutos,
     automationStatus,
     roomId,
     roomLabel,
     setKnowledge,
     setAutos,
+    setShowAutos,
     setInfo,
     purchasedItems,
     setPurchasedItems,
@@ -26,15 +27,6 @@ function Menu(props) {
     resurfaceArticle,
     leaveRoom,
   } = props;
-  const [showAutos, setShowAutos] = useState(autos > 0);
-  const previousAutos = useRef(autos);
-
-  useEffect(() => {
-    if (previousAutos.current === 0 && autos > 0) {
-      setShowAutos(true);
-    }
-    previousAutos.current = autos;
-  }, [autos]);
 
   return (
     <div id="menu">

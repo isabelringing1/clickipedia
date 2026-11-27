@@ -7,12 +7,14 @@
 //! connectivity report. Nothing is ever loaded into a SQL database.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, ensure, Context, Result};
 
 use crate::connectivity::{self, CsrBuilder};
+use crate::categories::{self, CategoryEvidence, Classifier};
 use crate::extsort::EdgeSorter;
 use crate::format::{
     self, AdjacencyShard, IndexEntry, MetadataShard, ShardIndex, TitleBucket, TopicMaskShard,
@@ -84,6 +86,54 @@ pub struct BuildSummary {
     pub links: LinkStats,
     pub total_bytes: u64,
     pub file_count: u64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelEvidence<'a> {
+    topic_id: &'a str,
+    score_millionths: u32,
+    accepted: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArticleTopicEvidence<'a> {
+    page_id: u32,
+    title: &'a str,
+    final_topics: Vec<&'a str>,
+    model: Vec<ModelEvidence<'a>>,
+    categories: &'a [CategoryEvidence],
+    overrides: Vec<&'a str>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TopicAudit {
+    articles: u32,
+    classified_articles: u32,
+    unclassified_articles: u32,
+    assignments_per_article: Vec<u32>,
+    topic_counts: BTreeMap<String, u32>,
+    geographically_only: u32,
+    category_added_articles: u32,
+    model_only_articles: u32,
+    category_only_articles: u32,
+    combined_signal_articles: u32,
+    reachable_without_topics: u32,
+    category_graph: categories::CategoryStats,
+}
+
+struct TopicBuildOutput {
+    index: FileRef,
+    shard_count: u32,
+    bytes: u64,
+    counts: Vec<u32>,
+    classified: u32,
+    masks: Vec<u64>,
+    audit: TopicAudit,
+    evidence: FileRef,
+    review: FileRef,
 }
 
 /// Writes the shards of one kind and accumulates their index.
@@ -358,42 +408,187 @@ fn write_topic_shards(
     source_path: &Path,
     threshold: u32,
     shard_size: u32,
-) -> Result<(FileRef, u32, u64, Vec<u32>, u32)> {
+    classifier: &Classifier,
+) -> Result<TopicBuildOutput> {
     let catalog = topics::catalog()?;
+    let bits: BTreeMap<_, _> = catalog
+        .topics
+        .iter()
+        .enumerate()
+        .map(|(bit, topic)| (topic.id.as_str(), bit as u32))
+        .collect();
     let mut reader = TopicReader::open(source_path, threshold, &catalog)?;
     let mut sink = ShardSink::new(root, format::DIR_TOPICS, format::KIND_TOPICS)?;
     let articles = pages.article_count();
     let mut counts = vec![0u32; 64];
     let mut classified = 0u32;
+    let mut all_masks = Vec::with_capacity(articles as usize);
+    let mut assignments_per_article = vec![0u32; 65];
+    let mut category_added_articles = 0u32;
+    let mut geographically_only = 0u32;
+    let mut model_only_articles = 0u32;
+    let mut category_only_articles = 0u32;
+    let mut combined_signal_articles = 0u32;
+    let mut review_samples: Vec<Vec<serde_json::Value>> = vec![Vec::new(); 64];
+    let evidence_path = root.join("reports/topic-evidence.jsonl");
+    fs::create_dir_all(evidence_path.parent().unwrap())?;
+    let mut evidence_writer = BufWriter::new(
+        File::create(&evidence_path)
+            .with_context(|| format!("creating {}", evidence_path.display()))?,
+    );
     let mut first = 0u32;
     while first < articles {
         let count = shard_size.min(articles - first);
-        let mut masks = Vec::with_capacity(count as usize);
+        let mut shard_masks = Vec::with_capacity(count as usize);
         for ordinal in first..first + count {
             let page = pages.article_page(ordinal);
-            let mask = reader.mask_for(pages.page_id(page))?;
+            let model = reader.scores_for(pages.page_id(page))?;
+            let category_evidence = classifier.evidence_for(ordinal);
+            let category_mask = category_evidence.iter().fold(0u64, |mask, evidence| {
+                mask | (1u64 << bits[evidence.topic_id.as_str()])
+            });
+            let title = String::from_utf8_lossy(pages.title(page));
+            let override_mask = classifier.override_mask(&title);
+            let mask = model.mask | category_mask | override_mask;
+            for evidence in &category_evidence {
+                let bit = bits[evidence.topic_id.as_str()] as usize;
+                if review_samples[bit].len() < 100 {
+                    review_samples[bit].push(serde_json::json!({
+                        "pageId": pages.page_id(page),
+                        "title": title,
+                        "confidenceMillionths": evidence.confidence_millionths,
+                        "path": evidence.path,
+                        "modelAgrees": model.mask & (1u64 << bit) != 0
+                    }));
+                }
+            }
+            if mask & !model.mask != 0 {
+                category_added_articles += 1;
+            }
+            match (model.mask != 0, category_mask != 0 || override_mask != 0) {
+                (true, false) => model_only_articles += 1,
+                (false, true) => category_only_articles += 1,
+                (true, true) => combined_signal_articles += 1,
+                (false, false) => {}
+            }
             if mask != 0 {
                 classified += 1;
+            }
+            let assignment_count = mask.count_ones() as usize;
+            assignments_per_article[assignment_count] += 1;
+            const GEOGRAPHY_MASK: u64 = ((1u64 << 46) - 1) & !((1u64 << 22) - 1);
+            if mask != 0 && mask & !GEOGRAPHY_MASK == 0 {
+                geographically_only += 1;
             }
             for bit in 0..64 {
                 if mask & (1u64 << bit) != 0 {
                     counts[bit] += 1;
                 }
             }
-            masks.push(mask);
+            let final_topics = catalog
+                .topics
+                .iter()
+                .enumerate()
+                .filter_map(|(bit, topic)| {
+                    (mask & (1u64 << bit) != 0).then_some(topic.id.as_str())
+                })
+                .collect();
+            let model_evidence = model
+                .scores
+                .iter()
+                .map(|(id, score)| ModelEvidence {
+                    topic_id: id,
+                    score_millionths: *score,
+                    accepted: *score >= threshold,
+                })
+                .collect();
+            let overrides = classifier
+                .config
+                .title_overrides
+                .get(title.as_ref())
+                .into_iter()
+                .flatten()
+                .map(String::as_str)
+                .collect();
+            serde_json::to_writer(
+                &mut evidence_writer,
+                &ArticleTopicEvidence {
+                    page_id: pages.page_id(page),
+                    title: &title,
+                    final_topics,
+                    model: model_evidence,
+                    categories: &category_evidence,
+                    overrides,
+                },
+            )?;
+            evidence_writer.write_all(b"\n")?;
+            shard_masks.push(mask);
+            // Retained until connectivity is known, then used by the audit.
+            // Eight bytes per article is the same compact representation sent
+            // to the browser.
+            all_masks.push(mask);
         }
         sink.write(
             &TopicMaskShard {
                 first_ordinal: first,
-                masks,
+                masks: shard_masks,
             }
             .encode(),
         )?;
         first += count;
     }
     reader.finish()?;
+    evidence_writer.flush()?;
+    drop(evidence_writer);
+    let evidence_bytes = fs::read(&evidence_path)?;
+    let evidence = FileRef {
+        path: "reports/topic-evidence.jsonl".to_string(),
+        bytes: evidence_bytes.len() as u64,
+        sha256: sha256_hex(&evidence_bytes),
+    };
+    let review_document: BTreeMap<_, _> = catalog
+        .topics
+        .iter()
+        .enumerate()
+        .map(|(bit, topic)| (topic.id.clone(), review_samples[bit].clone()))
+        .collect();
+    let review_bytes = manifest::to_pretty_json(&review_document)?;
+    let review = write_report_file(
+        root,
+        "reports/topic-review-sample.json",
+        &review_bytes,
+    )?;
     let (index, shard_count, bytes) = sink.finish()?;
-    Ok((index, shard_count, bytes, counts, classified))
+    let topic_counts = catalog
+        .topics
+        .iter()
+        .enumerate()
+        .map(|(bit, topic)| (topic.id.clone(), counts[bit]))
+        .collect();
+    Ok(TopicBuildOutput {
+        index,
+        shard_count,
+        bytes,
+        counts,
+        classified,
+        masks: all_masks,
+        audit: TopicAudit {
+            articles,
+            classified_articles: classified,
+            unclassified_articles: articles - classified,
+            assignments_per_article,
+            topic_counts,
+            geographically_only,
+            category_added_articles,
+            model_only_articles,
+            category_only_articles,
+            combined_signal_articles,
+            reachable_without_topics: 0,
+            category_graph: classifier.stats.clone(),
+        },
+        evidence,
+        review,
+    })
 }
 
 fn write_title_buckets(
@@ -552,19 +747,34 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         );
     }
 
+    let mut source_by_page_id = vec![NONE; pages.max_page_id() as usize + 1];
+    for ordinal in 0..article_count {
+        source_by_page_id[pages.page_id(pages.article_page(ordinal)) as usize] = ordinal;
+    }
+
+    eprintln!("Reading category ancestry and topic seeds");
+    let topic_catalog = topics::catalog()?;
+    let classifier = Classifier::load(
+        &inputs["page"],
+        &inputs["categorylinks"],
+        &source_by_page_id,
+        article_count,
+        &topic_catalog,
+    )?;
+
     eprintln!("Writing metadata shards and title buckets");
     let (metadata_index, metadata_count, metadata_bytes) =
         write_metadata_shards(&out, &pages, options.metadata_shard_size)?;
     let (titles_index, title_bucket_count, titles_bytes, title_entries) =
         write_title_buckets(&out, &pages, options.title_bucket_count)?;
-    let (topics_index, topics_count, topics_bytes, topic_counts, classified_articles) =
-        write_topic_shards(
-            &out,
-            &pages,
-            &topic_input,
-            topic_lock.threshold_millionths,
-            options.metadata_shard_size,
-        )?;
+    let mut topic_output = write_topic_shards(
+        &out,
+        &pages,
+        &topic_input,
+        topic_lock.threshold_millionths,
+        options.metadata_shard_size,
+        &classifier,
+    )?;
     ensure!(
         title_entries == article_count + redirects.aliases,
         "title index has {title_entries} entries but {} were expected",
@@ -576,10 +786,6 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
     pages.release_lookup();
 
     eprintln!("Reading page links");
-    let mut source_by_page_id = vec![NONE; pages.max_page_id() as usize + 1];
-    for ordinal in 0..article_count {
-        source_by_page_id[pages.page_id(pages.article_page(ordinal)) as usize] = ordinal;
-    }
     let mut links = LinkStats::default();
     let mut sorter = EdgeSorter::new(&options.work_dir, options.sort_capacity_edges)?;
     {
@@ -688,7 +894,73 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
     drop(graph);
 
     let mut reports = BTreeMap::new();
-    let mut report_bytes = 0u64;
+    let unreachable: std::collections::BTreeSet<_> =
+        analysis.unreachable_from_start.iter().copied().collect();
+    topic_output.audit.reachable_without_topics = topic_output
+        .masks
+        .iter()
+        .enumerate()
+        .filter(|(ordinal, mask)| **mask == 0 && !unreachable.contains(&(*ordinal as u32)))
+        .count() as u32;
+    let audit_bytes = manifest::to_pretty_json(&topic_output.audit)?;
+    let audit_ref = write_report_file(&out, "reports/topic-audit.json", &audit_bytes)?;
+    reports.insert("topicAudit".to_string(), audit_ref);
+    reports.insert("topicEvidence".to_string(), topic_output.evidence.clone());
+    reports.insert("topicReviewSample".to_string(), topic_output.review.clone());
+
+    let golden_results: Vec<_> = classifier
+        .config
+        .golden_set
+        .iter()
+        .map(|example| {
+            let found = (0..article_count)
+                .find(|&ordinal| pages.article_title(ordinal) == example.title.as_bytes());
+            let missing: Vec<_> = match found {
+                Some(ordinal) => example
+                    .topics
+                    .iter()
+                    .filter(|id| {
+                        let bit = topic_catalog
+                            .topics
+                            .iter()
+                            .position(|topic| topic.id.as_str() == id.as_str())
+                            .unwrap();
+                        topic_output.masks[ordinal as usize] & (1u64 << bit) == 0
+                    })
+                    .cloned()
+                    .collect(),
+                None => example.topics.clone(),
+            };
+            serde_json::json!({
+                "title": example.title,
+                "found": found.is_some(),
+                "expectedTopics": example.topics,
+                "missingTopics": missing,
+                "passed": found.is_some() && missing.is_empty()
+            })
+        })
+        .collect();
+    for result in &golden_results {
+        if result["found"] == true {
+            ensure!(
+                result["passed"] == true,
+                "golden topic classification regressed: {}",
+                result
+            );
+        }
+    }
+    let golden_bytes = manifest::to_pretty_json(&serde_json::json!({
+        "examples": golden_results
+    }))?;
+    reports.insert(
+        "topicGoldenSet".to_string(),
+        write_report_file(&out, "reports/topic-golden-set.json", &golden_bytes)?,
+    );
+
+    let mut report_bytes = topic_output.evidence.bytes
+        + topic_output.review.bytes
+        + audit_bytes.len() as u64
+        + golden_bytes.len() as u64;
     for (name, path, bytes) in [
         (
             connectivity::REPORT_CONNECTIVITY,
@@ -715,6 +987,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         reports.insert(name.to_string(), write_report_file(&out, path, &bytes)?);
     }
 
+    let report_count = reports.len() as u64;
     let manifest = Manifest {
         schema_version: SCHEMA_VERSION,
         snapshot_id: options.snapshot_id.clone(),
@@ -768,8 +1041,8 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         topics: Topics {
             dir: format::DIR_TOPICS.to_string(),
             shard_size: options.metadata_shard_size,
-            shard_count: topics_count,
-            index: topics_index,
+            shard_count: topic_output.shard_count,
+            index: topic_output.index,
             catalog: topics::catalog()?
                 .topics
                 .into_iter()
@@ -778,7 +1051,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
                     id: topic.id,
                     label: topic.label,
                     bit: bit as u32,
-                    count: topic_counts[bit],
+                    count: topic_output.counts[bit],
                 })
                 .collect(),
             threshold: TopicThreshold {
@@ -792,7 +1065,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
                 model_version: topic_lock.model_version.clone(),
                 catalog_sha256: topic_lock.catalog_sha256.to_ascii_lowercase(),
             },
-            classified_articles,
+            classified_articles: topic_output.classified,
         },
         titles: TitleBuckets {
             dir: format::DIR_TITLES.to_string(),
@@ -820,17 +1093,17 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
 
     let total_bytes = adjacency_bytes
         + metadata_bytes
-        + topics_bytes
+        + topic_output.bytes
         + titles_bytes
         + report_bytes
         + manifest_bytes.len() as u64;
-    // Shards, four index files, four reports, and the manifest.
+    // Shards, four index files, reports, and the manifest.
     let file_count = adjacency_count as u64
         + metadata_count as u64
-        + topics_count as u64
+        + topic_output.shard_count as u64
         + title_bucket_count as u64
         + 4
-        + 4
+        + report_count
         + 1;
     eprintln!(
         "Built snapshot {}: {} articles, {} edges, {} title entries, {} files, {}",

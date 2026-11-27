@@ -88,11 +88,21 @@ describe("snapshot pinning", () => {
     expect(second.snapshotId).toBe(expected.snapshotId);
     expect(second.state.manifestSha256).toBe(pinnedHash);
     expect(second.visitedCount).toBe(2);
-    // Reloading reads neither the pointer nor the manifest.
-    expect(bucket.requests).toEqual([]);
+    // Reloading does not read the graph pointer or manifest. It only checks
+    // for an optional compatible topic-mask revision.
+    expect(bucket.requests).toEqual([
+      {
+        path: `topic-revisions/${expected.snapshotId}/latest.json`,
+        cache: "no-cache",
+      },
+    ]);
 
     await second.openLink("Café", 0);
-    expect(bucket.requests.every((request) => request.path.startsWith(ROOT))).toBe(true);
+    expect(
+      bucket.requests
+        .slice(1)
+        .every((request) => request.path.startsWith(ROOT)),
+    ).toBe(true);
   });
 
   it("starts new saves on the promoted snapshot", async () => {
@@ -260,7 +270,7 @@ describe("opening links", () => {
     expect(inGeneral.globalNew).toBe(false);
   });
 
-  it("unlocks at most one topic per globally new article", async () => {
+  it("unlocks every matching topic per globally new article", async () => {
     const session = await load();
     session.game.doorUnlocked = true;
     const topicIndex = (id) =>
@@ -271,8 +281,12 @@ describe("opening links", () => {
     session.graph.getTopicMask = async () => mask;
 
     const first = await session.openLink("general", "Cookie Clicker", 0);
-    expect(first.unlocked).toEqual(["video-games"]);
-    expect(session.rooms.computing).toBeUndefined();
+    expect(first.unlocked).toEqual(["video-games", "computing"]);
+    expect(session.rooms.computing.root).toEqual({
+      ordinal: 1,
+      title: "Cookie_Clicker",
+    });
+    expect(session.rooms.computing.newlyUnlocked).toBe(true);
 
     const repeated = await session.openLink(
       "video-games",
@@ -281,15 +295,13 @@ describe("opening links", () => {
     );
     expect(repeated.status).toBe("seen");
     expect(repeated.unlocked).toEqual([]);
-    expect(session.rooms.computing).toBeUndefined();
 
     const anotherArticle = await session.openLink(
       "video-games",
       "Twin A",
       1,
     );
-    expect(anotherArticle.unlocked).toEqual(["computing"]);
-    expect(session.rooms.computing.newlyUnlocked).toBe(true);
+    expect(anotherArticle.unlocked).toEqual([]);
   });
 
   it("opens an article once, by any spelling of its title", async () => {

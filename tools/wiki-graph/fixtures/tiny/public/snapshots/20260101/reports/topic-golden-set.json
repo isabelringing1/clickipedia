@@ -1,0 +1,17 @@
+{
+  "examples": [
+    {
+      "expectedTopics": [
+        "education",
+        "north-america"
+      ],
+      "found": false,
+      "missingTopics": [
+        "education",
+        "north-america"
+      ],
+      "passed": false,
+      "title": "Columbia_University"
+    }
+  ]
+}

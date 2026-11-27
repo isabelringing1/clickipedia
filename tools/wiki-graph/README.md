@@ -61,11 +61,12 @@ repository lives in a synced folder.)
 
 | Command | What it does |
 | --- | --- |
-| `resolve --date YYYYMMDD` | Pins one completed dump run: records the four files' URLs, sizes, and SHA-1 checksums in `sources/enwiki-<date>.json`. `--newest-complete` picks the newest finished run instead. |
+| `resolve --date YYYYMMDD` | Pins one completed dump run: records the five SQL files' URLs, sizes, and SHA-1 checksums in `sources/enwiki-<date>.json`. `--newest-complete` picks the newest finished run instead. |
 | `download --source <date>` | Downloads the pinned files, resuming partial downloads, and checks every checksum. |
 | `build --source <date>` | Builds `public/snapshots/<date>/` from the downloaded files. |
 | `verify --snapshot <id>` | Re-reads a built snapshot: every file's length and SHA-256, every shard's structure, every link target, every title, and the connectivity report recomputed from scratch. `--expect-link FROM TO` requires a known link; `--same-as <dir>` requires another build to be byte-identical; `--quick` skips the checks that load the whole graph. |
 | `compare --old <id> --new <id>` | Fails if the new snapshot's totals moved implausibly from the old one's. |
+| `audit --snapshot <id>` | Prints classification coverage, signal mix, per-topic counts, and category traversal statistics. |
 | `promote --snapshot <id>` | Points the *local* `latest.json` at a snapshot, for `graph:serve`. |
 | `fixture [--check]` | Regenerates, or checks, the test snapshot in `fixtures/tiny/`. |
 
@@ -83,6 +84,8 @@ The publishing commands are Node scripts in `scripts/`:
 | `npm run graph:publish` | Uploads a built snapshot to R2. Never touches `latest.json`. |
 | `npm run graph:verify-public` | Checks a published snapshot over its public URL, the way a browser reads it. |
 | `npm run graph:promote` | Verifies a published snapshot publicly, then points the bucket's `latest.json` at it. |
+| `npm run graph:topic-revision -- --from <new> --base <old> --revision <id>` | Packages same-dump topic shards as an overlay for existing saves after validating identical article ordinals. |
+| `npm run graph:publish-topic-revision -- --snapshot <base> --revision <id>` | Uploads an immutable topic revision and publishes its compatibility pointer last. |
 
 ## What a snapshot contains
 
@@ -99,6 +102,9 @@ snapshots/20261001/
   titles/000000.bin ...             title -> article number, in 4,096 hash buckets
   titles/index.bin
   reports/connectivity.json         reachability and component statistics
+  reports/topic-audit.json          classification coverage and quality metrics
+  reports/topic-evidence.jsonl      model/category/override provenance by article
+  reports/topic-golden-set.json     reviewed classification checks
   reports/unreachable-from-start.bin, zero-indegree.bin, isolated.bin
 ```
 
@@ -165,6 +171,20 @@ provenance for a normalized local artifact; it is not downloadable by the
 `download` command, so retain the partition files or the normalized JSONL.
 Changing source data, model version, threshold, catalog, or normalization
 requires a new lock and snapshot ID.
+
+The final mask is the union of model scores at the existing threshold,
+category ancestry from the reviewed `topic-seeds.json`, and curated title
+overrides. Category traversal is cycle-safe, depth- and confidence-bounded,
+and excludes maintenance and tracking categories. The category graph is read
+from the pinned `categorylinks` SQL dump and never downloaded by the browser.
+Use `graph audit` and the generated evidence and golden-set reports before
+publishing; the mask remains the only classification payload used in play.
+
+Topic-only revisions live under
+`topic-revisions/<base snapshot>/<revision>/`. On startup the client checks
+for the newest revision whose base manifest hash, article count, and ordinal
+catalog match the saved snapshot. If it is absent or unreachable, the client
+uses the original immutable topic masks, so offline saves still work.
 
 The binary layouts are documented at the top of `src/format.rs` and decoded
 in the browser by `src/wikiGraph/codec.js`. Every integer is a little-endian

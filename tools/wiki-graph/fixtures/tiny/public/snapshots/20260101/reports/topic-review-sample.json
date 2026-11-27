@@ -1,0 +1,97 @@
+{
+  "africa": [],
+  "architecture": [],
+  "asia": [],
+  "biography": [],
+  "biology": [],
+  "books": [],
+  "business-and-economics": [],
+  "central-africa": [],
+  "central-america": [],
+  "central-asia": [],
+  "chemistry": [],
+  "comics-and-anime": [],
+  "computing": [
+    {
+      "confidenceMillionths": 1000000,
+      "modelAgrees": false,
+      "pageId": 19,
+      "path": [
+        "Computing"
+      ],
+      "title": "Twin_A"
+    }
+  ],
+  "earth-and-environment": [],
+  "east-asia": [],
+  "eastern-africa": [],
+  "eastern-europe": [],
+  "education": [],
+  "engineering": [],
+  "entertainment": [],
+  "europe": [],
+  "fashion": [],
+  "films": [],
+  "food-and-drink": [],
+  "geographical": [],
+  "history": [],
+  "internet-culture": [],
+  "libraries-and-information": [],
+  "linguistics": [],
+  "literature": [],
+  "mathematics": [],
+  "media": [],
+  "medicine-and-health": [],
+  "military-and-warfare": [],
+  "music": [],
+  "north-america": [],
+  "north-asia": [],
+  "northern-africa": [],
+  "northern-europe": [],
+  "oceania": [],
+  "performing-arts": [],
+  "philosophy-and-religion": [],
+  "physics": [],
+  "politics-and-government": [],
+  "radio": [],
+  "society": [],
+  "software": [
+    {
+      "confidenceMillionths": 1000000,
+      "modelAgrees": false,
+      "pageId": 7,
+      "path": [
+        "Software"
+      ],
+      "title": "It's_a_\"Quote\""
+    }
+  ],
+  "south-america": [],
+  "south-asia": [],
+  "southeast-asia": [],
+  "southern-africa": [],
+  "southern-europe": [],
+  "space": [],
+  "sports": [],
+  "stem": [],
+  "technology": [],
+  "television": [],
+  "transportation": [],
+  "video-games": [
+    {
+      "confidenceMillionths": 850000,
+      "modelAgrees": true,
+      "pageId": 2,
+      "path": [
+        "Browser_games",
+        "Video_games"
+      ],
+      "title": "Cookie_Clicker"
+    }
+  ],
+  "visual-arts": [],
+  "west-asia": [],
+  "western-africa": [],
+  "western-europe": [],
+  "women": []
+}

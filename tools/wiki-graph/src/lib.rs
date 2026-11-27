@@ -4,6 +4,7 @@
 //! refresh procedure.
 
 pub mod build;
+pub mod categories;
 pub mod connectivity;
 pub mod download;
 pub mod extsort;
