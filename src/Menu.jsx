@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Log from "./Log";
 import Progress, { AutomationStatus } from "./Progress";
 import Quests from "./Quests";
@@ -12,21 +12,36 @@ function Menu(props) {
     hasAutoActivity,
     doorUnlocked,
     rootEntry,
-    quests,
     knowledge,
-    doorHintPurchased,
-    purchaseDoorHint,
+    autos,
+    automationStatus,
+    roomId,
+    roomLabel,
+    setKnowledge,
+    setAutos,
+    setInfo,
+    purchasedItems,
+    setPurchasedItems,
     anyBlocked,
     resurfaceArticle,
     leaveRoom,
   } = props;
-  const [showAutos, setShowAutos] = useState(false);
+  const [showAutos, setShowAutos] = useState(autos > 0);
+  const previousAutos = useRef(autos);
+
+  useEffect(() => {
+    if (previousAutos.current === 0 && autos > 0) {
+      setShowAutos(true);
+    }
+    previousAutos.current = autos;
+  }, [autos]);
 
   return (
     <div id="menu">
       {doorUnlocked && (
         <button className="leave-room" type="button" onClick={leaveRoom}>
-          <span aria-hidden="true">&lt;</span> Leave Room
+          <span aria-hidden="true">&lt;</span>{" "}
+          {roomId === "general" ? "Leave Room" : `Leave ${roomLabel} Room`}
           {anyBlocked && <span className="room-warning"> !</span>}
         </button>
       )}
@@ -55,11 +70,24 @@ function Menu(props) {
         </ScrollRegion>
       </section>
 
-      <Quests
-        quests={quests}
+      {(roomId !== "general" || autos > 0) && (
+        <section className="menu-panel auto-panel">
+          <AutomationStatus
+            autos={autos}
+            automationStatus={automationStatus}
+            showZero={roomId !== "general"}
+          />
+        </section>
+      )}
+      <Shop
         knowledge={knowledge}
-        doorHintPurchased={doorHintPurchased}
-        purchaseDoorHint={purchaseDoorHint}
+        setKnowledge={setKnowledge}
+        setAutos={setAutos}
+        setInfo={setInfo}
+        purchasedItems={purchasedItems}
+        setPurchasedItems={setPurchasedItems}
+        roomId={roomId}
+        roomLabel={roomLabel}
       />
     </div>
   );
@@ -70,13 +98,7 @@ export function SharedMenu(props) {
     knowledge,
     visitedCount,
     articleCount,
-    autos,
-    automationStatus,
-    setKnowledge,
-    setAutos,
-    setInfo,
-    purchasedItems,
-    setPurchasedItems,
+    quests,
     hidden,
   } = props;
 
@@ -93,26 +115,9 @@ export function SharedMenu(props) {
           hideBar
         />
       </section>
-      {!hidden && (
-        <>
-          {autos > 0 && (
-            <section className="menu-panel auto-panel">
-              <AutomationStatus
-                autos={autos}
-                automationStatus={automationStatus}
-              />
-            </section>
-          )}
-          <Shop
-            knowledge={knowledge}
-            setKnowledge={setKnowledge}
-            setAutos={setAutos}
-            setInfo={setInfo}
-            purchasedItems={purchasedItems}
-            setPurchasedItems={setPurchasedItems}
-          />
-        </>
-      )}
+      <Quests
+        quests={quests}
+      />
     </aside>
   );
 }

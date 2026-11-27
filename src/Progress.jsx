@@ -67,8 +67,8 @@ function Progress(props) {
   );
 }
 
-export function AutomationStatus({ autos, automationStatus }) {
-  if (autos == 0) {
+export function AutomationStatus({ autos, automationStatus, showZero = false }) {
+  if (autos == 0 && !showZero) {
     return null;
   }
   const rate = new Intl.NumberFormat(undefined, {

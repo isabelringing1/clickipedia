@@ -133,6 +133,16 @@ export class Session {
     return room;
   }
 
+  unlockArchitectureRoom(root) {
+    const existing = this.rooms.architecture;
+    if (existing) {
+      return { room: existing, unlocked: false };
+    }
+    const room = this.unlockRoom(ARCHITECTURE_ROOM, root);
+    room.newlyUnlocked = true;
+    return { room, unlocked: true };
+  }
+
   // The canonical title of an article, for display.
   async titleOf(ordinal) {
     return (await this.graph.getArticle(ordinal)).title;
@@ -182,11 +192,10 @@ export class Session {
     // used to unlock another one of its topics.
     const foundDoor = title.replaceAll("_", " ") === "Door";
     if (globalNew && foundDoor && !this.rooms.architecture) {
-      const unlockedRoom = this.unlockRoom(ARCHITECTURE_ROOM, {
+      this.unlockArchitectureRoom({
         ordinal,
         title,
       });
-      unlockedRoom.newlyUnlocked = true;
       unlocked.push(ARCHITECTURE_ROOM.id);
     } else if (globalNew && this.game.doorUnlocked) {
       for (const definition of TOPIC_ROOMS) {

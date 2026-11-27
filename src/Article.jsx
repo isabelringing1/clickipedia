@@ -581,12 +581,14 @@ function FullArticle(props) {
     async function getContent() {
       const page = await fetchWikiPage(topic);
       setContent(page.html);
-      if (checkForQuestRef.current(page.categories, id, topic)) {
+      if (
+        await checkForQuestRef.current(page.categories, id, topic, ordinal)
+      ) {
         setShowHighlight(true);
       }
     }
     getContent();
-  }, [content, id, isCondensed, topic]);
+  }, [content, id, isCondensed, ordinal, topic]);
 
   const ready = isCondensed || content != null;
 

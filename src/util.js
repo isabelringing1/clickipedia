@@ -8,10 +8,14 @@ const MAX_RETRIES = 4;
 const MAX_ARTICLE_CACHE_ENTRIES = 50;
 const MAX_PREVIEW_CACHE_ENTRIES = 100;
 const CATEGORY_PREFIX = "./Category:";
+const CATEGORY_API_URL = "https://en.wikipedia.org/w/api.php";
+const CATEGORY_BATCH_SIZE = 50;
 
-const requestQueue = [];
+const foregroundRequestQueue = [];
+const backgroundRequestQueue = [];
 const articleContentCache = new Map();
 const articlePreviewCache = new Map();
+const categoryParentsCache = new Map();
 let activeRequests = 0;
 let nextRequestAt = 0;
 let blockedUntil = 0;
@@ -24,7 +28,8 @@ function drainRequestQueue() {
   }
 
   if (
-    requestQueue.length === 0 ||
+    (foregroundRequestQueue.length === 0 &&
+      backgroundRequestQueue.length === 0) ||
     activeRequests >= MAX_CONCURRENT_REQUESTS
   ) {
     return;
@@ -36,7 +41,8 @@ function drainRequestQueue() {
     return;
   }
 
-  const request = requestQueue.shift();
+  const request =
+    foregroundRequestQueue.shift() ?? backgroundRequestQueue.shift();
   activeRequests += 1;
   nextRequestAt = Date.now() + REQUEST_START_INTERVAL_MS;
 
@@ -51,9 +57,13 @@ function drainRequestQueue() {
   drainRequestQueue();
 }
 
-function scheduleRequest(run) {
+function scheduleRequest(run, priority = "foreground") {
   return new Promise((resolve, reject) => {
-    requestQueue.push({ run, resolve, reject });
+    const queue =
+      priority === "background"
+        ? backgroundRequestQueue
+        : foregroundRequestQueue;
+    queue.push({ run, resolve, reject });
     drainRequestQueue();
   });
 }
@@ -75,9 +85,9 @@ function retryDelay(response, attempt) {
   return Math.min(5000 * 2 ** attempt, 60000);
 }
 
-async function fetchWithPolicy(url) {
+async function fetchWithPolicy(url, priority = "foreground") {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-    const response = await scheduleRequest(() => fetch(url));
+    const response = await scheduleRequest(() => fetch(url), priority);
 
     if (response.status !== 429 && response.status !== 503) {
       if (!response.ok) {
@@ -197,6 +207,86 @@ async function fetchWikiPreview(topic) {
   return request;
 }
 
+const normalizeCategory = (category) =>
+  category.replaceAll("_", " ").trim().toLocaleLowerCase("en");
+
+function categoryBatches(categories) {
+  const batches = [];
+  for (let index = 0; index < categories.length; index += CATEGORY_BATCH_SIZE) {
+    batches.push(categories.slice(index, index + CATEGORY_BATCH_SIZE));
+  }
+  return batches;
+}
+
+async function fetchCategoryParentsBatch(categories) {
+  const uniqueCategories = [
+    ...new Map(
+      categories.map((category) => [normalizeCategory(category), category]),
+    ).values(),
+  ];
+  const missing = uniqueCategories.filter(
+    (category) => !categoryParentsCache.has(normalizeCategory(category)),
+  );
+
+  for (const batch of categoryBatches(missing)) {
+    const keys = batch.map(normalizeCategory);
+    const params = new URLSearchParams({
+      action: "query",
+      prop: "categories",
+      titles: batch.map((category) => `Category:${category}`).join("|"),
+      cllimit: "max",
+      clshow: "!hidden",
+      format: "json",
+      origin: "*",
+    });
+    const request = fetchWithPolicy(
+      `${CATEGORY_API_URL}?${params}`,
+      "background",
+    )
+      .then((response) => response.json())
+      .then((result) => {
+        const parentsByCategory = new Map();
+        for (const page of Object.values(result.query?.pages ?? {})) {
+          const category = page?.title?.replace(/^Category:/, "");
+          if (!category) continue;
+          parentsByCategory.set(
+            normalizeCategory(category),
+            (page.categories ?? [])
+              .map((entry) => entry.title?.replace(/^Category:/, ""))
+              .filter(Boolean),
+          );
+        }
+        return parentsByCategory;
+      })
+      .catch((error) => {
+        for (const key of keys) {
+          categoryParentsCache.delete(key);
+        }
+        console.error("Failed to load category parents:", error);
+        return new Map();
+      });
+
+    batch.forEach((category, index) => {
+      const key = keys[index];
+      categoryParentsCache.set(
+        key,
+        request.then((parentsByCategory) => parentsByCategory.get(key) ?? []),
+      );
+    });
+  }
+
+  const parents = await Promise.all(
+    uniqueCategories.map((category) =>
+      categoryParentsCache.get(normalizeCategory(category)),
+    ),
+  );
+  return parents.flat();
+}
+
+async function fetchCategoryParents(category) {
+  return fetchCategoryParentsBatch([category]);
+}
+
 function evictWikiPage(topic) {
   articleContentCache.delete(articleUrl(topic));
 }
@@ -205,6 +295,8 @@ export {
   formatTopic,
   fetchWikiPage,
   fetchWikiPreview,
+  fetchCategoryParents,
+  fetchCategoryParentsBatch,
   evictWikiPage,
   categoryFromHref,
 };

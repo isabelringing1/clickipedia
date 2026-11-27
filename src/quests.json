@@ -2,18 +2,17 @@
   "quests": [
     {
       "id": "door-quest",
-      "desc": "Find the article for Door.",
+      "desc": "Find a Passageway.",
       "reward": 0,
       "rewardLabel": "???",
-      "triggerAutos": 3,
-      "targetTitle": "Door"
+      "triggerAutos": 3
     },
     {
       "id": "quest-1",
       "desc": "Find an article about an East Asian Country.",
       "time-limit": 60,
       "reward": 25,
-      "trigger": 5,
+      "trigger": 4,
       "category": "Countries in East Asia"
     },
     {

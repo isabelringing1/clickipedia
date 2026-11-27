@@ -4,15 +4,16 @@ import questsJson from "./quests.json";
 
 import Article from "./Article";
 import Menu, { SharedMenu } from "./Menu";
-import TopicTaxonomy, { TopicProgress } from "./TopicTaxonomy";
+import TopicTaxonomy from "./TopicTaxonomy";
 import Logo from "/Logo.png";
 import Debug from "./Debug";
 import Error from "./Error";
 import Info from "./Info";
 
-import { evictWikiPage, formatTopic } from "./util.js";
+import { evictWikiPage } from "./util.js";
 import { RoomAutomationRunner } from "./game/automation.js";
 import { BootError, bootGame } from "./game/boot.js";
+import { isPassageArticle } from "./game/passageQuest.js";
 import { TitleFeed } from "./game/titleFeed.js";
 import { Checkpointer } from "./save/checkpointer.js";
 import { SaveError } from "./save/saveFormat.js";
@@ -214,13 +215,7 @@ function Game({ session }) {
     Number.isFinite,
   );
   const [quests, setQuests] = useGameField(session, checkpointer, "quests");
-  const [doorHintPurchased, setDoorHintPurchased] = useGameField(
-    session,
-    checkpointer,
-    "doorHintPurchased",
-    (value) => typeof value === "boolean",
-  );
-  const [hasLeftGeneralRoom, setHasLeftGeneralRoom] = useGameField(
+  const [, setHasLeftGeneralRoom] = useGameField(
     session,
     checkpointer,
     "hasLeftGeneralRoom",
@@ -560,19 +555,6 @@ function Game({ session }) {
     setError("Non-article link clicked.");
   }, []);
 
-  const purchaseDoorHint = useCallback(() => {
-    if (session.game.doorHintPurchased) return;
-    if (session.game.knowledge - 1 < 10) {
-      setError("Not enough Knowledge.");
-      return;
-    }
-    setKnowledge((current) => current - 10);
-    setDoorHintPurchased(true);
-    session.rememberDoorHintPurchase().catch((profileError) => {
-      console.error("Could not persist the door hint purchase:", profileError);
-    });
-  }, [session, setKnowledge, setDoorHintPurchased]);
-
   const enterTopicRoom = useCallback((roomId, target) => {
     const room = session.rooms[roomId];
     if (!room) return;
@@ -604,6 +586,17 @@ function Game({ session }) {
     playerArticleHistory.current = [0, nextCurrent];
     setActiveView("articles");
   }, [session, checkpointer]);
+
+  const leaveRoom = useCallback(() => {
+    if (activeRoomId === "general") {
+      setHasLeftGeneralRoom(true);
+    }
+    session.game.lastRoomId = activeRoomId;
+    session.game.lastView = "topics";
+    checkpointer.markDirty();
+    setInfo("");
+    setActiveView("topics");
+  }, [activeRoomId, session, checkpointer, setHasLeftGeneralRoom]);
 
   // The player followed a link to `title` from the article `fromOrdinal`.
   const openLink = useCallback(async (title, fromOrdinal) => {
@@ -685,12 +678,21 @@ function Game({ session }) {
     checkpointer,
   ]);
 
-  const checkForQuest = useCallback((categories, articleSeq, articleTitle) => {
+  const checkForQuest = useCallback(async (
+    categories,
+    articleSeq,
+    articleTitle,
+    articleOrdinal,
+  ) => {
     const current = session.game.quests;
-    if (!session.game.doorUnlocked && formatTopic(articleTitle) === "Door") {
-      const doorQuest = current["door-quest"];
+    const doorQuest = current["door-quest"];
+    if (
+      !session.game.doorUnlocked &&
+      doorQuest &&
+      await isPassageArticle(articleTitle, categories)
+    ) {
       let nextQuests = current;
-      if (doorQuest && !doorQuest.complete) {
+      if (!doorQuest.complete) {
         nextQuests = {
           ...current,
           "door-quest": { ...doorQuest, complete: true },
@@ -711,10 +713,17 @@ function Game({ session }) {
       if (nextQuests !== current) {
         setQuests(nextQuests);
       }
+      session.unlockArchitectureRoom({
+        ordinal: articleOrdinal,
+        title: articleTitle,
+      });
       setDoorUnlocked(true);
+      setRoomRevision((value) => value + 1);
+      checkpointer.markDirty();
       pushHistory([
         { kind: "door", articleSeq, title: articleTitle },
       ]);
+      setInfo("passageway");
       return true;
     }
     for (const id of Object.keys(current)) {
@@ -761,15 +770,13 @@ function Game({ session }) {
     setKnowledge,
     setDoorUnlocked,
     pushHistory,
+    checkpointer,
   ]);
 
   const articles = history.filter((entry) => entry.kind == "article");
   const recentArticles = new Set(
     articles.slice(-MAX_POPUPS).map((entry) => entry.seq),
   );
-  const showRoomTitle =
-    activeRoomId !== "general" || hasLeftGeneralRoom;
-
   return (
     <div id="content">
       <Debug
@@ -784,6 +791,7 @@ function Game({ session }) {
         importSave={importSave}
         snapshot={session.graph.manifest}
         savesPersist={session.store.persistent}
+        leaveRoom={leaveRoom}
       />
       <Error message={error} setMessage={setError} />
 
@@ -812,7 +820,7 @@ function Game({ session }) {
         >
           <div className={`view-track ${activeView}`}>
             <div
-              className={`articles-view${showRoomTitle ? " has-topic-title" : ""}`}
+              className="articles-view"
               aria-hidden={activeView !== "articles"}
               inert={activeView !== "articles"}
             >
@@ -824,43 +832,27 @@ function Game({ session }) {
                   hasAutoActivity={activeRoom.hasAutoActivity}
                   doorUnlocked={doorUnlocked}
                   rootEntry={rootEntry}
-                  quests={quests}
                   knowledge={knowledge}
-                  doorHintPurchased={doorHintPurchased}
-                  purchaseDoorHint={purchaseDoorHint}
+                  autos={activeRoom.autos}
+                  automationStatus={
+                    automationStatuses[activeRoomId] ?? "running"
+                  }
+                  roomId={activeRoomId}
+                  roomLabel={activeRoom.label}
+                  setKnowledge={setKnowledge}
+                  setAutos={(update) => updateActiveRoom("autos", update)}
+                  setInfo={setInfo}
+                  purchasedItems={activeRoom.purchasedItems}
+                  setPurchasedItems={(update) =>
+                    updateActiveRoom("purchasedItems", update)
+                  }
                   anyBlocked={Object.values(session.rooms).some(
                     (room) => room.blocked,
                   )}
                   resurfaceArticle={resurfaceArticle}
-                  leaveRoom={() => {
-                    if (activeRoomId === "general") {
-                      setHasLeftGeneralRoom(true);
-                    }
-                    session.game.lastRoomId = activeRoomId;
-                    session.game.lastView = "topics";
-                    checkpointer.markDirty();
-                    setActiveView("topics");
-                  }}
+                  leaveRoom={leaveRoom}
                 />
               </section>
-              {showRoomTitle && (
-                <header className="topic-room-header">
-                  <h1 className="topic-room-title">{activeRoom.label}</h1>
-                  <TopicProgress
-                    showTooltip
-                    room={
-                      activeRoomId === "general"
-                        ? { visitedCount }
-                        : activeRoom
-                    }
-                    total={
-                      activeRoomId === "general"
-                        ? session.articleCount
-                        : topicCounts[activeRoom.id] ?? 0
-                    }
-                  />
-                </header>
-              )}
               <main className="game-stage" id="game-stage">
                 {[rootEntry, ...articles].map((entry) => {
                   const id = entry.seq;
@@ -906,17 +898,7 @@ function Game({ session }) {
               knowledge={knowledge}
               visitedCount={visitedCount}
               articleCount={session.articleCount}
-              autos={activeRoom.autos}
-              automationStatus={
-                automationStatuses[activeRoomId] ?? "running"
-              }
-              setKnowledge={setKnowledge}
-              setAutos={(update) => updateActiveRoom("autos", update)}
-              setInfo={setInfo}
-              purchasedItems={activeRoom.purchasedItems}
-              setPurchasedItems={(update) =>
-                updateActiveRoom("purchasedItems", update)
-              }
+              quests={quests}
               hidden={activeView === "topics"}
             />
             <section

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import PassagewayDoor from "./assets/passageway-door.png";
 
 // "20261001" -> "2026-10-01"
 function formatDumpDate(dumpDate) {
@@ -16,6 +17,7 @@ function Info(props) {
     importSave,
     snapshot,
     savesPersist,
+    leaveRoom,
   } = props;
   const fileInput = useRef(null);
   const [notice, setNotice] = useState("");
@@ -103,6 +105,30 @@ function Info(props) {
     </div>
   );
 
+  const passagewayHtml = (
+    <div className="info-div passageway-info" role="dialog" aria-modal="true">
+      <h2>Passageway Found.</h2>
+      <figure className="passageway-figure">
+        <div className="passageway-image-frame">
+          <img src={PassagewayDoor} alt="A partly open wooden door" />
+        </div>
+        <figcaption>
+          <span>A door</span>
+        </figcaption>
+      </figure>
+      <div className="info-text passageway-message">
+        You've found a way out.
+      </div>
+      <button
+        className="leave-room passageway-leave"
+        type="button"
+        onClick={leaveRoom}
+      >
+        <span aria-hidden="true">&lt;</span> Leave Room
+      </button>
+    </div>
+  );
+
   const onClick = (e) => {
     if (e.target.closest(".info-div")) {
       return;
@@ -113,8 +139,15 @@ function Info(props) {
 
   return (
     info != "" && (
-      <div className="info-container" onClick={onClick}>
-        {info == "info" ? infoHtml : endingHtml}
+      <div
+        className={`info-container${info === "passageway" ? " passageway-overlay" : ""}`}
+        onClick={onClick}
+      >
+        {info === "info"
+          ? infoHtml
+          : info === "passageway"
+            ? passagewayHtml
+            : endingHtml}
       </div>
     )
   );

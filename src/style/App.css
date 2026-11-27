@@ -91,7 +91,7 @@ body {
 
 .topics-view {
   position: absolute;
-  inset: 0;
+  inset: 0 calc(var(--sidebar-width) + var(--shell-gap)) 0 0;
   display: flex;
   justify-content: center;
   min-height: 0;
@@ -133,43 +133,6 @@ body {
 
 .game-stage:has(.article.contents-open) {
   overflow: visible;
-}
-
-.articles-view.has-topic-title .game-stage {
-  top: 58px;
-}
-
-.topic-room-header {
-  position: absolute;
-  top: -20px;
-  left: calc(var(--sidebar-width) + var(--shell-gap));
-  right: 0;
-  width: min(
-    1000px,
-    calc(100% - var(--sidebar-width) - var(--shell-gap) - 24px)
-  );
-  margin: 0 auto;
-  padding: 7px 0 8px;
-  border-bottom: 1px solid #a2a9b1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.topic-room-title {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: #202122;
-  font: 400 30px/1.2 "Georgia", "Times New Roman", serif;
-}
-
-.topic-room-header .topic-room-progress {
-  flex: 0 1 180px;
-  width: 180px;
-  margin: 0;
 }
 
 .game-header {
@@ -278,8 +241,22 @@ body {
   min-height: 0;
 }
 
+.article-scroll-region .scroll-region-content {
+  overflow-x: hidden;
+}
+
 .article-content {
+  max-width: 100%;
+  min-width: 0;
   min-height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.article-content table,
+.article-content pre,
+.article-content img,
+.article-content video {
+  max-width: 100%;
 }
 
 .article .article-content p {
@@ -765,9 +742,9 @@ body {
 }
 
 .shared-menu.room-closed {
-  bottom: auto;
-  overflow: visible;
-  background: transparent;
+  bottom: 0;
+  overflow-y: auto;
+  background: white;
 }
 
 .shared-menu > * {
@@ -1305,7 +1282,7 @@ body {
 
 .quest-hint {
   color: #0645ad;
-  font-size: 18px;
+  font-size: 17px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -1468,17 +1445,17 @@ body {
   grid-row: 2;
 }
 
-#menu .quests-panel,
+#menu .shop-panel,
 #menu .history-panel {
   flex: 1 1 0;
 }
 
-.shared-menu .shop-panel {
+.shared-menu .quests-panel {
   flex: 0 0 auto;
   overflow: visible;
 }
 
-.shared-menu .shop-panel .shop {
+.shared-menu .quests-panel .quests {
   flex: none;
   overflow: visible;
 }
@@ -1575,6 +1552,79 @@ body {
   filter: drop-shadow(2px 4px 6px rgb(0, 0, 0, 0.5));
   line-height: 2.5vh;
   padding: 2vh;
+}
+
+.info-container.passageway-overlay {
+  background-color: rgba(0, 0, 0, 0.68);
+}
+
+.passageway-info {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: clamp(18px, 2.5vh, 26px);
+  background: #f8f9fa;
+  color: #202122;
+}
+
+.passageway-info h2 {
+  margin: 0 0 18px;
+  border-bottom: 0;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(24px, 3.2vh, 32px);
+  line-height: 1.15;
+}
+
+.passageway-figure {
+  display: block;
+  flex: 0 0 auto;
+  align-self: center;
+  float: none;
+  clear: both;
+  width: min(75%, 293px);
+  margin: 0 auto 18px;
+  padding: 7px;
+  border: 2px solid #c8ccd1;
+  background: #f8f9fa;
+  color: #202122;
+}
+
+.passageway-image-frame {
+  border: 2px solid #c8ccd1;
+  background: white;
+  line-height: 0;
+}
+
+.passageway-image-frame img {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  object-fit: contain;
+}
+
+.passageway-figure figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 5px 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.passageway-message {
+  clear: both;
+  padding-bottom: 12px;
+  text-align: center;
+  font-size: 18px;
+}
+
+.leave-room.passageway-leave {
+  display: block;
+  align-self: center;
+  margin: 0 auto;
+  text-align: center;
 }
 
 .info-text {

@@ -1,5 +1,6 @@
 import ShopCard from "./ShopCard";
 import shopJson from "./Shop.json";
+import { cardForRoom } from "./shopCards.js";
 
 function Shop(props) {
   const {
@@ -9,8 +10,10 @@ function Shop(props) {
     setInfo,
     purchasedItems,
     setPurchasedItems,
+    roomId,
+    roomLabel,
   } = props;
-  var cards = shopJson["items"];
+  const cards = shopJson["items"];
 
   const onBuy = (card) => {
     // Updates are relative to the current value: automation changes
@@ -46,7 +49,9 @@ function Shop(props) {
     );
   };
 
-  const visibleCards = cards.filter(shouldShowCard);
+  const visibleCards = cards
+    .filter(shouldShowCard)
+    .map((card) => cardForRoom(card, roomId, roomLabel));
   if (visibleCards.length == 0) {
     return null;
   }

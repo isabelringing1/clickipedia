@@ -1,8 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 
 function Quests(props) {
-  const { quests, knowledge, doorHintPurchased, purchaseDoorHint } = props;
-  const canPurchaseDoorHint = knowledge - 1 >= 10;
+  const { quests } = props;
 
   const openQuests = Object.keys(quests).filter((id) => !quests[id].complete);
   const [visibleQuests, setVisibleQuests] = useState(openQuests);
@@ -85,7 +84,7 @@ function Quests(props) {
                 <div className="quest-text">
                   {entry.quest.id === "door-quest" ? (
                     <>
-                      Find the article for <strong>Door</strong>.
+                      Find a <span className="red">Passageway</span>.
                     </>
                   ) : (
                     entry.quest.desc
@@ -93,20 +92,8 @@ function Quests(props) {
                 </div>
               </div>
               {entry.quest.id === "door-quest" && (
-                <div
-                  className={`quest-text quest-hint${!doorHintPurchased && !canPurchaseDoorHint ? " unavailable" : ""}`}
-                >
-                  {doorHintPurchased ? (
-                    <>Hint: House, Bathroom, Gate, Window.</>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!canPurchaseDoorHint}
-                      onClick={purchaseDoorHint}
-                    >
-                      Show Hint: -10 Knowledge
-                    </button>
-                  )}
+                <div className="quest-text quest-hint">
+                  Hint: Doors, Gates, Tunnels...
                 </div>
               )}
               <div className="quest-text">
