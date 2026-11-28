@@ -133,6 +133,7 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       doorUnlocked: false,
       lastRoomId: "general",
       lastView: "articles",
+      showAutos: true,
     },
   });
 }
@@ -204,6 +205,7 @@ export function encodeSave(state, now = Date.now()) {
           ? state.game.lastRoomId
           : "general",
       lastView: state.game.lastView === "topics" ? "topics" : "articles",
+      showAutos: state.game.showAutos !== false,
     },
   };
 }
@@ -281,6 +283,7 @@ function decodeHistory(value, articleCount) {
         spawn: Number.isInteger(entry.spawn) && entry.spawn > 0 ? entry.spawn : 1,
         ...(entry.source === "auto" ? { source: "auto" } : {}),
         ...(entry.alreadyOpened === true ? { alreadyOpened: true } : {}),
+        ...(entry.unblockedAutos === true ? { unblockedAutos: true } : {}),
         ...(hasUnlockedTopics && unlockedTopics.length > 0
           ? { unlockedTopics }
           : unlockedTopic
@@ -334,7 +337,7 @@ function decodeHistory(value, articleCount) {
   return { history: bounded, dropped };
 }
 
-function decodeGame(value) {
+function decodeGame(value, legacyShowAutos = true) {
   if (!isPlainObject(value)) {
     throw invalid("its game progress is missing");
   }
@@ -354,6 +357,10 @@ function decodeGame(value) {
     lastRoomId:
       typeof value.lastRoomId === "string" ? value.lastRoomId : "general",
     lastView: value.lastView === "topics" ? "topics" : "articles",
+    showAutos:
+      typeof value.showAutos === "boolean"
+        ? value.showAutos
+        : legacyShowAutos,
   };
 }
 
@@ -507,7 +514,7 @@ export function decodeSave(record) {
     manifest,
     globalVisited,
     rooms,
-    game: decodeGame(record.game),
+    game: decodeGame(record.game, rooms.general.showAutos),
   });
 }
 

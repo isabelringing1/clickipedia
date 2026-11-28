@@ -757,6 +757,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
     let classifier = Classifier::load(
         &inputs["page"],
         &inputs["categorylinks"],
+        &inputs["linktarget"],
         &source_by_page_id,
         article_count,
         &topic_catalog,

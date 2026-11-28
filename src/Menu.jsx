@@ -20,7 +20,6 @@ function Menu(props) {
     setKnowledge,
     setAutos,
     setShowAutos,
-    setInfo,
     purchasedItems,
     setPurchasedItems,
     anyBlocked,
@@ -75,7 +74,6 @@ function Menu(props) {
         knowledge={knowledge}
         setKnowledge={setKnowledge}
         setAutos={setAutos}
-        setInfo={setInfo}
         purchasedItems={purchasedItems}
         setPurchasedItems={setPurchasedItems}
         roomId={roomId}
@@ -88,28 +86,35 @@ function Menu(props) {
 export function SharedMenu(props) {
   const {
     knowledge,
-    visitedCount,
-    articleCount,
     quests,
     hidden,
+    hideQuests = false,
+    showVitalArticlesLink = true,
+    onShowVitalArticles,
   } = props;
 
   return (
     <aside className={`shared-menu${hidden ? " room-closed" : ""}`}>
+      <button
+        className={`leave-room shared-navigation-link${
+          showVitalArticlesLink ? "" : " is-hidden"
+        }`}
+        type="button"
+        onClick={onShowVitalArticles}
+        tabIndex={showVitalArticlesLink ? 0 : -1}
+        aria-hidden={!showVitalArticlesLink}
+      >
+        Vital Articles <span aria-hidden="true">&gt;</span>
+      </button>
       <section
         className="menu-panel global-stats-panel"
         aria-label="Global game statistics"
       >
         <Progress
-          visitedCount={visitedCount}
-          articleCount={articleCount}
           knowledge={knowledge}
-          hideBar
         />
       </section>
-      <Quests
-        quests={quests}
-      />
+      {!hideQuests && <Quests quests={quests} />}
     </aside>
   );
 }

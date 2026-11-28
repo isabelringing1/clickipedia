@@ -5,6 +5,7 @@ import questsJson from "./quests.json";
 import Article from "./Article";
 import Menu, { SharedMenu } from "./Menu";
 import TopicTaxonomy from "./TopicTaxonomy";
+import VitalArticles from "./VitalArticles";
 import Logo from "/Logo.png";
 import Debug from "./Debug";
 import Error from "./Error";
@@ -18,6 +19,7 @@ import { TitleFeed } from "./game/titleFeed.js";
 import { Checkpointer } from "./save/checkpointer.js";
 import { SaveError } from "./save/saveFormat.js";
 import { GraphError } from "./wikiGraph/client.js";
+import { nextAutoCard } from "./shopCards.js";
 
 import "./style/App.css";
 import "./style/Wikipedia.css";
@@ -225,6 +227,12 @@ function Game({ session }) {
     session,
     checkpointer,
     "doorUnlocked",
+    (value) => typeof value === "boolean",
+  );
+  const [showAutos, setShowAutos] = useGameField(
+    session,
+    checkpointer,
+    "showAutos",
     (value) => typeof value === "boolean",
   );
   const [activeRoomId, setActiveRoomId] = useState(() =>
@@ -598,6 +606,32 @@ function Game({ session }) {
     setActiveView("topics");
   }, [activeRoomId, session, checkpointer, setHasLeftGeneralRoom]);
 
+  const buyTopicAuto = useCallback(
+    (roomId, card) => {
+      setKnowledge((currentKnowledge) => {
+        const room = session.rooms[roomId];
+        const nextCard = room ? nextAutoCard(room.purchasedItems) : null;
+        if (
+          !room ||
+          room.newlyUnlocked ||
+          nextCard?.id !== card.id ||
+          currentKnowledge < card.cost
+        ) {
+          return currentKnowledge;
+        }
+        room.autos += 1;
+        room.purchasedItems = {
+          ...room.purchasedItems,
+          [card.id]: true,
+        };
+        setRoomRevision((value) => value + 1);
+        checkpointer.markDirty();
+        return currentKnowledge - card.cost;
+      });
+    },
+    [session, setKnowledge, checkpointer],
+  );
+
   // The player followed a link to `title` from the article `fromOrdinal`.
   const openLink = useCallback(async (title, fromOrdinal) => {
     let result;
@@ -621,12 +655,26 @@ function Game({ session }) {
     } else if (result.status == "self") {
       processSelfLink();
     } else if (result.status == "seen") {
+      const unlockedRooms = result.unlocked.map((id) => session.room(id));
+      if (unlockedRooms.length > 0) {
+        setRoomRevision((value) => value + 1);
+        checkpointer.markDirty();
+      }
       const [entry] = pushHistory([
         {
           kind: "article",
           ordinal: result.ordinal,
           title: result.title,
           alreadyOpened: true,
+          ...(unlockedRooms.length > 0
+            ? {
+                unlockedTopics: unlockedRooms.map((unlockedRoom) => ({
+                  id: unlockedRoom.id,
+                  label: unlockedRoom.label,
+                })),
+              }
+            : {}),
+          ...(result.unblockedAutos ? { unblockedAutos: true } : {}),
         },
       ]);
       playerArticleHistory.current.push(entry.seq);
@@ -779,6 +827,10 @@ function Game({ session }) {
       <Debug
         autos={activeRoom.autos}
         setAutos={(update) => updateActiveRoom("autos", update)}
+        activeView={activeView}
+        onToggleVitalArticles={() =>
+          setActiveView((view) => (view === "vital" ? "topics" : "vital"))
+        }
       />
       <Info
         info={info}
@@ -831,7 +883,7 @@ function Game({ session }) {
                   rootEntry={rootEntry}
                   knowledge={knowledge}
                   autos={activeRoom.autos}
-                  showAutos={activeRoom.showAutos}
+                  showAutos={showAutos}
                   automationStatus={
                     automationStatuses[activeRoomId] ?? "running"
                   }
@@ -839,10 +891,7 @@ function Game({ session }) {
                   roomLabel={activeRoom.label}
                   setKnowledge={setKnowledge}
                   setAutos={(update) => updateActiveRoom("autos", update)}
-                  setShowAutos={(value) =>
-                    updateActiveRoom("showAutos", value)
-                  }
-                  setInfo={setInfo}
+                  setShowAutos={setShowAutos}
                   purchasedItems={activeRoom.purchasedItems}
                   setPurchasedItems={(update) =>
                     updateActiveRoom("purchasedItems", update)
@@ -897,10 +946,11 @@ function Game({ session }) {
             </div>
             <SharedMenu
               knowledge={knowledge}
-              visitedCount={visitedCount}
-              articleCount={session.articleCount}
               quests={quests}
-              hidden={activeView === "topics"}
+              hidden={activeView !== "articles"}
+              hideQuests={activeView === "vital"}
+              showVitalArticlesLink={activeView === "topics"}
+              onShowVitalArticles={() => setActiveView("vital")}
             />
             <section
               className="topics-view"
@@ -910,11 +960,21 @@ function Game({ session }) {
             >
               <TopicTaxonomy
                 onSelectTopic={enterTopicRoom}
+                onBuyAuto={buyTopicAuto}
+                knowledge={knowledge}
                 rooms={session.rooms}
                 topicCounts={topicCounts}
                 globalVisitedCount={visitedCount}
                 articleCount={session.articleCount}
               />
+            </section>
+            <section
+              className="vital-view"
+              aria-label="Vital Articles"
+              aria-hidden={activeView !== "vital"}
+              inert={activeView !== "vital"}
+            >
+              <VitalArticles onShowCategories={() => setActiveView("topics")} />
             </section>
           </div>
         </div>

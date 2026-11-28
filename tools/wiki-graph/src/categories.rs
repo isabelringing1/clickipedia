@@ -181,6 +181,39 @@ fn load_category_pages<R: Read>(
     Ok(by_page_id)
 }
 
+fn load_category_targets(
+    path: &Path,
+    names: &mut Vec<String>,
+    ids_by_name: &mut HashMap<String, u32>,
+) -> Result<HashMap<u64, u32>> {
+    let mut targets = HashMap::new();
+    let mut dump = open_dump(path, "linktarget")?;
+    let mut row = Row::new();
+    let mut columns = None;
+    while dump.next_row(&mut row)? {
+        let (c_id, c_ns, c_title) = match columns {
+            Some(found) => found,
+            None => {
+                let found = (
+                    dump.column("lt_id")?,
+                    dump.column("lt_namespace")?,
+                    dump.column("lt_title")?,
+                );
+                columns = Some(found);
+                found
+            }
+        };
+        if row.i64(c_ns)? != 14 {
+            continue;
+        }
+        let title =
+            String::from_utf8_lossy(row.bytes(c_title)?.context("lt_title is NULL")?).into_owned();
+        let category = intern_category(names, ids_by_name, &title)?;
+        targets.insert(row.u64(c_id)?, category);
+    }
+    Ok(targets)
+}
+
 fn intern_category(
     names: &mut Vec<String>,
     ids_by_name: &mut HashMap<String, u32>,
@@ -200,6 +233,7 @@ impl Classifier {
     pub fn load(
         page_dump: &Path,
         categorylinks_dump: &Path,
+        linktarget_dump: &Path,
         source_by_page_id: &[u32],
         article_count: u32,
         catalog: &TopicCatalogFile,
@@ -218,6 +252,10 @@ impl Classifier {
             &mut names,
             &mut ids_by_name,
         )?;
+        // Modern MediaWiki categorylinks rows use cl_target_id. Older dumps
+        // and the compact fixture carry cl_to directly.
+        let category_targets =
+            load_category_targets(linktarget_dump, &mut names, &mut ids_by_name)?;
         let mut article_categories = vec![Vec::new(); article_count as usize];
         let mut children: Vec<Vec<u32>> = vec![Vec::new(); names.len()];
         let mut stats = CategoryStats::default();
@@ -226,12 +264,22 @@ impl Classifier {
         let mut columns = None;
         let mut progress = Progress::new("categorylinks");
         while dump.next_row(&mut row)? {
-            let (c_from, c_to, c_type) = match columns {
+            let (c_from, c_to, c_target, c_type) = match columns {
                 Some(found) => found,
                 None => {
+                    let c_to = dump.columns().iter().position(|name| name == "cl_to");
+                    let c_target = dump
+                        .columns()
+                        .iter()
+                        .position(|name| name == "cl_target_id");
+                    ensure!(
+                        c_to.is_some() || c_target.is_some(),
+                        "categorylinks has neither cl_to nor cl_target_id"
+                    );
                     let found = (
                         dump.column("cl_from")?,
-                        dump.column("cl_to")?,
+                        c_to,
+                        c_target,
                         dump.column("cl_type")?,
                     );
                     columns = Some(found);
@@ -256,13 +304,26 @@ impl Classifier {
                     continue;
                 }
             };
-            let parent_name =
-                String::from_utf8_lossy(row.bytes(c_to)?.context("cl_to is NULL")?).into_owned();
-            if is_administrative(&parent_name) {
-                stats.ignored_links += 1;
-                continue;
-            }
-            let parent = intern_category(&mut names, &mut ids_by_name, &parent_name)?;
+            let parent = if let Some(c_to) = c_to {
+                let parent_name =
+                    String::from_utf8_lossy(row.bytes(c_to)?.context("cl_to is NULL")?).into_owned();
+                if is_administrative(&parent_name) {
+                    stats.ignored_links += 1;
+                    continue;
+                }
+                intern_category(&mut names, &mut ids_by_name, &parent_name)?
+            } else {
+                let target_id = row.u64(c_target.unwrap())?;
+                let Some(&parent) = category_targets.get(&target_id) else {
+                    stats.ignored_links += 1;
+                    continue;
+                };
+                if is_administrative(&names[parent as usize]) {
+                    stats.ignored_links += 1;
+                    continue;
+                }
+                parent
+            };
             if children.len() < names.len() {
                 children.resize_with(names.len(), Vec::new);
             }

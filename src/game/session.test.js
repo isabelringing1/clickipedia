@@ -210,6 +210,20 @@ describe("reloading", () => {
 });
 
 describe("opening links", () => {
+  it("reports when a hand-opened article unblocks Autos", async () => {
+    const session = await load();
+    session.rooms.general.autos = 1;
+    session.rooms.general.blocked = true;
+
+    expect(
+      await session.openLink("general", "Cookie Clicker", 0),
+    ).toMatchObject({
+      status: "opened",
+      unblockedAutos: true,
+    });
+    expect(session.rooms.general.blocked).toBe(false);
+  });
+
   it("does not unlock topic rooms before Door is found", async () => {
     const session = await load();
     const opened = await session.openLink("general", "Cookie Clicker", 0);
@@ -268,6 +282,29 @@ describe("opening links", () => {
     const inGeneral = await session.openLink("general", "Café", 0);
     expect(inGeneral.status).toBe("opened");
     expect(inGeneral.globalNew).toBe(false);
+  });
+
+  it("unlocks rooms when a player reopens an article discovered by Auto", async () => {
+    const session = await load();
+    session.game.doorUnlocked = true;
+    session.room("general").visited.add(1);
+    session.state.globalVisited.add(1);
+
+    const reopened = await session.openLink(
+      "general",
+      "Cookie Clicker",
+      0,
+    );
+
+    expect(reopened).toMatchObject({
+      status: "seen",
+      globalNew: false,
+      unlocked: ["video-games"],
+    });
+    expect(session.rooms["video-games"].root).toEqual({
+      ordinal: 1,
+      title: "Cookie_Clicker",
+    });
   });
 
   it("unlocks every matching topic per globally new article", async () => {

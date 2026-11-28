@@ -3,16 +3,10 @@ import { articlesPerSecond } from "./game/automation.js";
 
 function Progress(props) {
   const {
-    visitedCount,
-    articleCount,
     knowledge,
     knowledgeLabel = "Knowledge",
     knowledgeOffset = 1,
-    articleOffset = 1,
-    hideBar = false,
   } = props;
-  // The starting article is open from the beginning and does not count.
-  const openedCount = Math.max(0, visitedCount - articleOffset);
   const displayedKnowledge = Math.max(0, knowledge - knowledgeOffset);
 
   const oldKnowledge = useRef(knowledge);
@@ -21,11 +15,6 @@ function Progress(props) {
   useEffect(() => {
     oldKnowledge.current = knowledge;
   }, [knowledge]);
-
-  // The total is the number of articles in the Wikipedia snapshot this save
-  // is pinned to. It includes articles that no link leads to.
-  const progress = articleCount > 0 ? (100 * openedCount) / articleCount : 0;
-  const progressText = progress.toFixed(7) + "%";
 
   return (
     <div className="progress-container">
@@ -41,28 +30,9 @@ function Progress(props) {
         <strong>{displayedKnowledge.toLocaleString()}</strong>
       </div>
       <div className="progress-stat-row">
-        <span>Articles</span>
-        <strong>{openedCount.toLocaleString()}</strong>
+        <span>Wisdom</span>
+        <strong>0</strong>
       </div>
-      {!hideBar && (
-      <div className="article-progress-tooltip" data-tooltip={progressText}>
-        <div
-          className="article-progress"
-          role="progressbar"
-          aria-label="Articles opened"
-          aria-valuetext={progressText}
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow={Math.min(100, progress)}
-          tabIndex="0"
-        >
-          <div
-            className="article-progress-value"
-            style={{ width: `${Math.min(100, progress)}%` }}
-          ></div>
-        </div>
-      </div>
-      )}
     </div>
   );
 }
@@ -93,7 +63,9 @@ export function AutomationStatus({ autos, automationStatus, showZero = false }) 
         </div>
       )}
       {automationStatus == "idle" && (
-        <div className="progress-text">No linked articles left to open.</div>
+        <div className="progress-text automation-blocked-message">
+          Autos have run out of links. Open new articles to unblock them.
+        </div>
       )}
     </div>
   );

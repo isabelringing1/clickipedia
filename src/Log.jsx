@@ -46,7 +46,10 @@ function Log(props) {
         const unlockedTopics =
           entry.unlockedTopics ??
           (entry.unlockedTopic ? [entry.unlockedTopic] : []);
-        const hasDetails = unlockedTopics.length > 0 || alerts.length > 0;
+        const hasDetails =
+          unlockedTopics.length > 0 ||
+          entry.unblockedAutos === true ||
+          alerts.length > 0;
         return (
           <Fragment key={"log-" + entry.seq}>
             <div
@@ -70,6 +73,11 @@ function Log(props) {
                   </Fragment>
                 ))}
                 !
+              </div>
+            )}
+            {entry.unblockedAutos && (
+              <div className="log-entry autos-unblocked-entry">
+                <strong>{formatTopic(entry.title)}</strong> unblocked autos.
               </div>
             )}
             {alerts.map((alert) => (

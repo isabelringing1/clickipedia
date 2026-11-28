@@ -74,7 +74,8 @@ body {
   z-index: 2;
 }
 
-.view-viewport.topics .articles-view {
+.view-viewport.topics .articles-view,
+.view-viewport.vital .articles-view {
   opacity: 0;
   transform: scale(0.06);
   pointer-events: none;
@@ -110,6 +111,92 @@ body {
   opacity: 1;
   transform: scale(1);
   pointer-events: auto;
+}
+
+.view-viewport.vital .topics-view {
+  opacity: 1;
+  transform: translateX(-110%);
+}
+
+.vital-view {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+  transform: translateX(110%);
+  pointer-events: none;
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+  z-index: 3;
+}
+
+.view-viewport.vital .vital-view {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.vital-articles {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  color: #202122;
+}
+
+.vital-categories-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+
+.vital-articles h1 {
+  margin: 0;
+  font: 400 clamp(24px, 2.6vw, 38px)/1.2 "Georgia", "Times New Roman", serif;
+}
+
+.vital-articles-diagram {
+  display: block;
+  width: min(100%, 800px);
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+
+.vital-polygon,
+.vital-node circle {
+  fill: white;
+  stroke: #202122;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.vital-node text {
+  fill: #202122;
+  stroke: white;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  font: 17px/1.2 "Helvetica", sans-serif;
+  text-anchor: middle;
+}
+
+.vital-node {
+  cursor: pointer;
+}
+
+.vital-node:focus {
+  outline: none;
+}
+
+.vital-article-tooltip {
+  width: 200px;
 }
 
 .game-stage {
@@ -717,11 +804,20 @@ body {
 }
 
 .leave-room:hover {
-  cursor: url("../assets/exit-cursor.png") 0 18, pointer;
+  cursor: url("../assets/exit-cursor.png") 1 13, pointer;
+}
+
+.shared-navigation-link:hover {
+  cursor: url("../assets/enter-cursor.png") 11 13, pointer;
+}
+
+.shared-navigation-link.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .topic-link:not(:disabled):hover {
-  cursor: url("../assets/enter-cursor.png") 9 18, pointer;
+  cursor: url("../assets/enter-cursor.png") 11 13, pointer;
 }
 
 .shared-menu {
@@ -766,7 +862,7 @@ body {
 
 .general-topic-heading {
   display: grid;
-  grid-template-columns: 24px minmax(0, 180px);
+  grid-template-columns: 24px minmax(0, 260px);
   align-items: start;
   justify-content: start;
   gap: 6px;
@@ -775,6 +871,10 @@ body {
 
 .general-topic-content {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
 }
 
 .general-topic-heading h2 {
@@ -917,6 +1017,61 @@ body {
   font: 12px/1 sans-serif;
 }
 
+.topic-auto-control {
+  grid-column: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: 8px;
+  color: #54595d;
+  font: 16px/1.2 "Helvetica", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.general-topic-content > .topic-auto-control {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+
+.topic-auto-buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  margin: 0;
+  padding: 0 0 2px;
+  border: 1px solid #a2a9b1;
+  border-radius: 2px;
+  background: #f8f9fa;
+  color: #202122;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+  font: 700 20px/1 "Helvetica", sans-serif;
+  cursor: pointer;
+}
+
+.topic-auto-buy:hover:not(:disabled),
+.topic-auto-buy:focus-visible {
+  border-color: #72777d;
+  background: #fff;
+}
+
+.topic-auto-buy:active:not(:disabled) {
+  border-color: #2a4b8d;
+  background: #eaecf0;
+}
+
+.topic-auto-buy:disabled {
+  border-color: #c8ccd1;
+  background: #eaecf0;
+  color: #72777d;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
 .topic-room-progress {
   grid-column: 2 / 4;
   width: 100%;
@@ -928,6 +1083,8 @@ body {
 }
 
 .general-topic-heading .topic-room-progress {
+  grid-column: 1 / 3;
+  grid-row: 2;
   width: 100%;
   margin: 6px 0 0;
 }
@@ -947,7 +1104,9 @@ body {
 .topic-tooltip {
   position: fixed;
   z-index: 10000001;
-  width: 230px;
+  width: max-content;
+  min-width: 230px;
+  max-width: calc(100vw - 16px);
   padding: 9px 11px;
   border: 1px solid #a2a9b1;
   border-radius: 4px;
@@ -972,8 +1131,33 @@ body {
   white-space: nowrap;
 }
 
+.topic-tooltip-warning {
+  margin-top: 6px;
+  color: #d33;
+  font-style: italic;
+}
+
 .topic-tooltip.locked {
   width: auto;
+  min-width: 0;
+}
+
+.topic-auto-tooltip {
+  position: fixed;
+  z-index: 10000002;
+  width: 270px;
+  padding: 10px 12px;
+  border: 1px solid #a2a9b1;
+  border-radius: 3px;
+  background: white;
+  color: #202122;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  font: 14px/1.35 "Helvetica", sans-serif;
+}
+
+.topic-auto-tooltip .shop-card-cost {
+  color: #54595d;
 }
 
 .topic-collapse:hover {
@@ -1017,8 +1201,18 @@ body {
 }
 
 .topic-unlock-entry,
-.quest-complete-entry {
+.quest-complete-entry,
+.autos-unblocked-entry {
   padding: 0 0 8px 12px;
+}
+
+.autos-unblocked-entry,
+.automation-blocked-message {
+  color: #d33;
+}
+
+.automation-blocked-message {
+  font-style: italic;
 }
 
 .red {
@@ -1042,10 +1236,6 @@ body {
   gap: 6px;
   width: 100%;
   background: white;
-}
-
-.global-stats-panel .progress-container {
-  padding-top: 24px;
 }
 
 .progress-stat-row {
@@ -1164,7 +1354,7 @@ body {
   position: absolute;
   z-index: 1;
   color: green;
-  top: 4px;
+  top: -20px;
   right: 0;
   bottom: auto;
   left: auto;
@@ -1173,7 +1363,7 @@ body {
   pointer-events: none;
 }
 
-.negative {
+#knowledge-tween.negative {
   color: red;
 }
 
@@ -1386,6 +1576,7 @@ body {
   border: 0;
   background: white;
   padding: 10px;
+  padding-top: 0;
 }
 
 .menu-panel h2 {
@@ -1517,6 +1708,21 @@ body {
 
 .debug-entry button {
   padding: 4px 10px;
+}
+
+.debug-navigation {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #a2a9b1;
+  border-radius: 3px;
+  background: #f8f9fa;
+  color: #202122;
+  font: 14px/1.2 sans-serif;
+  cursor: pointer;
+}
+
+.debug-navigation:hover {
+  background: white;
 }
 
 .debug-toggle {

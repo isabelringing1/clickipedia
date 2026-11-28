@@ -10,7 +10,7 @@ const isLocalHost = () => {
   );
 };
 
-function Debug({ autos, setAutos }) {
+function Debug({ autos, setAutos, activeView, onToggleVitalArticles }) {
   const [showDebug, setShowDebug] = useState(false);
   const [autosInput, setAutosInput] = useState(String(autos));
   const enabled = isLocalHost();
@@ -68,6 +68,13 @@ function Debug({ autos, setAutos }) {
         />
         <button type="submit">Set</button>
       </form>
+      <button
+        className="debug-navigation"
+        type="button"
+        onClick={onToggleVitalArticles}
+      >
+        {activeView === "vital" ? "Show Categories" : "Show Vital Articles"}
+      </button>
     </aside>
   );
 }

@@ -182,6 +182,7 @@ export class Session {
     // same link while a title is loading counts as already opened.
     const roomNew = room.visited.add(ordinal);
     const globalNew = roomNew && this.state.globalVisited.add(ordinal);
+    const unblockedAutos = roomNew && room.blocked && room.autos > 0;
     if (roomNew) {
       this.crawlers.get(roomId).prioritize(ordinal);
       room.blocked = false;
@@ -194,17 +195,17 @@ export class Session {
       if (!(error instanceof GraphError)) throw error;
     }
     const unlocked = [];
-    // Every supported topic can introduce a room, but only the first time the
-    // article is opened anywhere. Reopening it in another room is not another
-    // unlock event.
+    // Every supported topic can introduce a room. A manual reopen remains
+    // eligible so an article discovered earlier by Auto (or before Door was
+    // found) can still reveal its rooms.
     const foundDoor = title.replaceAll("_", " ") === "Door";
-    if (globalNew && foundDoor && !this.rooms.architecture) {
+    if (foundDoor && !this.rooms.architecture) {
       this.unlockArchitectureRoom({
         ordinal,
         title,
       });
       unlocked.push(ARCHITECTURE_ROOM.id);
-    } else if (globalNew && this.game.doorUnlocked) {
+    } else if (this.game.doorUnlocked) {
       for (const definition of TOPIC_ROOMS) {
         if (
           (topicMask & (1n << BigInt(definition.topicIndex))) !== 0n &&
@@ -223,11 +224,13 @@ export class Session {
       globalNew,
       topicMask,
       unlocked,
+      ...(unblockedAutos ? { unblockedAutos: true } : {}),
     };
     if (legacyCall) {
       delete result.globalNew;
       delete result.topicMask;
       delete result.unlocked;
+      delete result.unblockedAutos;
     }
     return result;
   }

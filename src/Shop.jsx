@@ -1,13 +1,12 @@
 import ShopCard from "./ShopCard";
 import shopJson from "./Shop.json";
-import { cardForRoom } from "./shopCards.js";
+import { cardForRoom, nextAutoCard } from "./shopCards.js";
 
 function Shop(props) {
   const {
     knowledge,
     setKnowledge,
     setAutos,
-    setInfo,
     purchasedItems,
     setPurchasedItems,
     roomId,
@@ -21,8 +20,6 @@ function Shop(props) {
     // already be out of date when the player clicks.
     if (card.category == "auto") {
       setAutos((current) => current + 1);
-    } else if (card.category == "cluster") {
-      setInfo("ending");
     } else {
       console.error("Did not recognize card category " + card.category);
       return;
@@ -49,8 +46,15 @@ function Shop(props) {
     );
   };
 
-  const visibleCards = cards
-    .filter(shouldShowCard)
+  const catalogCards = cards.filter(shouldShowCard);
+  const nextAuto = nextAutoCard(purchasedItems);
+  const visibleCards = [
+    ...catalogCards,
+    ...(nextAuto &&
+    (nextAuto.trigger === undefined || nextAuto.trigger <= knowledge)
+      ? [nextAuto]
+      : []),
+  ]
     .map((card) => cardForRoom(card, roomId, roomLabel));
   if (visibleCards.length == 0) {
     return null;
