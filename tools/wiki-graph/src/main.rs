@@ -278,6 +278,7 @@ fn run(cli: Cli) -> Result<()> {
                 snapshot_dir: public_dir(&data.data_dir)
                     .join(SNAPSHOTS_DIR)
                     .join(&snapshot_id),
+                offline_reports_dir: data.data_dir.join("reports").join(&snapshot_id),
                 snapshot_id,
                 lock,
                 start_title,

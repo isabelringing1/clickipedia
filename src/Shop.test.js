@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { autoCard, cardForRoom, nextAutoCard } from "./shopCards.js";
+import {
+  autoCard,
+  cardForRoom,
+  nextAutoCard,
+  romanNumeral,
+} from "./shopCards.js";
 
 const auto = {
   id: "auto-opener-1",
@@ -12,14 +17,14 @@ const auto = {
 describe("room shop cards", () => {
   it("omits the category name in the General room", () => {
     expect(cardForRoom(auto, "general", "General")).toMatchObject({
-      title: "Auto 1",
+      title: "Auto I",
       desc: "Opens 1 new article every 5 seconds.",
     });
   });
 
   it("names topic-room autos after their category", () => {
     expect(cardForRoom(auto, "geographical", "Geographical")).toMatchObject({
-      title: "Geographical Auto 1",
+      title: "Geographical Auto I",
       desc: "Opens 1 new Geographical article every 5 seconds.",
     });
   });
@@ -40,10 +45,14 @@ describe("room shop cards", () => {
     );
     expect(nextAutoCard(purchased)).toMatchObject({
       id: "auto-opener-27",
-      title: "Auto Opener 27",
+      title: "Auto XXVII",
       prev: "auto-opener-26",
       cost: 8272,
     });
+  });
+
+  it("describes what an Auto does", () => {
+    expect(autoCard(3).desc).toBe("Opens 1 article every 5 seconds.");
   });
 
   it("calculates every Auto price from its level", () => {
@@ -51,5 +60,15 @@ describe("room shop cards", () => {
     expect(autoCard(10).cost).toBe(
       Math.round(25 * 1.25 ** 9),
     );
+  });
+
+  it("uses Roman numerals for Auto names", () => {
+    expect([1, 4, 9, 27, 49].map(romanNumeral)).toEqual([
+      "I",
+      "IV",
+      "IX",
+      "XXVII",
+      "XLIX",
+    ]);
   });
 });

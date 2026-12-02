@@ -42,6 +42,7 @@ function playedState() {
   state.automation.credit = 0.4;
   state.game.knowledge = 28;
   state.game.autos = 3;
+  state.rooms.general.autos = 3;
   state.game.quests = { "quest-1": { complete: true, quest: { id: "quest-1", reward: 25 } } };
   state.game.purchasedItems = { "auto-1": true };
   state.game.history = [
@@ -138,6 +139,13 @@ describe("encodeSave and decodeSave", () => {
     state.game.hasLeftGeneralRoom = true;
     state.game.doorUnlocked = true;
     state.game.doorHintPurchased = true;
+    state.game.understoodVitalArticles = {
+      Culture: true,
+      Mathematics: true,
+    };
+    state.game.viewedVitalArticleSequences = {
+      Human: true,
+    };
     state.game.lastRoomId = "video-games";
     state.game.lastView = "topics";
     state.game.history.push({
@@ -162,6 +170,13 @@ describe("encodeSave and decodeSave", () => {
     expect(decoded.game.hasLeftGeneralRoom).toBe(true);
     expect(decoded.game.doorUnlocked).toBe(true);
     expect(decoded.game.doorHintPurchased).toBe(true);
+    expect(decoded.game.understoodVitalArticles).toEqual({
+      Culture: true,
+      Mathematics: true,
+    });
+    expect(decoded.game.viewedVitalArticleSequences).toEqual({
+      Human: true,
+    });
     expect(decoded.game.lastRoomId).toBe("video-games");
     expect(decoded.game.lastView).toBe("topics");
     expect(decoded.game.history.at(-2)).toEqual({
@@ -187,8 +202,53 @@ describe("encodeSave and decodeSave", () => {
   it("migrates the General room preference from older saves", () => {
     const record = encodeSave(playedState());
     delete record.game.showAutos;
+    delete record.game.understoodVitalArticles;
+    delete record.game.viewedVitalArticleSequences;
     record.rooms.general.showAutos = false;
-    expect(decodeSave(record).game.showAutos).toBe(false);
+    const game = decodeSave(record).game;
+    expect(game.showAutos).toBe(false);
+    expect(game.understoodVitalArticles).toEqual({});
+    expect(game.viewedVitalArticleSequences).toEqual({});
+  });
+
+  it("migrates per-room Autos into global opener assignments", () => {
+    const record = encodeSave(playedState());
+    delete record.game.articles;
+    delete record.game.wisdom;
+    delete record.game.autos;
+    record.rooms.general.autos = 2;
+    record.rooms.general.purchasedItems = {
+      "auto-opener-1": true,
+      "auto-opener-2": true,
+    };
+    const topicRoom = structuredClone(record.rooms.general);
+    topicRoom.id = "example";
+    topicRoom.label = "Example";
+    topicRoom.autos = 1;
+    topicRoom.purchasedItems = { "auto-opener-1": true };
+    record.rooms.example = topicRoom;
+
+    const decoded = decodeSave(record);
+    expect(decoded.game).toMatchObject({
+      articles: 0,
+      wisdom: 0,
+      autos: 3,
+    });
+    expect(decoded.rooms.general.autos).toBe(2);
+    expect(decoded.rooms.example.autos).toBe(1);
+    expect(decoded.game.purchasedItems["auto-opener-3"]).toBe(true);
+  });
+
+  it("turns older saves' Thinkers and Meditators back into General openers", () => {
+    const record = encodeSave(playedState());
+    record.game.autos = 5;
+    record.game.autoRoles = { opener: 3, thinker: 1, meditator: 1 };
+    record.rooms.general.autos = 3;
+
+    const decoded = decodeSave(record);
+    expect(decoded.game.autos).toBe(5);
+    expect(decoded.game).not.toHaveProperty("autoRoles");
+    expect(decoded.rooms.general.autos).toBe(5);
   });
 
   it("produces records that do not alias live state", () => {

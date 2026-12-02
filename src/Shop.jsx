@@ -1,6 +1,7 @@
 import ShopCard from "./ShopCard";
 import shopJson from "./Shop.json";
-import { cardForRoom, nextAutoCard } from "./shopCards.js";
+import { nextAutoCard } from "./shopCards.js";
+import { canAffordCurrencies, nextWisdomCards } from "./wisdomCards.js";
 
 function Shop(props) {
   const {
@@ -9,8 +10,11 @@ function Shop(props) {
     setAutos,
     purchasedItems,
     setPurchasedItems,
-    roomId,
-    roomLabel,
+    exitAvailable = false,
+    onBuyExit,
+    currencies,
+    showWisdomCards = false,
+    onBuyWisdomCard,
   } = props;
   const cards = shopJson["items"];
 
@@ -20,11 +24,19 @@ function Shop(props) {
     // already be out of date when the player clicks.
     if (card.category == "auto") {
       setAutos((current) => current + 1);
+    } else if (card.category == "exit") {
+      onBuyExit?.();
+    } else if (card.category == "wisdom") {
+      // Spends the live currency balances, which may have moved on since
+      // this render; nothing is bought if they no longer cover the cost.
+      if (!onBuyWisdomCard?.(card)) return;
     } else {
       console.error("Did not recognize card category " + card.category);
       return;
     }
-    setKnowledge((current) => current - card.cost);
+    if (typeof card.cost === "number") {
+      setKnowledge((current) => current - card.cost);
+    }
     setPurchasedItems((current) => {
       var newShopDict = { ...current };
       newShopDict[card.id] = true;
@@ -37,6 +49,9 @@ function Shop(props) {
   };
 
   const shouldShowCard = (card) => {
+    if (card.category == "exit" && !exitAvailable) {
+      return false;
+    }
     if (card.trigger > knowledge) {
       console.log("card " + card.id + " has trigger of " + card.trigger);
       return false;
@@ -54,8 +69,12 @@ function Shop(props) {
     (nextAuto.trigger === undefined || nextAuto.trigger <= knowledge)
       ? [nextAuto]
       : []),
-  ]
-    .map((card) => cardForRoom(card, roomId, roomLabel));
+    ...(showWisdomCards ? nextWisdomCards(purchasedItems) : []),
+  ];
+  const canAfford = (card) =>
+    typeof card.cost === "number"
+      ? knowledge >= card.cost
+      : canAffordCurrencies(card.cost, currencies);
   if (visibleCards.length == 0) {
     return null;
   }
@@ -67,9 +86,9 @@ function Shop(props) {
         {visibleCards.map((card, i) => {
           return (
             <ShopCard
-              key={"shop-card-" + i}
+              key={card.id ?? "shop-card-" + i}
               card={card}
-              canBuy={knowledge >= card.cost}
+              canBuy={canAfford(card)}
               onBuy={onBuy}
             />
           );

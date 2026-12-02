@@ -12,6 +12,7 @@
 
 import { validateManifest } from "../wikiGraph/client.js";
 import { Bitset, SparseBitset } from "./bitset.js";
+import { CURRENCIES, emptyCurrencies } from "../game/currencies.js";
 
 export const SAVE_VERSION = 2;
 export const EXPORT_FORMAT = "clickipedia-save";
@@ -91,7 +92,7 @@ function attachGeneralAliases(state) {
   state.visited = general.visited;
   state.expanded = general.expanded;
   state.automation = general.automation;
-  for (const field of ["autos", "purchasedItems", "history", "nextSeq", "spawnCount"]) {
+  for (const field of ["purchasedItems", "history", "nextSeq", "spawnCount"]) {
     Object.defineProperty(state.game, field, {
       enumerable: true,
       configurable: true,
@@ -126,8 +127,14 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
     globalVisited,
     rooms: { general },
     game: {
+      articles: 0,
       knowledge: 1,
+      wisdom: 0,
+      currencies: emptyCurrencies(),
+      autos: 0,
       quests: {},
+      understoodVitalArticles: {},
+      viewedVitalArticleSequences: {},
       doorHintPurchased: false,
       hasLeftGeneralRoom: false,
       doorUnlocked: false,
@@ -195,8 +202,18 @@ export function encodeSave(state, now = Date.now()) {
     globalVisited: state.globalVisited.toBytes(),
     rooms,
     game: {
+      articles: state.game.articles,
       knowledge: state.game.knowledge,
+      wisdom: state.game.wisdom,
+      currencies: { ...state.game.currencies },
+      autos: state.game.autos,
       quests: state.game.quests,
+      understoodVitalArticles: {
+        ...state.game.understoodVitalArticles,
+      },
+      viewedVitalArticleSequences: {
+        ...state.game.viewedVitalArticleSequences,
+      },
       doorHintPurchased: state.game.doorHintPurchased === true,
       hasLeftGeneralRoom: state.game.hasLeftGeneralRoom === true,
       doorUnlocked: state.game.doorUnlocked === true,
@@ -337,7 +354,7 @@ function decodeHistory(value, articleCount) {
   return { history: bounded, dropped };
 }
 
-function decodeGame(value, legacyShowAutos = true) {
+function decodeGame(value, rooms, legacyShowAutos = true) {
   if (!isPlainObject(value)) {
     throw invalid("its game progress is missing");
   }
@@ -347,9 +364,47 @@ function decodeGame(value, legacyShowAutos = true) {
   if (!isPlainObject(value.quests)) {
     throw invalid("its quests are missing");
   }
+  const legacyAutos = Object.values(rooms).reduce(
+    (total, room) => total + room.autos,
+    0,
+  );
+  const autos =
+    Number.isInteger(value.autos) && value.autos >= 0
+      ? value.autos
+      : legacyAutos;
   return {
+    articles:
+      Number.isInteger(value.articles) && value.articles >= 0
+        ? value.articles
+        : 0,
     knowledge: value.knowledge,
+    wisdom:
+      Number.isFinite(value.wisdom) && value.wisdom >= 0 ? value.wisdom : 0,
+    currencies: Object.fromEntries(
+      CURRENCIES.map(({ id }) => {
+        const amount = isPlainObject(value.currencies)
+          ? value.currencies[id]
+          : undefined;
+        return [id, Number.isInteger(amount) && amount >= 0 ? amount : 0];
+      }),
+    ),
+    autos,
     quests: value.quests,
+    understoodVitalArticles: isPlainObject(value.understoodVitalArticles)
+      ? Object.fromEntries(
+          Object.entries(value.understoodVitalArticles).filter(
+            ([label, understood]) =>
+              label.length > 0 && understood === true,
+          ),
+        )
+      : {},
+    viewedVitalArticleSequences: isPlainObject(value.viewedVitalArticleSequences)
+      ? Object.fromEntries(
+          Object.entries(value.viewedVitalArticleSequences).filter(
+            ([label, viewed]) => label.length > 0 && viewed === true,
+          ),
+        )
+      : {},
     doorHintPurchased: value.doorHintPurchased === true,
     hasLeftGeneralRoom: value.hasLeftGeneralRoom === true,
     doorUnlocked:
@@ -504,6 +559,28 @@ export function decodeSave(record) {
   if (!rooms.general) {
     throw invalid("its General room is missing");
   }
+  const isLegacyGlobalAutos = !Number.isInteger(record.game?.autos);
+  const game = decodeGame(record.game, rooms, rooms.general.showAutos);
+  if (isLegacyGlobalAutos) {
+    for (let number = 1; number <= game.autos; number += 1) {
+      rooms.general.purchasedItems[`auto-opener-${number}`] = true;
+    }
+  }
+  // Every Auto is an opener assigned to some room. Autos that are not
+  // assigned anywhere (including older saves' Thinkers and Meditators) go
+  // back to the General room.
+  const assignedOpeners = Object.values(rooms).reduce(
+    (total, room) => total + room.autos,
+    0,
+  );
+  if (assignedOpeners < game.autos) {
+    rooms.general.autos += game.autos - assignedOpeners;
+  } else if (assignedOpeners > game.autos) {
+    for (const room of Object.values(rooms)) {
+      room.autos = 0;
+    }
+    rooms.general.autos = game.autos;
+  }
 
   return attachGeneralAliases({
     saveVersion: SAVE_VERSION,
@@ -514,7 +591,7 @@ export function decodeSave(record) {
     manifest,
     globalVisited,
     rooms,
-    game: decodeGame(record.game, rooms.general.showAutos),
+    game,
   });
 }
 

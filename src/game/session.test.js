@@ -60,6 +60,11 @@ describe("a fresh save", () => {
     expect(session.room("general").hasAutoActivity).toBe(false);
     session.recordAutomatedOpen("general", 1);
     expect(session.room("general").hasAutoActivity).toBe(true);
+    expect(session.game.articles).toBe(1);
+    // One Knowledge per newly opened article, on top of the starter one.
+    expect(session.game.knowledge).toBe(2);
+    session.recordAutomatedOpen("general", 1);
+    expect(session.game.knowledge).toBe(2);
     expect((await reload(session)).room("general").hasAutoActivity).toBe(true);
   });
 
@@ -158,6 +163,7 @@ describe("reloading", () => {
     await first.openLink("cafe", 0);
     first.game.knowledge = 42;
     first.game.autos = 2;
+    first.rooms.general.autos = 2;
     first.game.quests = { "quest-1": { complete: true, quest: { id: "quest-1" } } };
     first.game.purchasedItems = { "auto-1": true };
     first.addHistory([{ kind: "article", ordinal: 1, title: "Cookie_Clicker" }, { kind: "quest" }]);
@@ -257,6 +263,35 @@ describe("opening links", () => {
     });
   });
 
+  it("opens the way out when the Exit is bought, starting Architecture at Door", async () => {
+    const session = await load();
+    const resolveTitle = session.graph.resolveTitle.bind(session.graph);
+    session.graph.resolveTitle = async (title) =>
+      title === "Door"
+        ? { ordinal: 2, isRedirect: false, title: "Door" }
+        : resolveTitle(title);
+
+    await session.unlockExit();
+
+    expect(session.game.doorUnlocked).toBe(true);
+    expect(session.rooms.architecture).toMatchObject({
+      root: { ordinal: 2, title: "Door" },
+      newlyUnlocked: true,
+    });
+    // Nothing was opened by buying the Exit.
+    expect(session.visitedCount).toBe(1);
+  });
+
+  it("starts Architecture at the start article when Door is missing", async () => {
+    const session = await load();
+    session.graph.resolveTitle = async () => null;
+
+    await session.unlockExit();
+
+    expect(session.game.doorUnlocked).toBe(true);
+    expect(session.rooms.architecture.root).toEqual(session.rooms.general.root);
+  });
+
   it("unlocks a matching topic room and keeps room progress independent", async () => {
     const session = await load();
     session.game.doorUnlocked = true;
@@ -284,11 +319,42 @@ describe("opening links", () => {
     expect(inGeneral.globalNew).toBe(false);
   });
 
+  it("earns the column currency for new articles opened in a topic room", async () => {
+    const session = await load();
+    session.game.doorUnlocked = true;
+
+    // Opened in General: Knowledge only.
+    await session.openLink("general", "Cookie Clicker", 0);
+    expect(session.game.currencies).toEqual({
+      culture: 0,
+      geography: 0,
+      history: 0,
+      stem: 0,
+    });
+    expect(session.game.knowledge).toBe(2);
+
+    // Opened in Video games (a Culture room): a Bitcoin and a Knowledge.
+    await session.openLink("video-games", "Café", 1);
+    expect(session.game.currencies.culture).toBe(1);
+    expect(session.game.knowledge).toBe(3);
+
+    // An Auto in the same room earns the same way, once per new article.
+    session.recordAutomatedOpen("video-games", 5);
+    session.recordAutomatedOpen("video-games", 5);
+    expect(session.game.currencies.culture).toBe(2);
+    expect(session.game.knowledge).toBe(4);
+
+    const restored = await reload(session);
+    expect(restored.game.currencies.culture).toBe(2);
+  });
+
   it("unlocks rooms when a player reopens an article discovered by Auto", async () => {
     const session = await load();
     session.game.doorUnlocked = true;
     session.room("general").visited.add(1);
     session.state.globalVisited.add(1);
+    session.recordAutomatedOpen("general", 1);
+    expect(Object.keys(session.rooms)).toEqual(["general"]);
 
     const reopened = await session.openLink(
       "general",
@@ -307,7 +373,7 @@ describe("opening links", () => {
     });
   });
 
-  it("unlocks every matching topic per globally new article", async () => {
+  it("unlocks one matching topic at a time and skips unlocked matches", async () => {
     const session = await load();
     session.game.doorUnlocked = true;
     const topicIndex = (id) =>
@@ -318,12 +384,8 @@ describe("opening links", () => {
     session.graph.getTopicMask = async () => mask;
 
     const first = await session.openLink("general", "Cookie Clicker", 0);
-    expect(first.unlocked).toEqual(["video-games", "computing"]);
-    expect(session.rooms.computing.root).toEqual({
-      ordinal: 1,
-      title: "Cookie_Clicker",
-    });
-    expect(session.rooms.computing.newlyUnlocked).toBe(true);
+    expect(first.unlocked).toEqual(["video-games"]);
+    expect(session.rooms.computing).toBeUndefined();
 
     const repeated = await session.openLink(
       "video-games",
@@ -331,7 +393,12 @@ describe("opening links", () => {
       4,
     );
     expect(repeated.status).toBe("seen");
-    expect(repeated.unlocked).toEqual([]);
+    expect(repeated.unlocked).toEqual(["computing"]);
+    expect(session.rooms.computing.root).toEqual({
+      ordinal: 1,
+      title: "Cookie_Clicker",
+    });
+    expect(session.rooms.computing.newlyUnlocked).toBe(true);
 
     const anotherArticle = await session.openLink(
       "video-games",
@@ -354,6 +421,8 @@ describe("opening links", () => {
       title: "Cookie_Clicker",
     });
     expect(session.visitedCount).toBe(2);
+    expect(session.game.articles).toBe(1);
+    expect(session.game.knowledge).toBe(2);
   });
 
   it("follows redirects to the article and shows its real title", async () => {

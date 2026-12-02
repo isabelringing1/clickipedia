@@ -10,14 +10,29 @@ const isLocalHost = () => {
   );
 };
 
-function Debug({ autos, setAutos, activeView, onToggleVitalArticles }) {
+function Debug({
+  autos,
+  setAutos,
+  setKnowledge,
+  wisdom,
+  setWisdom,
+  activeView,
+  onToggleVitalArticles,
+}) {
   const [showDebug, setShowDebug] = useState(false);
   const [autosInput, setAutosInput] = useState(String(autos));
+  // Left blank: whatever is entered replaces the current Knowledge.
+  const [knowledgeInput, setKnowledgeInput] = useState("");
+  const [wisdomInput, setWisdomInput] = useState(String(wisdom));
   const enabled = isLocalHost();
 
   useEffect(() => {
     setAutosInput(String(autos));
   }, [autos]);
+
+  useEffect(() => {
+    setWisdomInput(String(wisdom));
+  }, [wisdom]);
 
   useEffect(() => {
     if (!enabled) {
@@ -54,6 +69,24 @@ function Debug({ autos, setAutos, activeView, onToggleVitalArticles }) {
     }
   };
 
+  const applyKnowledge = (event) => {
+    event.preventDefault();
+    if (knowledgeInput.trim() === "") return;
+    const nextKnowledge = Number(knowledgeInput);
+    if (Number.isFinite(nextKnowledge) && nextKnowledge >= 0) {
+      setKnowledge(nextKnowledge);
+      setKnowledgeInput("");
+    }
+  };
+
+  const applyWisdom = (event) => {
+    event.preventDefault();
+    const nextWisdom = Number(wisdomInput);
+    if (Number.isFinite(nextWisdom) && nextWisdom >= 0) {
+      setWisdom(nextWisdom);
+    }
+  };
+
   return (
     <aside className="debug" aria-label="Debug menu">
       <form className="debug-entry" onSubmit={applyAutos}>
@@ -65,6 +98,30 @@ function Debug({ autos, setAutos, activeView, onToggleVitalArticles }) {
           step="1"
           value={autosInput}
           onChange={(event) => setAutosInput(event.target.value)}
+        />
+        <button type="submit">Set</button>
+      </form>
+      <form className="debug-entry" onSubmit={applyKnowledge}>
+        <label htmlFor="debug-knowledge">Knowledge</label>
+        <input
+          id="debug-knowledge"
+          type="number"
+          min="0"
+          step="1"
+          value={knowledgeInput}
+          onChange={(event) => setKnowledgeInput(event.target.value)}
+        />
+        <button type="submit">Set</button>
+      </form>
+      <form className="debug-entry" onSubmit={applyWisdom}>
+        <label htmlFor="debug-wisdom">Wisdom</label>
+        <input
+          id="debug-wisdom"
+          type="number"
+          min="0"
+          step="0.01"
+          value={wisdomInput}
+          onChange={(event) => setWisdomInput(event.target.value)}
         />
         <button type="submit">Set</button>
       </form>

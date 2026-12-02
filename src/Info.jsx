@@ -17,7 +17,6 @@ function Info(props) {
     importSave,
     snapshot,
     savesPersist,
-    leaveRoom,
   } = props;
   const fileInput = useRef(null);
   const [notice, setNotice] = useState("");
@@ -40,17 +39,6 @@ function Info(props) {
     <div className="info-div">
       <div className="info-text">
         Can you open every article on Wikipedia?
-        <br />
-        Probably not. Why don't you try, anyway?
-      </div>
-      <div
-        className="info-text"
-        style={{ paddingTop: "1vh", color: "rgb(0, 0, 0, 0.75)" }}
-      >
-        <i>
-          This game is in active development and will update periodically with
-          improvements. Thanks for playing!
-        </i>
       </div>
       <div className="info-text info-note">
         Your game uses the links of English Wikipedia as of{" "}
@@ -107,7 +95,7 @@ function Info(props) {
 
   const passagewayHtml = (
     <div className="info-div passageway-info" role="dialog" aria-modal="true">
-      <h2>Passageway Found.</h2>
+      <h2>Exit Found.</h2>
       <figure className="passageway-figure">
         <div className="passageway-image-frame">
           <img src={PassagewayDoor} alt="A partly open wooden door" />
@@ -117,14 +105,14 @@ function Info(props) {
         </figcaption>
       </figure>
       <div className="info-text passageway-message">
-        You've found a way out.
+        You can now leave.
       </div>
       <button
-        className="leave-room passageway-leave"
+        className="info-action passageway-close"
         type="button"
-        onClick={leaveRoom}
+        onClick={() => setInfo("")}
       >
-        <span aria-hidden="true">&lt;</span> Leave Room
+        Close
       </button>
     </div>
   );

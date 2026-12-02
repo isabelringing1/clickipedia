@@ -1,5 +1,5 @@
 import Log from "./Log";
-import Progress, { AutomationStatus } from "./Progress";
+import Progress from "./Progress";
 import Quests from "./Quests";
 import Shop from "./Shop";
 import ScrollRegion from "./ScrollRegion";
@@ -9,33 +9,14 @@ function Menu(props) {
     history,
     historyDroppedCount,
     hasAutoActivity,
-    doorUnlocked,
     rootEntry,
-    knowledge,
-    autos,
     showAutos,
-    automationStatus,
-    roomId,
-    roomLabel,
-    setKnowledge,
-    setAutos,
     setShowAutos,
-    purchasedItems,
-    setPurchasedItems,
-    anyBlocked,
     resurfaceArticle,
-    leaveRoom,
   } = props;
 
   return (
     <div id="menu">
-      {doorUnlocked && (
-        <button className="leave-room" type="button" onClick={leaveRoom}>
-          <span aria-hidden="true">&lt;</span>{" "}
-          {roomId === "general" ? "Leave Room" : `Leave ${roomLabel} Room`}
-          {anyBlocked && <span className="room-warning"> !</span>}
-        </button>
-      )}
       <section className="menu-panel history-panel">
         <div className="history-heading">
           <h2>History</h2>
@@ -60,41 +41,101 @@ function Menu(props) {
           />
         </ScrollRegion>
       </section>
+    </div>
+  );
+}
 
-      {(roomId !== "general" || autos > 0) && (
-        <section className="menu-panel auto-panel">
-          <AutomationStatus
-            autos={autos}
-            automationStatus={automationStatus}
-            showZero={roomId !== "general"}
-          />
-        </section>
-      )}
+export function GlobalMenu({
+  articles,
+  knowledge,
+  wisdom,
+  showKnowledge,
+  showWisdom,
+  autos,
+  setKnowledge,
+  setAutos,
+  purchasedItems,
+  setPurchasedItems,
+  exitAvailable,
+  onBuyExit,
+  currencies,
+  showWisdomCards,
+  onBuyWisdomCard,
+  showLeaveRoom,
+  showCategoriesLink,
+  highlightLeaveRoom,
+  roomId,
+  roomLabel,
+  anyBlocked,
+  leaveRoom,
+  onShowCategories,
+}) {
+  const showNavigation = showLeaveRoom || showCategoriesLink;
+  return (
+    <aside className="global-menu">
+      <button
+        className={`leave-room global-leave-room${
+          showNavigation ? "" : " is-hidden"
+        }${highlightLeaveRoom ? " leave-room-attention" : ""}`}
+        type="button"
+        onClick={showCategoriesLink ? onShowCategories : leaveRoom}
+        tabIndex={showNavigation ? 0 : -1}
+        aria-hidden={!showNavigation}
+      >
+        <span aria-hidden="true">&lt;</span>{" "}
+        {showCategoriesLink
+          ? "Categories"
+          : roomId === "general"
+            ? "Leave Room"
+            : `Leave ${roomLabel} Room`}
+        {!showCategoriesLink && anyBlocked && (
+          <span className="room-warning"> !</span>
+        )}
+      </button>
+      <section className="menu-panel global-stats-panel">
+        <Progress
+          articles={articles}
+          knowledge={knowledge}
+          wisdom={wisdom}
+          autos={autos}
+          showKnowledge={showKnowledge}
+          showWisdom={showWisdom}
+        />
+      </section>
       <Shop
         knowledge={knowledge}
         setKnowledge={setKnowledge}
         setAutos={setAutos}
         purchasedItems={purchasedItems}
         setPurchasedItems={setPurchasedItems}
-        roomId={roomId}
-        roomLabel={roomLabel}
+        exitAvailable={exitAvailable}
+        onBuyExit={onBuyExit}
+        currencies={currencies}
+        showWisdomCards={showWisdomCards}
+        onBuyWisdomCard={onBuyWisdomCard}
       />
-    </div>
+    </aside>
   );
 }
 
 export function SharedMenu(props) {
   const {
-    knowledge,
+    history,
+    historyDroppedCount,
+    hasAutoActivity,
+    rootEntry,
+    showAutos,
+    setShowAutos,
+    resurfaceArticle,
     quests,
-    hidden,
+    showHistory,
     hideQuests = false,
     showVitalArticlesLink = true,
     onShowVitalArticles,
   } = props;
 
   return (
-    <aside className={`shared-menu${hidden ? " room-closed" : ""}`}>
+    <aside className="shared-menu">
       <button
         className={`leave-room shared-navigation-link${
           showVitalArticlesLink ? "" : " is-hidden"
@@ -106,15 +147,22 @@ export function SharedMenu(props) {
       >
         Vital Articles <span aria-hidden="true">&gt;</span>
       </button>
-      <section
-        className="menu-panel global-stats-panel"
-        aria-label="Global game statistics"
-      >
-        <Progress
-          knowledge={knowledge}
+      {showHistory && (
+        <Menu
+          history={history}
+          historyDroppedCount={historyDroppedCount}
+          hasAutoActivity={hasAutoActivity}
+          rootEntry={rootEntry}
+          showAutos={showAutos}
+          setShowAutos={setShowAutos}
+          resurfaceArticle={resurfaceArticle}
         />
-      </section>
-      {!hideQuests && <Quests quests={quests} />}
+      )}
+      {!hideQuests && (
+        <Quests
+          quests={quests}
+        />
+      )}
     </aside>
   );
 }

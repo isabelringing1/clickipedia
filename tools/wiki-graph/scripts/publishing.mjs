@@ -31,6 +31,7 @@ export const RATE_WINDOW_MS = 5 * 60 * 1000;
 export const DEFAULT_RATE = 1000;
 export const DEFAULT_BATCH_SIZE = 200;
 export const DEFAULT_CONCURRENCY = 16;
+export const DEFAULT_UPLOAD_RETRIES = 8;
 
 function journalPath(data, bucket, snapshotId) {
   return join(data, "publish", bucket, `${snapshotId}.json`);
@@ -97,6 +98,7 @@ export async function publishSnapshot({
   rate = DEFAULT_RATE,
   batchSize = DEFAULT_BATCH_SIZE,
   concurrency = DEFAULT_CONCURRENCY,
+  uploadRetries = DEFAULT_UPLOAD_RETRIES,
   dryRun = false,
   log = console.log,
   now = () => Date.now(),
@@ -107,6 +109,9 @@ export async function publishSnapshot({
   }
   if (!(rate >= 1) || !(batchSize >= 1) || batchSize > rate) {
     throw new UsageError("--rate and --batch must be positive, and a batch must fit in the rate.");
+  }
+  if (!Number.isInteger(uploadRetries) || uploadRetries < 0) {
+    throw new UsageError("--retries must be a non-negative integer.");
   }
   const prefix = snapshotPrefix(snapshotId);
   const snapshotDir = join(publicDir(data), "snapshots", snapshotId);
@@ -157,6 +162,61 @@ export async function publishSnapshot({
   let uploaded = 0;
   const remaining = pending.filter((file) => file.path !== "manifest.json").length;
 
+  const recordUploaded = (batch) => {
+    for (const file of batch) {
+      journal.uploaded.add(prefix + file.path);
+    }
+    saveJournal(journalFile, journal);
+    uploaded += batch.length;
+    log(`  uploaded ${uploaded} of ${remaining} objects`);
+  };
+
+  const uploadBatch = async (batch, contentType) => {
+    // Large experimental bulk requests sometimes fail after uploading only
+    // part of a batch. Retry them twice, then split recursively; a single
+    // stubborn object receives the full retry allowance.
+    const attempts = uploadRetries === 0
+      ? 1
+      : Math.min(uploadRetries + 1, batch.length === 1 ? uploadRetries + 1 : 3);
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      await pace(batch.length);
+      writeFileSync(
+        listFile,
+        JSON.stringify(
+          batch.map((file) => ({ key: prefix + file.path, file: join(snapshotDir, file.path) })),
+        ),
+      );
+      try {
+        await wrangler.bulkPut(bucket, listFile, {
+          contentType,
+          cacheControl: objectHeaders(prefix + batch[0].path).cacheControl,
+          concurrency: Math.min(concurrency, batch.length),
+        });
+        recordUploaded(batch);
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < attempts) {
+          const wait = Math.min(60_000, 2_000 * 2 ** (attempt - 1));
+          log(
+            `  upload failed (${error.message}); retrying ${batch.length} objects in ` +
+              `${Math.ceil(wait / 1000)}s`,
+          );
+          await sleep(wait);
+        }
+      }
+    }
+    if (uploadRetries > 0 && batch.length > 1) {
+      const middle = Math.ceil(batch.length / 2);
+      log(`  splitting failed batch of ${batch.length} objects`);
+      await uploadBatch(batch.slice(0, middle), contentType);
+      await uploadBatch(batch.slice(middle), contentType);
+      return;
+    }
+    throw lastError;
+  };
+
   try {
     for (const stage of planStages(pending)) {
       // Wrangler applies one content type per batch.
@@ -167,24 +227,7 @@ export async function publishSnapshot({
       }
       for (const [contentType, files] of byType) {
         for (const batch of batches(files, batchSize)) {
-          await pace(batch.length);
-          writeFileSync(
-            listFile,
-            JSON.stringify(
-              batch.map((file) => ({ key: prefix + file.path, file: join(snapshotDir, file.path) })),
-            ),
-          );
-          await wrangler.bulkPut(bucket, listFile, {
-            contentType,
-            cacheControl: objectHeaders(prefix + batch[0].path).cacheControl,
-            concurrency,
-          });
-          for (const file of batch) {
-            journal.uploaded.add(prefix + file.path);
-          }
-          saveJournal(journalFile, journal);
-          uploaded += batch.length;
-          log(`  uploaded ${uploaded} of ${remaining} objects`);
+          await uploadBatch(batch, contentType);
         }
       }
     }

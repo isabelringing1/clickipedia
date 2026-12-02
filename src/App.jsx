@@ -3,9 +3,12 @@ import { SpinnerCircularFixed } from "spinners-react";
 import questsJson from "./quests.json";
 
 import Article from "./Article";
-import Menu, { SharedMenu } from "./Menu";
+import { GlobalMenu, SharedMenu } from "./Menu";
 import TopicTaxonomy from "./TopicTaxonomy";
 import VitalArticles from "./VitalArticles";
+import VitalArticleSequence from "./VitalArticleSequence";
+import { getVitalArticleSequence } from "./vitalArticleSequences.js";
+import { WISDOM_PER_CARD, canAffordCurrencies } from "./wisdomCards.js";
 import Logo from "/Logo.png";
 import Debug from "./Debug";
 import Error from "./Error";
@@ -14,19 +17,18 @@ import Info from "./Info";
 import { evictWikiPage } from "./util.js";
 import { RoomAutomationRunner } from "./game/automation.js";
 import { BootError, bootGame } from "./game/boot.js";
-import { isPassageArticle } from "./game/passageQuest.js";
 import { TitleFeed } from "./game/titleFeed.js";
 import { Checkpointer } from "./save/checkpointer.js";
 import { SaveError } from "./save/saveFormat.js";
 import { GraphError } from "./wikiGraph/client.js";
-import { nextAutoCard } from "./shopCards.js";
-
 import "./style/App.css";
 import "./style/Wikipedia.css";
 import "./style/ReactResizable.css";
 
 const questList = questsJson["quests"];
-const regularQuestList = questList.filter((quest) => quest.id !== "door-quest");
+const regularQuestList = questList;
+// Quests after this many wait until the Exit is bought.
+const EXIT_AFTER_QUESTS = 3;
 const LEGACY_SAVE_KEY = "clickipedia";
 // Article popups kept on screen; older ones remain in History. Dormant
 // windows are deliberately few because every large Wikipedia article already
@@ -216,14 +218,61 @@ function Game({ session }) {
     "knowledge",
     Number.isFinite,
   );
+  const [articles, , syncArticles] = useGameField(
+    session,
+    checkpointer,
+    "articles",
+    (value) => Number.isInteger(value) && value >= 0,
+  );
+  // Category currencies are one object that opens update in place, so the
+  // React copy is refreshed from it rather than set directly.
+  const [currencies, setCurrencies] = useState(() => ({
+    ...session.game.currencies,
+  }));
+  const syncCurrencies = useCallback(() => {
+    setCurrencies({ ...session.game.currencies });
+  }, [session]);
+  const [wisdom, setWisdom] = useGameField(
+    session,
+    checkpointer,
+    "wisdom",
+    (value) => Number.isFinite(value) && value >= 0,
+  );
+  const [understoodVitalArticles, setUnderstoodVitalArticles] = useGameField(
+    session,
+    checkpointer,
+    "understoodVitalArticles",
+    (value) => value !== null && typeof value === "object",
+  );
+  const [viewedVitalArticleSequences, setViewedVitalArticleSequences] =
+    useGameField(
+      session,
+      checkpointer,
+      "viewedVitalArticleSequences",
+      (value) => value !== null && typeof value === "object",
+    );
+  const [debugWisdomUnlocked, setDebugWisdomUnlocked] = useState(false);
+  const setDebugWisdom = useCallback(
+    (value) => {
+      setWisdom(value);
+      setDebugWisdomUnlocked(true);
+    },
+    [setWisdom],
+  );
+  const [autos, setAutos] = useGameField(
+    session,
+    checkpointer,
+    "autos",
+    (value) => Number.isInteger(value) && value >= 0,
+  );
   const [quests, setQuests] = useGameField(session, checkpointer, "quests");
-  const [, setHasLeftGeneralRoom] = useGameField(
+  const [hasLeftGeneralRoom, setHasLeftGeneralRoom] = useGameField(
     session,
     checkpointer,
     "hasLeftGeneralRoom",
     (value) => typeof value === "boolean",
   );
-  const [doorUnlocked, setDoorUnlocked] = useGameField(
+  const [doorUnlocked, , syncDoorUnlocked] = useGameField(
     session,
     checkpointer,
     "doorUnlocked",
@@ -257,9 +306,10 @@ function Game({ session }) {
   };
   const [history, setHistory] = useState(activeRoom.history);
   const [visitedCount, setVisitedCount] = useState(session.visitedCount);
-  const [automationStatuses, setAutomationStatuses] = useState({});
+  const [, setAutomationStatuses] = useState({});
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [activeVitalSequence, setActiveVitalSequence] = useState(null);
   const [activeView, setActiveView] = useState(() =>
     session.game.doorUnlocked && session.game.lastView === "topics"
       ? "topics"
@@ -313,12 +363,13 @@ function Game({ session }) {
     [session, checkpointer],
   );
 
-  const updateActiveRoom = useCallback(
-    (field, update) => {
-      const room = session.room(activeRoomIdRef.current);
-      const next = typeof update === "function" ? update(room[field]) : update;
-      if (!Object.is(next, room[field])) {
-        room[field] = next;
+  const updateGlobalPurchases = useCallback(
+    (update) => {
+      const general = session.rooms.general;
+      const next =
+        typeof update === "function" ? update(general.purchasedItems) : update;
+      if (!Object.is(next, general.purchasedItems)) {
+        general.purchasedItems = next;
         setRoomRevision((value) => value + 1);
         checkpointer.markDirty();
       }
@@ -326,21 +377,67 @@ function Game({ session }) {
     [session, checkpointer],
   );
 
+  const understandVitalArticle = useCallback(
+    (label, cost) => {
+      const items = getVitalArticleSequence(label);
+      const startSequence = () => {
+        if (!items) return;
+        if (!viewedVitalArticleSequences[label]) {
+          setViewedVitalArticleSequences((current) => ({
+            ...current,
+            [label]: true,
+          }));
+        }
+        setActiveVitalSequence({ label, items });
+      };
+
+      if (session.game.understoodVitalArticles[label]) {
+        startSequence();
+        return;
+      }
+      if (session.game.wisdom < cost) {
+        return;
+      }
+      setWisdom((current) => Math.round((current - cost) * 100) / 100);
+      setUnderstoodVitalArticles((current) => ({
+        ...current,
+        [label]: true,
+      }));
+      startSequence();
+    },
+    [
+      session,
+      setWisdom,
+      setUnderstoodVitalArticles,
+      viewedVitalArticleSequences,
+      setViewedVitalArticleSequences,
+    ],
+  );
+
+  const completeVitalArticleSequence = useCallback(() => {
+    setActiveVitalSequence(null);
+  }, []);
+
   useEffect(() => {
     setQuests((current) => {
-      const firstTwoComplete = regularQuestList
-        .slice(0, 2)
-        .every((quest) => current[quest.id]?.complete);
-      for (const quest of questList) {
+      // Older saves may hold unfinished quests that no longer exist (the
+      // "find a way out" quest and the "Unlock N categories" quests).
+      const retired = Object.keys(current).filter(
+        (id) =>
+          !current[id].complete && !questList.some((quest) => quest.id === id),
+      );
+      if (retired.length > 0) {
+        return Object.fromEntries(
+          Object.entries(current).filter(([id]) => !retired.includes(id)),
+        );
+      }
+      for (const quest of regularQuestList) {
         const regularQuestIndex = regularQuestList.findIndex(
           (regularQuest) => regularQuest.id === quest.id,
         );
-        const eligible = quest.triggerAutos !== undefined
-          ? !doorUnlocked &&
-            (session.rooms.general.autos >= quest.triggerAutos ||
-              firstTwoComplete)
-          : quest.trigger <= knowledge &&
-            (regularQuestIndex < 2 || doorUnlocked);
+        const eligible =
+          quest.trigger <= Math.max(0, visitedCount - 1) &&
+          (regularQuestIndex < EXIT_AFTER_QUESTS || doorUnlocked);
         if (eligible && !current[quest.id]) {
           return { ...current, [quest.id]: { complete: false, quest: quest } };
         }
@@ -348,10 +445,8 @@ function Game({ session }) {
       return current;
     });
   }, [
-    knowledge,
+    visitedCount,
     doorUnlocked,
-    session,
-    session.rooms.general.autos,
     setQuests,
   ]);
 
@@ -387,7 +482,9 @@ function Game({ session }) {
     };
     const flushUi = () => {
       automationUiTimer.current = null;
+      syncArticles();
       syncKnowledge();
+      syncCurrencies();
       setVisitedCount(session.visitedCount);
       setRoomRevision((value) => value + 1);
     };
@@ -430,7 +527,7 @@ function Game({ session }) {
         automationUiTimer.current = null;
       }
     };
-  }, [session, checkpointer, syncKnowledge]);
+  }, [session, checkpointer, syncArticles, syncKnowledge, syncCurrencies]);
 
   // Save when the page is hidden or closed; other saves are debounced.
   useEffect(() => {
@@ -505,12 +602,23 @@ function Game({ session }) {
   const resurfaceArticle = useCallback(
     (id) => {
       const room = session.room(activeRoomIdRef.current);
+      if (id === 0) {
+        const [popup] = pushHistory([
+          {
+            kind: "article",
+            ordinal: room.root.ordinal,
+            title: room.root.title,
+            alreadyOpened: true,
+          },
+        ]);
+        playerArticleHistory.current.push(popup.seq);
+        selectArticle(popup.seq);
+        return;
+      }
       const article =
-        id === 0
-          ? room.root
-          : room.history.find(
-              (entry) => entry.kind === "article" && entry.seq === id,
-            );
+        room.history.find(
+          (entry) => entry.kind === "article" && entry.seq === id,
+        );
       if (!article) return;
 
       pushHistory(
@@ -606,30 +714,50 @@ function Game({ session }) {
     setActiveView("topics");
   }, [activeRoomId, session, checkpointer, setHasLeftGeneralRoom]);
 
-  const buyTopicAuto = useCallback(
-    (roomId, card) => {
-      setKnowledge((currentKnowledge) => {
-        const room = session.rooms[roomId];
-        const nextCard = room ? nextAutoCard(room.purchasedItems) : null;
-        if (
-          !room ||
-          room.newlyUnlocked ||
-          nextCard?.id !== card.id ||
-          currentKnowledge < card.cost
-        ) {
-          return currentKnowledge;
+  const updateGlobalAutos = useCallback(
+    (update) => {
+      setAutos((current) => {
+        const next = typeof update === "function" ? update(current) : update;
+        if (!Number.isInteger(next) || next < 0 || next === current) {
+          return current;
         }
-        room.autos += 1;
-        room.purchasedItems = {
-          ...room.purchasedItems,
-          [card.id]: true,
-        };
+        const delta = next - current;
+        if (delta > 0) {
+          session.rooms.general.autos += delta;
+        } else {
+          // This path is used by the local debug control. Resetting the
+          // assignments keeps its arbitrary value changes internally valid.
+          for (const room of Object.values(session.rooms)) room.autos = 0;
+          session.rooms.general.autos = next;
+        }
         setRoomRevision((value) => value + 1);
         checkpointer.markDirty();
-        return currentKnowledge - card.cost;
+        return next;
       });
     },
-    [session, setKnowledge, checkpointer],
+    [session, setAutos, checkpointer],
+  );
+
+  const assignTopicOpener = useCallback(
+    (roomId, direction, all = false) => {
+      const room = session.rooms[roomId];
+      const general = session.rooms.general;
+      if (!room || roomId === "general") return;
+      if (direction > 0) {
+        if (general.autos === 0) return;
+        const amount = all ? general.autos : 1;
+        general.autos -= amount;
+        room.autos += amount;
+      } else {
+        if (room.autos === 0) return;
+        const amount = all ? room.autos : 1;
+        room.autos -= amount;
+        general.autos += amount;
+      }
+      setRoomRevision((value) => value + 1);
+      checkpointer.markDirty();
+    },
+    [session, checkpointer],
   );
 
   // The player followed a link to `title` from the article `fromOrdinal`.
@@ -688,8 +816,9 @@ function Game({ session }) {
         room.topicOpenedCount += 1;
       }
       if (result.globalNew) {
-        room.knowledge += 1;
-        setKnowledge((current) => current + 1);
+        syncArticles();
+        syncKnowledge();
+        syncCurrencies();
       }
       setVisitedCount(session.visitedCount);
       setRoomRevision((value) => value + 1);
@@ -716,7 +845,9 @@ function Game({ session }) {
     }
   }, [
     session,
-    setKnowledge,
+    syncArticles,
+    syncKnowledge,
+    syncCurrencies,
     pushHistory,
     selectArticle,
     processSelfLink,
@@ -727,50 +858,8 @@ function Game({ session }) {
     categories,
     articleSeq,
     articleTitle,
-    articleOrdinal,
   ) => {
     const current = session.game.quests;
-    const doorQuest = current["door-quest"];
-    if (
-      !session.game.doorUnlocked &&
-      doorQuest &&
-      await isPassageArticle(articleTitle, categories)
-    ) {
-      let nextQuests = current;
-      if (!doorQuest.complete) {
-        nextQuests = {
-          ...current,
-          "door-quest": { ...doorQuest, complete: true },
-        };
-      }
-      const secondQuest = regularQuestList[1];
-      const thirdQuest = regularQuestList[2];
-      if (
-        current[secondQuest?.id]?.complete &&
-        thirdQuest &&
-        !nextQuests[thirdQuest.id]
-      ) {
-        nextQuests = {
-          ...nextQuests,
-          [thirdQuest.id]: { complete: false, quest: thirdQuest },
-        };
-      }
-      if (nextQuests !== current) {
-        setQuests(nextQuests);
-      }
-      session.unlockArchitectureRoom({
-        ordinal: articleOrdinal,
-        title: articleTitle,
-      });
-      setDoorUnlocked(true);
-      setRoomRevision((value) => value + 1);
-      checkpointer.markDirty();
-      pushHistory([
-        { kind: "door", articleSeq, title: articleTitle },
-      ]);
-      setInfo("passageway");
-      return true;
-    }
     for (const id of Object.keys(current)) {
       const questEntry = current[id];
       if (questEntry.complete) {
@@ -792,7 +881,7 @@ function Game({ session }) {
         if (
           nextQuest &&
           !nextQuests[nextQuest.id] &&
-          (questIndex < 1 || session.game.doorUnlocked)
+          (questIndex < EXIT_AFTER_QUESTS - 1 || session.game.doorUnlocked)
         ) {
           nextQuests[nextQuest.id] = {
             complete: false,
@@ -813,20 +902,77 @@ function Game({ session }) {
     session,
     setQuests,
     setKnowledge,
-    setDoorUnlocked,
     pushHistory,
-    checkpointer,
   ]);
 
-  const articles = history.filter((entry) => entry.kind == "article");
+  // The Exit is in the Shop until it is bought; its price is the only gate.
+  const exitAvailable = !doorUnlocked;
+
+  // Buying the Exit does what finding a way out used to: it unlocks the
+  // Architecture room and topic rooms, lets later quests appear, and shows
+  // the passageway popup.
+  const buyExit = useCallback(async () => {
+    if (session.game.doorUnlocked) return;
+    await session.unlockExit();
+    const current = session.game.quests;
+    const nextQuest = regularQuestList[EXIT_AFTER_QUESTS];
+    if (
+      regularQuestList[EXIT_AFTER_QUESTS - 1] &&
+      current[regularQuestList[EXIT_AFTER_QUESTS - 1].id]?.complete &&
+      nextQuest &&
+      !current[nextQuest.id]
+    ) {
+      setQuests({
+        ...current,
+        [nextQuest.id]: { complete: false, quest: nextQuest },
+      });
+    }
+    // unlockExit already updated the save; show it (and Leave Room) now.
+    syncDoorUnlocked();
+    setRoomRevision((value) => value + 1);
+    checkpointer.markDirty();
+    pushHistory([{ kind: "door", title: "Exit" }]);
+    setInfo("passageway");
+  }, [session, setQuests, syncDoorUnlocked, pushHistory, checkpointer]);
+
+  // Spends a Wisdom entry's currencies from the live save. Returns false,
+  // buying nothing, when the balances no longer cover it.
+  const buyWisdomCard = useCallback(
+    (card) => {
+      const balances = session.game.currencies;
+      if (!canAffordCurrencies(card.cost, balances)) return false;
+      for (const [currency, amount] of Object.entries(card.cost)) {
+        balances[currency] -= amount;
+      }
+      syncCurrencies();
+      setWisdom(
+        (current) => Math.round((current + WISDOM_PER_CARD) * 100) / 100,
+      );
+      checkpointer.markDirty();
+      return true;
+    },
+    [session, syncCurrencies, setWisdom, checkpointer],
+  );
+
+  const openedArticles = history.filter((entry) => entry.kind == "article");
+  const knowledgeUnlocked = Object.keys(quests).length > 0;
+  // Wisdom used to be unlocked by the first "Unlock 8 categories" quest;
+  // saves that finished it keep it.
+  const wisdomUnlocked =
+    quests["category-quest-8"]?.complete === true ||
+    wisdom > 0 ||
+    debugWisdomUnlocked;
   const recentArticles = new Set(
-    articles.slice(-MAX_POPUPS).map((entry) => entry.seq),
+    openedArticles.slice(-MAX_POPUPS).map((entry) => entry.seq),
   );
   return (
     <div id="content">
       <Debug
-        autos={activeRoom.autos}
-        setAutos={(update) => updateActiveRoom("autos", update)}
+        autos={autos}
+        setAutos={updateGlobalAutos}
+        setKnowledge={(value) => setKnowledge(value + 1)}
+        wisdom={wisdom}
+        setWisdom={setDebugWisdom}
         activeView={activeView}
         onToggleVitalArticles={() =>
           setActiveView((view) => (view === "vital" ? "topics" : "vital"))
@@ -840,9 +986,15 @@ function Game({ session }) {
         importSave={importSave}
         snapshot={session.graph.manifest}
         savesPersist={session.store.persistent}
-        leaveRoom={leaveRoom}
       />
       <Error message={error} setMessage={setError} />
+      {activeVitalSequence && (
+        <VitalArticleSequence
+          label={activeVitalSequence.label}
+          items={activeVitalSequence.items}
+          onComplete={completeVitalArticleSequence}
+        />
+      )}
 
       <div className="game-shell">
         <div className="game-header">
@@ -868,43 +1020,44 @@ function Game({ session }) {
           }}
         >
           <div className={`view-track ${activeView}`}>
+            <GlobalMenu
+              articles={articles}
+              knowledge={knowledge}
+              wisdom={wisdom}
+              showKnowledge={knowledgeUnlocked}
+              showWisdom={wisdomUnlocked}
+              autos={autos}
+              setKnowledge={setKnowledge}
+              setAutos={updateGlobalAutos}
+              purchasedItems={session.game.purchasedItems}
+              setPurchasedItems={updateGlobalPurchases}
+              exitAvailable={exitAvailable}
+              onBuyExit={buyExit}
+              currencies={currencies}
+              showWisdomCards={doorUnlocked}
+              onBuyWisdomCard={buyWisdomCard}
+              showLeaveRoom={doorUnlocked && activeView === "articles"}
+              showCategoriesLink={activeView === "vital"}
+              onShowCategories={() => setActiveView("topics")}
+              highlightLeaveRoom={
+                doorUnlocked &&
+                !hasLeftGeneralRoom &&
+                info !== "passageway"
+              }
+              roomId={activeRoomId}
+              roomLabel={activeRoom.label}
+              anyBlocked={Object.values(session.rooms).some(
+                (room) => room.blocked,
+              )}
+              leaveRoom={leaveRoom}
+            />
             <div
               className="articles-view"
               aria-hidden={activeView !== "articles"}
               inert={activeView !== "articles"}
             >
-              <section className="article-left">
-                <Menu
-                  key={activeRoomId}
-                  history={history}
-                  historyDroppedCount={activeRoom.historyDroppedCount}
-                  hasAutoActivity={activeRoom.hasAutoActivity}
-                  doorUnlocked={doorUnlocked}
-                  rootEntry={rootEntry}
-                  knowledge={knowledge}
-                  autos={activeRoom.autos}
-                  showAutos={showAutos}
-                  automationStatus={
-                    automationStatuses[activeRoomId] ?? "running"
-                  }
-                  roomId={activeRoomId}
-                  roomLabel={activeRoom.label}
-                  setKnowledge={setKnowledge}
-                  setAutos={(update) => updateActiveRoom("autos", update)}
-                  setShowAutos={setShowAutos}
-                  purchasedItems={activeRoom.purchasedItems}
-                  setPurchasedItems={(update) =>
-                    updateActiveRoom("purchasedItems", update)
-                  }
-                  anyBlocked={Object.values(session.rooms).some(
-                    (room) => room.blocked,
-                  )}
-                  resurfaceArticle={resurfaceArticle}
-                  leaveRoom={leaveRoom}
-                />
-              </section>
               <main className="game-stage" id="game-stage">
-                {[rootEntry, ...articles].map((entry) => {
+                {[rootEntry, ...openedArticles].map((entry) => {
                   const id = entry.seq;
                   const scrollKey = `${activeRoomId}:${id}`;
                   let scrollPositionRef =
@@ -945,11 +1098,17 @@ function Game({ session }) {
               </main>
             </div>
             <SharedMenu
-              knowledge={knowledge}
+              history={history}
+              historyDroppedCount={activeRoom.historyDroppedCount}
+              hasAutoActivity={activeRoom.hasAutoActivity}
+              rootEntry={rootEntry}
+              showAutos={showAutos}
+              setShowAutos={setShowAutos}
+              resurfaceArticle={resurfaceArticle}
               quests={quests}
-              hidden={activeView !== "articles"}
+              showHistory={activeView === "articles"}
               hideQuests={activeView === "vital"}
-              showVitalArticlesLink={activeView === "topics"}
+              showVitalArticlesLink={activeView === "topics" && wisdomUnlocked}
               onShowVitalArticles={() => setActiveView("vital")}
             />
             <section
@@ -960,10 +1119,15 @@ function Game({ session }) {
             >
               <TopicTaxonomy
                 onSelectTopic={enterTopicRoom}
-                onBuyAuto={buyTopicAuto}
-                knowledge={knowledge}
+                onIncreaseOpener={(roomId, all) =>
+                  assignTopicOpener(roomId, 1, all)
+                }
+                onDecreaseOpener={(roomId, all) =>
+                  assignTopicOpener(roomId, -1, all)
+                }
                 rooms={session.rooms}
                 topicCounts={topicCounts}
+                currencies={currencies}
                 globalVisitedCount={visitedCount}
                 articleCount={session.articleCount}
               />
@@ -974,7 +1138,11 @@ function Game({ session }) {
               aria-hidden={activeView !== "vital"}
               inert={activeView !== "vital"}
             >
-              <VitalArticles onShowCategories={() => setActiveView("topics")} />
+              <VitalArticles
+                wisdom={wisdom}
+                understoodArticles={understoodVitalArticles}
+                onUnderstand={understandVitalArticle}
+              />
             </section>
           </div>
         </div>

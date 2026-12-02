@@ -119,7 +119,7 @@ describe("local verification", () => {
   it("lists exactly the files on disk, manifest last and indexes after shards", () => {
     const { files } = listSnapshotFiles(snapshotDir);
     const paths = files.map((file) => file.path);
-    expect(paths.length).toBe(28);
+    expect(paths.length).toBe(27);
     expect(paths[paths.length - 1]).toBe("manifest.json");
     const firstIndex = paths.findIndex((path) => path.endsWith("/index.bin"));
     const lastShard = paths.findLastIndex((path) => /\/\d{6}\.bin$/.test(path));
@@ -161,11 +161,11 @@ describe("publishSnapshot", () => {
     const wrangler = fakeWrangler();
     const result = await publish(wrangler);
     expect(result.status).toBe("published");
-    expect(result.uploaded).toBe(28);
+    expect(result.uploaded).toBe(27);
 
     const keys = uploadedKeys(wrangler);
-    expect(keys.length).toBe(28);
-    expect(new Set(keys).size).toBe(28);
+    expect(keys.length).toBe(27);
+    expect(new Set(keys).size).toBe(27);
     expect(keys[keys.length - 1]).toBe(`${PREFIX}manifest.json`);
     // Indexes are uploaded only after every shard and report.
     const firstIndex = keys.findIndex((key) => key.endsWith("/index.bin"));
@@ -237,7 +237,7 @@ describe("publishSnapshot", () => {
   it("resumes an interrupted upload without repeating finished batches", async () => {
     const wrangler = fakeWrangler();
     wrangler.failBulkCall = 3;
-    await expect(publish(wrangler)).rejects.toThrow(/failed to upload/);
+    await expect(publish(wrangler, { uploadRetries: 0 })).rejects.toThrow(/failed to upload/);
     // Readers cannot see the partial snapshot: no manifest yet.
     expect(wrangler.objects.has(`${PREFIX}manifest.json`)).toBe(false);
     const finishedFirst = wrangler.calls
@@ -252,17 +252,28 @@ describe("publishSnapshot", () => {
     expect(result.status).toBe("published");
     const second = uploadedKeys(wrangler);
     expect(second.some((key) => finishedFirst.includes(key))).toBe(false);
-    expect(second.length).toBe(28 - 8);
-    expect(wrangler.objects.size).toBe(28);
+    expect(second.length).toBe(27 - 8);
+    expect(wrangler.objects.size).toBe(27);
     for (const [key, object] of wrangler.objects) {
       expect(object.bytes.equals(readFileSync(join(data, "public", key))), key).toBe(true);
     }
   });
 
+  it("retries a transient bulk upload failure automatically", async () => {
+    const wrangler = fakeWrangler();
+    wrangler.failBulkCall = 3;
+
+    const result = await publish(wrangler);
+
+    expect(result.status).toBe("published");
+    expect(wrangler.bulkCalls).toBeGreaterThan(3);
+    expect(wrangler.objects.size).toBe(27);
+  });
+
   it("refuses to mix a different build into a partly uploaded prefix", async () => {
     const wrangler = fakeWrangler();
     wrangler.failBulkCall = 2;
-    await expect(publish(wrangler)).rejects.toThrow(/failed to upload/);
+    await expect(publish(wrangler, { uploadRetries: 0 })).rejects.toThrow(/failed to upload/);
 
     const manifestPath = join(snapshotDir, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -287,7 +298,7 @@ describe("publishSnapshot", () => {
   it("uploads nothing in a dry run", async () => {
     const wrangler = fakeWrangler();
     const result = await publish(wrangler, { dryRun: true });
-    expect(result).toMatchObject({ status: "dry-run", pending: 28 });
+    expect(result).toMatchObject({ status: "dry-run", pending: 27 });
     expect(uploadedKeys(wrangler)).toEqual([]);
     expect(existsSync(join(data, "publish"))).toBe(false);
   });
@@ -305,15 +316,16 @@ describe("publishSnapshot", () => {
         clock += ms;
       },
     });
-    // 28 objects at 8 per window need four windows, so three waits.
+    // 27 objects at 8 per window need four windows, so three waits.
     expect(waits).toEqual([RATE_WINDOW_MS, RATE_WINDOW_MS, RATE_WINDOW_MS]);
-    expect(wrangler.objects.size).toBe(28);
+    expect(wrangler.objects.size).toBe(27);
   });
 
   it("requires a bucket and sane limits", async () => {
     const wrangler = fakeWrangler();
     await expect(publish(wrangler, { bucket: undefined })).rejects.toThrow(/bucket/);
     await expect(publish(wrangler, { rate: 2, batchSize: 4 })).rejects.toThrow(UsageError);
+    await expect(publish(wrangler, { uploadRetries: -1 })).rejects.toThrow(UsageError);
     await expect(publish(wrangler, { snapshotId: "../x" })).rejects.toThrow(UsageError);
   });
 

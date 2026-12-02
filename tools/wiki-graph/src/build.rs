@@ -52,6 +52,9 @@ pub struct BuildOptions {
     pub work_dir: PathBuf,
     /// Final snapshot directory, e.g. `public/snapshots/20261001`.
     pub snapshot_dir: PathBuf,
+    /// Large diagnostic artifacts that are intentionally not part of the
+    /// browser-facing snapshot or uploaded to R2.
+    pub offline_reports_dir: PathBuf,
     pub snapshot_id: String,
     pub start_title: String,
     pub adjacency_shard_size: u32,
@@ -132,7 +135,6 @@ struct TopicBuildOutput {
     classified: u32,
     masks: Vec<u64>,
     audit: TopicAudit,
-    evidence: FileRef,
     review: FileRef,
 }
 
@@ -409,6 +411,7 @@ fn write_topic_shards(
     threshold: u32,
     shard_size: u32,
     classifier: &Classifier,
+    evidence_path: &Path,
 ) -> Result<TopicBuildOutput> {
     let catalog = topics::catalog()?;
     let bits: BTreeMap<_, _> = catalog
@@ -430,10 +433,9 @@ fn write_topic_shards(
     let mut category_only_articles = 0u32;
     let mut combined_signal_articles = 0u32;
     let mut review_samples: Vec<Vec<serde_json::Value>> = vec![Vec::new(); 64];
-    let evidence_path = root.join("reports/topic-evidence.jsonl");
     fs::create_dir_all(evidence_path.parent().unwrap())?;
     let mut evidence_writer = BufWriter::new(
-        File::create(&evidence_path)
+        File::create(evidence_path)
             .with_context(|| format!("creating {}", evidence_path.display()))?,
     );
     let mut first = 0u32;
@@ -540,12 +542,6 @@ fn write_topic_shards(
     reader.finish()?;
     evidence_writer.flush()?;
     drop(evidence_writer);
-    let evidence_bytes = fs::read(&evidence_path)?;
-    let evidence = FileRef {
-        path: "reports/topic-evidence.jsonl".to_string(),
-        bytes: evidence_bytes.len() as u64,
-        sha256: sha256_hex(&evidence_bytes),
-    };
     let review_document: BTreeMap<_, _> = catalog
         .topics
         .iter()
@@ -586,7 +582,6 @@ fn write_topic_shards(
             reachable_without_topics: 0,
             category_graph: classifier.stats.clone(),
         },
-        evidence,
         review,
     })
 }
@@ -712,6 +707,11 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         fs::remove_dir_all(&options.work_dir)
             .with_context(|| format!("clearing {}", options.work_dir.display()))?;
     }
+    if options.offline_reports_dir.exists() {
+        fs::remove_dir_all(&options.offline_reports_dir).with_context(|| {
+            format!("clearing {}", options.offline_reports_dir.display())
+        })?;
+    }
 
     eprintln!("Reading pages");
     let mut pages = PageTable::load(&mut open_dump(&inputs["page"], "page")?)?;
@@ -775,6 +775,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         topic_lock.threshold_millionths,
         options.metadata_shard_size,
         &classifier,
+        &options.offline_reports_dir.join("topic-evidence.jsonl"),
     )?;
     ensure!(
         title_entries == article_count + redirects.aliases,
@@ -906,7 +907,6 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
     let audit_bytes = manifest::to_pretty_json(&topic_output.audit)?;
     let audit_ref = write_report_file(&out, "reports/topic-audit.json", &audit_bytes)?;
     reports.insert("topicAudit".to_string(), audit_ref);
-    reports.insert("topicEvidence".to_string(), topic_output.evidence.clone());
     reports.insert("topicReviewSample".to_string(), topic_output.review.clone());
 
     let golden_results: Vec<_> = classifier
@@ -958,8 +958,7 @@ pub fn build(options: &BuildOptions) -> Result<BuildSummary> {
         write_report_file(&out, "reports/topic-golden-set.json", &golden_bytes)?,
     );
 
-    let mut report_bytes = topic_output.evidence.bytes
-        + topic_output.review.bytes
+    let mut report_bytes = topic_output.review.bytes
         + audit_bytes.len() as u64
         + golden_bytes.len() as u64;
     for (name, path, bytes) in [

@@ -103,10 +103,14 @@ snapshots/20261001/
   titles/index.bin
   reports/connectivity.json         reachability and component statistics
   reports/topic-audit.json          classification coverage and quality metrics
-  reports/topic-evidence.jsonl      model/category/override provenance by article
   reports/topic-golden-set.json     reviewed classification checks
   reports/unreachable-from-start.bin, zero-indegree.bin, isolated.bin
 ```
+
+The full model/category/override provenance stream is intentionally kept
+offline at `data.nosync/reports/<snapshot-id>/topic-evidence.jsonl`. It is
+several gigabytes for English Wikipedia, exceeds Wrangler's single-object
+upload limit, and is not required by the browser.
 
 Articles are the namespace-0 pages that are not redirects. Each gets a dense
 number (its *ordinal*, in page-ID order), so "have I opened this article" is

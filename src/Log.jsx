@@ -1,10 +1,12 @@
-import { Fragment, memo } from "react";
+import { Fragment, memo, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatTopic } from "./util.js";
 
 // Shows the recent history, newest first. The history is bounded, so this
 // lists the latest articles rather than everything ever opened; the starting
 // article is always available at the bottom.
 function Log(props) {
+  const [reopenedTooltip, setReopenedTooltip] = useState(null);
   const {
     history,
     historyDroppedCount,
@@ -32,8 +34,16 @@ function Log(props) {
           entry.source !== "auto" ||
           alertsByArticle.has(entry.seq))),
   );
+  const showReopenedTooltip = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setReopenedTooltip({
+      x: Math.max(8, Math.min(rect.left, window.innerWidth - 210)),
+      y: rect.bottom + 5,
+    });
+  };
   return (
-    <div id="log">
+    <>
+      <div id="log">
       {[rootEntry, ...visibleHistory].reverse().map((entry) => {
         const isAuto = entry.source === "auto";
         const articleSeq =
@@ -55,7 +65,21 @@ function Log(props) {
             <div
               className={`log-entry${hasDetails ? " has-details" : ""}${isAuto ? " auto" : ""}`}
             >
-              {isReopened ? ">>" : ">"} Opened{" "}
+              {isReopened ? (
+                <span
+                  className="history-reopened-marker"
+                  tabIndex="0"
+                  onMouseEnter={showReopenedTooltip}
+                  onMouseLeave={() => setReopenedTooltip(null)}
+                  onFocus={showReopenedTooltip}
+                  onBlur={() => setReopenedTooltip(null)}
+                >
+                  &gt;&gt;
+                </span>
+              ) : (
+                ">"
+              )}{" "}
+              Opened{" "}
               <a
                 className="log-article"
                 onClick={() => resurfaceArticle(articleSeq)}
@@ -105,7 +129,22 @@ function Log(props) {
           And {historyDroppedCount.toLocaleString()} more...
         </div>
       )}
-    </div>
+      </div>
+      {reopenedTooltip &&
+        createPortal(
+          <div
+            className="topic-auto-tooltip history-reopened-tooltip"
+            role="tooltip"
+            style={{
+              left: `${reopenedTooltip.x}px`,
+              top: `${reopenedTooltip.y}px`,
+            }}
+          >
+            You've opened this before.
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

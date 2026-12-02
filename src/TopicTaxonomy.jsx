@@ -1,121 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import topicCatalog from "../topic-catalog.json";
 import { articlesPerSecond } from "./game/automation.js";
-import { cardForRoom, nextAutoCard } from "./shopCards.js";
+import { TOPICS } from "./game/topics.js";
+import { CURRENCY_BY_COLUMN } from "./game/currencies.js";
+import CurrencyIcon from "./CurrencyIcon";
 
-export const TOPICS = [
-  {
-    label: "Culture",
-    children: [
-      { label: "Biography", children: ["Biography*", "Women"] },
-      "Food and drink",
-      "Internet culture",
-      "Linguistics",
-      "Literature",
-      {
-        label: "Media",
-        children: [
-          "Media*",
-          "Books",
-          "Entertainment",
-          "Films",
-          "Music",
-          "Radio",
-          "Software",
-          "Television",
-          "Video games",
-        ],
-      },
-      "Performing arts",
-      "Philosophy and religion",
-      "Sports",
-      {
-        label: "Visual arts",
-        children: ["Visual arts*", "Architecture", "Comics and Anime", "Fashion"],
-      },
-    ],
-  },
-  {
-    label: "Geography",
-    children: [
-      "Geographical",
-      {
-        label: "Regions",
-        children: [
-          {
-            label: "Africa",
-            children: [
-              "Africa*",
-              "Central Africa",
-              "Eastern Africa",
-              "Northern Africa",
-              "Southern Africa",
-              "Western Africa",
-            ],
-          },
-          {
-            label: "Americas",
-            children: ["Central America", "North America", "South America"],
-          },
-          {
-            label: "Asia",
-            children: [
-              "Asia*",
-              "Central Asia",
-              "East Asia",
-              "North Asia",
-              "South Asia",
-              "Southeast Asia",
-              "West Asia",
-            ],
-          },
-          {
-            label: "Europe",
-            children: [
-              "Europe*",
-              "Eastern Europe",
-              "Northern Europe",
-              "Southern Europe",
-              "Western Europe",
-            ],
-          },
-          "Oceania",
-        ],
-      },
-    ],
-  },
-  {
-    label: "History and Society",
-    children: [
-      "Business and economics",
-      "Education",
-      "History",
-      "Military and warfare",
-      "Politics and government",
-      "Society",
-      "Transportation",
-    ],
-  },
-  {
-    label: "STEM",
-    children: [
-      "STEM*",
-      "Biology",
-      "Chemistry",
-      "Computing",
-      "Earth and environment",
-      "Engineering",
-      "Libraries & Information",
-      "Mathematics",
-      "Medicine & Health",
-      "Physics",
-      "Space",
-      "Technology",
-    ],
-  },
-];
+export { TOPICS };
 
 export const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
   ...topic,
@@ -179,7 +71,7 @@ function TopicTooltip({ tooltip }) {
             </strong>
           </div>
           <div className="topic-tooltip-row">
-            <span>Autos</span>
+            <span>Openers</span>
             <strong>{autos.toLocaleString()}</strong>
           </div>
           <div className="topic-tooltip-row">
@@ -198,64 +90,98 @@ function TopicTooltip({ tooltip }) {
   );
 }
 
-function AutoShopTooltip({ tooltip }) {
-  if (!tooltip) return null;
-  const { room, x, y } = tooltip;
-  const nextCard = nextAutoCard(room.purchasedItems);
-  if (!nextCard) return null;
-  const card = cardForRoom(nextCard, room.id, room.label);
-  return createPortal(
-    <div
-      className="topic-auto-tooltip"
-      role="tooltip"
-      style={{ left: `${x}px`, top: `${y}px` }}
+function HoldActionButton({ disabled, label, onClick, onHold, children }) {
+  const timer = useRef(null);
+  const held = useRef(false);
+  const stopTimer = () => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
+
+  return (
+    <button
+      className="topic-auto-buy"
+      type="button"
+      disabled={disabled}
+      aria-label={label}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || disabled) return;
+        held.current = false;
+        stopTimer();
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          held.current = true;
+          onHold();
+        }, 500);
+      }}
+      onPointerUp={stopTimer}
+      onPointerCancel={stopTimer}
+      onPointerLeave={stopTimer}
+      onClick={(event) => {
+        if (held.current) {
+          held.current = false;
+          event.preventDefault();
+          return;
+        }
+        onClick();
+      }}
     >
-      <div className="shop-card-title shop-text">{card.title}</div>
-      <div className="shop-card-desc shop-text">{card.desc}</div>
-      <div className="shop-card-cost shop-text">
-        Cost: {card.cost.toLocaleString()} Knowledge
-      </div>
-    </div>,
-    document.body,
+      {children}
+    </button>
   );
 }
 
-function TopicAutoControl({
+function TopicOpenerControl({
   room,
-  knowledge,
-  onBuyAuto,
-  onHoverAuto,
-  onLeaveAuto,
+  tooltipRoom = room,
+  total,
+  onHover,
+  onLeave,
+  isGeneral = false,
+  canIncrease,
+  onIncrease,
+  onDecrease,
 }) {
-  if (!room || room.newlyUnlocked) return null;
-  const nextCard = nextAutoCard(room.purchasedItems);
-  const displayCard = nextCard
-    ? cardForRoom(nextCard, room.id, room.label)
-    : null;
-  const canBuy = Boolean(nextCard && knowledge >= nextCard.cost);
+  if (!room) return null;
 
   return (
     <span className="topic-auto-control">
       <span
         className="topic-auto-count"
         aria-label={`${room.autos.toLocaleString()} Autos`}
+        tabIndex={onHover ? 0 : undefined}
+        onMouseEnter={
+          onHover ? (event) => onHover(event, tooltipRoom, total) : undefined
+        }
+        onMouseLeave={onLeave}
+        onFocus={
+          onHover ? (event) => onHover(event, tooltipRoom, total) : undefined
+        }
+        onBlur={onLeave}
       >
         {room.autos.toLocaleString()}
       </span>
-      {nextCard && (
-        <button
-          className="topic-auto-buy"
-          type="button"
-          disabled={!canBuy}
-          aria-label={`Buy ${displayCard.title} for ${nextCard.cost.toLocaleString()} Knowledge`}
-          onClick={() => onBuyAuto(room.id, nextCard)}
-          onMouseEnter={(event) => onHoverAuto(event, room)}
-          onMouseLeave={onLeaveAuto}
-          onFocus={(event) => onHoverAuto(event, room)}
-          onBlur={onLeaveAuto}
+      {!isGeneral && (
+        <HoldActionButton
+          disabled={room.autos === 0}
+          label={`Assign one fewer opener to ${room.label}`}
+          onClick={() => onDecrease(room.id)}
+          onHold={() => onDecrease(room.id, true)}
+        >
+          −
+        </HoldActionButton>
+      )}
+      {!isGeneral && (
+        <HoldActionButton
+          disabled={!canIncrease}
+          label={`Assign one more opener to ${room.label}`}
+          onClick={() => onIncrease(room.id)}
+          onHold={() => onIncrease(room.id, true)}
         >
           +
-        </button>
+        </HoldActionButton>
       )}
     </span>
   );
@@ -265,10 +191,8 @@ function TopicBranch({
   topic,
   depth = 0,
   onSelectTopic,
-  knowledge,
-  onBuyAuto,
-  onHoverAuto,
-  onLeaveAuto,
+  onIncreaseOpener,
+  onDecreaseOpener,
   onHoverTopic,
   onLeaveTopic,
   roomByLabel,
@@ -284,10 +208,7 @@ function TopicBranch({
 
   return (
     <li className="topic-item">
-      <div
-        className="topic-row"
-        style={{ "--topic-depth": depth }}
-      >
+      <div className="topic-row" style={{ "--topic-depth": depth }}>
         {hasChildren ? (
           <button
             className="topic-collapse"
@@ -310,31 +231,23 @@ function TopicBranch({
             <button
               className={`topic-link${room ? "" : " locked"}`}
               type="button"
-              disabled={!room}
-              onClick={(event) =>
-                onSelectTopic(definition.id, event.currentTarget)
-              }
+              aria-disabled={!room}
+              onClick={(event) => {
+                if (room) {
+                  onSelectTopic(definition.id, event.currentTarget);
+                }
+              }}
               onMouseEnter={(event) =>
-                onHoverTopic(
-                  event,
-                  room,
-                  topicCounts?.[definition.id] ?? 0,
-                )
+                onHoverTopic(event, room, topicCounts?.[definition.id] ?? 0)
               }
               onMouseLeave={onLeaveTopic}
               onFocus={(event) =>
-                onHoverTopic(
-                  event,
-                  room,
-                  topicCounts?.[definition.id] ?? 0,
-                )
+                onHoverTopic(event, room, topicCounts?.[definition.id] ?? 0)
               }
               onBlur={onLeaveTopic}
             >
               {branch.label}
-              {room?.newlyUnlocked && (
-                <span className="topic-new"> New!</span>
-              )}
+              {room?.newlyUnlocked && <span className="topic-new"> New!</span>}
               {room?.blocked && <span className="room-warning"> !</span>}
               {!room && (
                 <span className="topic-lock-icon" aria-hidden="true">
@@ -349,12 +262,14 @@ function TopicBranch({
                 </span>
               )}
             </button>
-            <TopicAutoControl
+            <TopicOpenerControl
               room={room}
-              knowledge={knowledge}
-              onBuyAuto={onBuyAuto}
-              onHoverAuto={onHoverAuto}
-              onLeaveAuto={onLeaveAuto}
+              total={topicCounts?.[definition.id] ?? 0}
+              onHover={onHoverTopic}
+              onLeave={onLeaveTopic}
+              canIncrease={roomByLabel.General?.autos > 0}
+              onIncrease={onIncreaseOpener}
+              onDecrease={onDecreaseOpener}
             />
             <TopicProgress
               room={room}
@@ -373,10 +288,8 @@ function TopicBranch({
                 topic={child}
                 depth={depth + 1}
                 onSelectTopic={onSelectTopic}
-                knowledge={knowledge}
-                onBuyAuto={onBuyAuto}
-                onHoverAuto={onHoverAuto}
-                onLeaveAuto={onLeaveAuto}
+                onIncreaseOpener={onIncreaseOpener}
+                onDecreaseOpener={onDecreaseOpener}
                 onHoverTopic={onHoverTopic}
                 onLeaveTopic={onLeaveTopic}
                 roomByLabel={roomByLabel}
@@ -390,13 +303,29 @@ function TopicBranch({
   );
 }
 
+function CurrencyCount({ currency, amount }) {
+  const label = `${amount.toLocaleString()} ${
+    amount === 1 ? currency.singular : currency.plural
+  }`;
+  return (
+    <span
+      className="topic-currency hover-tooltip"
+      aria-label={label}
+      data-tooltip={currency.plural}
+      tabIndex="0"
+    >
+      <CurrencyIcon currency={currency.id} />
+      <strong>{amount.toLocaleString()}</strong>
+    </span>
+  );
+}
+
 function TopicColumn({
   topic,
+  currencies,
   onSelectTopic,
-  knowledge,
-  onBuyAuto,
-  onHoverAuto,
-  onLeaveAuto,
+  onIncreaseOpener,
+  onDecreaseOpener,
   onHoverTopic,
   onLeaveTopic,
   roomByLabel,
@@ -417,6 +346,12 @@ function TopicColumn({
           {expanded ? "▾" : "▸"}
         </button>
         <h2 className="topic-container-label">{topic.label}</h2>
+        {CURRENCY_BY_COLUMN[topic.label] && (
+          <CurrencyCount
+            currency={CURRENCY_BY_COLUMN[topic.label]}
+            amount={currencies?.[CURRENCY_BY_COLUMN[topic.label].id] ?? 0}
+          />
+        )}
       </div>
       {expanded && (
         <ul className="topic-list topic-root-list">
@@ -427,10 +362,8 @@ function TopicColumn({
                 key={label}
                 topic={child}
                 onSelectTopic={onSelectTopic}
-                knowledge={knowledge}
-                onBuyAuto={onBuyAuto}
-                onHoverAuto={onHoverAuto}
-                onLeaveAuto={onLeaveAuto}
+                onIncreaseOpener={onIncreaseOpener}
+                onDecreaseOpener={onDecreaseOpener}
                 onHoverTopic={onHoverTopic}
                 onLeaveTopic={onLeaveTopic}
                 roomByLabel={roomByLabel}
@@ -446,16 +379,15 @@ function TopicColumn({
 
 function TopicTaxonomy({
   onSelectTopic,
-  onBuyAuto,
-  knowledge,
+  onIncreaseOpener,
+  onDecreaseOpener,
   rooms,
   topicCounts,
+  currencies,
   globalVisitedCount,
   articleCount,
 }) {
-  const [expanded, setExpanded] = useState(true);
   const [tooltip, setTooltip] = useState(null);
-  const [autoTooltip, setAutoTooltip] = useState(null);
   const roomByLabel = Object.fromEntries(
     Object.values(rooms).map((room) => [room.label, room]),
   );
@@ -467,35 +399,10 @@ function TopicTaxonomy({
     const y = rect.bottom;
     setTooltip({ room, total, x, y });
   };
-  const showAutoTooltip = (event, room) => {
-    setTooltip(null);
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = 270;
-    const x = Math.max(
-      8,
-      Math.min(rect.right + 8, window.innerWidth - width - 8),
-    );
-    const y = Math.max(
-      8,
-      Math.min(rect.top, window.innerHeight - 130),
-    );
-    setAutoTooltip({ room, x, y });
-  };
   return (
     <>
       <aside className="topic-taxonomy" aria-label="Article topic controls">
-        <div
-          className="general-topic-heading"
-        >
-          <button
-            className="topic-collapse topic-heading-collapse"
-            type="button"
-            aria-label={`${expanded ? "Collapse" : "Expand"} General`}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? "▾" : "▸"}
-          </button>
+        <div className="general-topic-heading">
           <div className="general-topic-content">
             <h2>
               <button
@@ -531,26 +438,29 @@ function TopicTaxonomy({
               room={{ visitedCount: globalVisitedCount }}
               total={articleCount}
             />
-            <TopicAutoControl
+            <TopicOpenerControl
               room={rooms.general}
-              knowledge={knowledge}
-              onBuyAuto={onBuyAuto}
-              onHoverAuto={showAutoTooltip}
-              onLeaveAuto={() => setAutoTooltip(null)}
+              tooltipRoom={{
+                ...rooms.general,
+                visitedCount: globalVisitedCount,
+              }}
+              total={articleCount}
+              onHover={showTooltip}
+              onLeave={() => setTooltip(null)}
+              isGeneral
             />
           </div>
         </div>
-        {expanded && (
-          <div className="topic-columns">
+        <div className="topic-columns">
+          <div className="topic-table">
             {TOPICS.map((topic) => (
               <TopicColumn
                 key={topic.label}
                 topic={topic}
+                currencies={currencies}
                 onSelectTopic={onSelectTopic}
-                knowledge={knowledge}
-                onBuyAuto={onBuyAuto}
-                onHoverAuto={showAutoTooltip}
-                onLeaveAuto={() => setAutoTooltip(null)}
+                onIncreaseOpener={onIncreaseOpener}
+                onDecreaseOpener={onDecreaseOpener}
                 onHoverTopic={showTooltip}
                 onLeaveTopic={() => setTooltip(null)}
                 roomByLabel={roomByLabel}
@@ -558,10 +468,9 @@ function TopicTaxonomy({
               />
             ))}
           </div>
-        )}
+        </div>
       </aside>
       <TopicTooltip tooltip={tooltip} />
-      <AutoShopTooltip tooltip={autoTooltip} />
     </>
   );
 }

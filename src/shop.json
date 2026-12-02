@@ -1,3 +1,11 @@
 {
-  "items": []
+  "items": [
+    {
+      "id": "exit",
+      "title": "Exit",
+      "category": "exit",
+      "desc": "A way out.",
+      "cost": 500
+    }
+  ]
 }

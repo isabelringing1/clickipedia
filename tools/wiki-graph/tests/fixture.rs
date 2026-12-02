@@ -550,7 +550,7 @@ fn verify_accepts_the_fixture_and_expected_links() {
     let outcome = verify(&options).unwrap();
     assert_eq!(outcome.manifest_sha256, built.summary.manifest_sha256);
     // manifest + 4 indexes + 3 adjacency + 4 metadata + 4 topic + 4 title + 8 reports
-    assert_eq!(outcome.files, 28);
+    assert_eq!(outcome.files, 27);
     assert_eq!(outcome.files, built.summary.file_count);
     assert_eq!(outcome.bytes, built.summary.total_bytes);
 

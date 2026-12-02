@@ -1,38 +1,58 @@
-import { useEffect, useRef } from "react";
 import { articlesPerSecond } from "./game/automation.js";
+
+function formatResourceRate(rate) {
+  const normalized = Math.abs(rate) < 0.005 ? 0 : rate;
+  const formatted = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 2,
+  }).format(normalized);
+  return `${normalized >= 0 ? "+" : ""}${formatted}/s`;
+}
 
 function Progress(props) {
   const {
+    articles,
     knowledge,
+    wisdom,
+    autos = 0,
+    showKnowledge,
+    showWisdom,
     knowledgeLabel = "Knowledge",
     knowledgeOffset = 1,
   } = props;
   const displayedKnowledge = Math.max(0, knowledge - knowledgeOffset);
-
-  const oldKnowledge = useRef(knowledge);
-  const delta = knowledge - oldKnowledge.current;
-
-  useEffect(() => {
-    oldKnowledge.current = knowledge;
-  }, [knowledge]);
+  // Every opened article also grants one Knowledge, so both grow at the
+  // Autos' opening rate (an upper bound: re-opened articles grant nothing).
+  const articleRate = articlesPerSecond(autos);
+  const knowledgeRate = articleRate;
 
   return (
     <div className="progress-container">
       <div
-        key={knowledge}
-        id="knowledge-tween"
-        className={delta == 0 ? "" : delta > 0 ? "float-up" : "float-up negative"}
+        className="progress-stat-row hover-tooltip resource-rate-tooltip"
+        data-tooltip={formatResourceRate(articleRate)}
+        tabIndex="0"
       >
-        {delta > 0 ? `+${delta}` : delta}
+        <span>Articles</span>
+        <strong>{articles.toLocaleString()}</strong>
       </div>
-      <div className="progress-stat-row">
-        <span>{knowledgeLabel}</span>
-        <strong>{displayedKnowledge.toLocaleString()}</strong>
-      </div>
-      <div className="progress-stat-row">
-        <span>Wisdom</span>
-        <strong>0</strong>
-      </div>
+      {showKnowledge && (
+        <div
+          className="progress-stat-row hover-tooltip resource-rate-tooltip"
+          data-tooltip={formatResourceRate(knowledgeRate)}
+          tabIndex="0"
+        >
+          <span>{knowledgeLabel}</span>
+          <strong>{displayedKnowledge.toLocaleString()}</strong>
+        </div>
+      )}
+      {showWisdom && (
+        <div className="progress-stat-row">
+          <span>Wisdom</span>
+          <strong>
+            {wisdom.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+          </strong>
+        </div>
+      )}
     </div>
   );
 }

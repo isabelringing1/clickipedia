@@ -19,7 +19,8 @@
     "graph:verify-public": "node tools/wiki-graph/scripts/verify-public.mjs",
     "graph:promote": "node tools/wiki-graph/scripts/promote.mjs",
     "graph:topic-revision": "node tools/wiki-graph/scripts/build-topic-revision.mjs",
-    "graph:publish-topic-revision": "node tools/wiki-graph/scripts/publish-topic-revision.mjs"
+    "graph:publish-topic-revision": "node tools/wiki-graph/scripts/publish-topic-revision.mjs",
+    "graph:detach-evidence": "node tools/wiki-graph/scripts/detach-topic-evidence.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

@@ -510,11 +510,6 @@
       "bytes": 2385,
       "sha256": "ed1764396ab47b4aa022531eaf91c52719121a380af074b61d5ecf0c419e8f67"
     },
-    "topicEvidence": {
-      "path": "reports/topic-evidence.jsonl",
-      "bytes": 2242,
-      "sha256": "1504a75f1b10dac8beab0c5e0dbcbc9128608ed1a50a218a5e88bbd170231737"
-    },
     "topicGoldenSet": {
       "path": "reports/topic-golden-set.json",
       "bytes": 277,

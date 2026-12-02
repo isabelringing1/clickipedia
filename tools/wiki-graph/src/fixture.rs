@@ -97,6 +97,11 @@ pub fn fixture_options(
         dumps_dir: dumps_dir.to_path_buf(),
         work_dir: work_dir.to_path_buf(),
         snapshot_dir: public_dir.join(SNAPSHOTS_DIR).join(FIXTURE_DATE),
+        offline_reports_dir: public_dir
+            .parent()
+            .unwrap_or(public_dir)
+            .join("reports")
+            .join(FIXTURE_DATE),
         snapshot_id: FIXTURE_DATE.to_string(),
         start_title: DEFAULT_START_TITLE.to_string(),
         adjacency_shard_size: FIXTURE_ADJACENCY_SHARD_SIZE,

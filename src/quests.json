@@ -1,17 +1,10 @@
 {
   "quests": [
     {
-      "id": "door-quest",
-      "desc": "Find a Passageway.",
-      "reward": 0,
-      "rewardLabel": "???",
-      "triggerAutos": 3
-    },
-    {
       "id": "quest-1",
       "desc": "Find an article about an East Asian Country.",
       "time-limit": 60,
-      "reward": 25,
+      "reward": 10,
       "trigger": 4,
       "category": "Countries in East Asia"
     },
@@ -19,23 +12,23 @@
       "id": "quest-2",
       "desc": "Find an article about a U.S. President.",
       "time-limit": 60,
-      "reward": 50,
+      "reward": 20,
       "trigger": 50,
       "category": "Presidents of the United States"
     },
     {
       "id": "quest-3",
-      "desc": "Find an article about a Best Actress Academy Award Winner.",
+      "desc": "Find an article about a war involving the United States.",
       "time-limit": 60,
-      "reward": 50,
+      "reward": 40,
       "trigger": 100,
-      "category": "Best Actress Academy Award winners"
+      "category": "Wars involving the United States"
     },
     {
       "id": "quest-4",
       "desc": "Find an article about a big cat.",
       "time-limit": 60,
-      "reward": 60,
+      "reward": 80,
       "trigger": 200,
       "category": "Big cats"
     },
@@ -43,7 +36,7 @@
       "id": "quest-5",
       "desc": "Find an article about a cause of death.",
       "time-limit": 60,
-      "reward": 70,
+      "reward": 160,
       "trigger": 300,
       "category": "Causes of death"
     }

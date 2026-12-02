@@ -57,13 +57,7 @@ function Quests(props) {
   for (const id of openQuests) {
     if (!renderedQuests.includes(id)) renderedQuests.push(id);
   }
-  renderedQuests.sort((left, right) => {
-    const leftIsActiveDoor =
-      left === "door-quest" && !quests[left].complete;
-    const rightIsActiveDoor =
-      right === "door-quest" && !quests[right].complete;
-    return Number(rightIsActiveDoor) - Number(leftIsActiveDoor);
-  });
+  const displayedQuests = renderedQuests.slice(0, 2);
   if (renderedQuests.length === 0) {
     return null;
   }
@@ -72,30 +66,19 @@ function Quests(props) {
     <section className="menu-panel quests-panel">
       <h2>Quests</h2>
       <div className="quests">
-        {renderedQuests.map((id) => {
+        {displayedQuests.map((id) => {
           const entry = quests[id];
           return (
             <div
-              className={`quest${entry.quest.id === "door-quest" ? " door-quest" : ""}${entry.complete ? " completing" : ""}`}
+              className={`quest${entry.complete ? " completing" : ""}`}
               key={id}
             >
               <div className="quest-text">
                 <div className="quest-highlight quest-text">New Quest!</div>{" "}
                 <div className="quest-text">
-                  {entry.quest.id === "door-quest" ? (
-                    <>
-                      Find a <span className="red">Passageway</span>.
-                    </>
-                  ) : (
-                    entry.quest.desc
-                  )}
+                  {entry.quest.desc}
                 </div>
               </div>
-              {entry.quest.id === "door-quest" && (
-                <div className="quest-text quest-hint">
-                  Hint: Doors, Gates, Tunnels...
-                </div>
-              )}
               <div className="quest-text">
                 Reward:{" "}
                 {entry.quest.rewardLabel ??

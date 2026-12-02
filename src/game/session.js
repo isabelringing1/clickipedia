@@ -23,6 +23,7 @@ import {
   importSave,
 } from "../save/saveFormat.js";
 import { Crawler } from "./crawler.js";
+import { CURRENCY_BY_TOPIC_INDEX } from "./currencies.js";
 import topicCatalog from "../../topic-catalog.json";
 
 const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
@@ -52,7 +53,7 @@ export class Session {
     state.visited = general.visited;
     state.expanded = general.expanded;
     state.automation = general.automation;
-    for (const field of ["autos", "purchasedItems", "history", "nextSeq", "spawnCount"]) {
+    for (const field of ["purchasedItems", "history", "nextSeq", "spawnCount"]) {
       Object.defineProperty(state.game, field, {
         enumerable: true,
         configurable: true,
@@ -150,6 +151,24 @@ export class Session {
     return { room, unlocked: true };
   }
 
+  // Buying the Exit opens the way out of the General room: topic rooms can
+  // be unlocked from then on, starting with Architecture, whose crawl starts
+  // at the "Door" article (or the start article when Door cannot be found).
+  async unlockExit() {
+    let root = this.rooms.general.root;
+    try {
+      const match = await this.graph.resolveTitle("Door");
+      if (match !== null) {
+        root = { ordinal: match.ordinal, title: await this.canonicalTitle(match) };
+      }
+    } catch (error) {
+      if (!(error instanceof GraphError)) throw error;
+    }
+    const result = this.unlockArchitectureRoom(root);
+    this.game.doorUnlocked = true;
+    return result;
+  }
+
   // The canonical title of an article, for display.
   async titleOf(ordinal) {
     return (await this.graph.getArticle(ordinal)).title;
@@ -182,6 +201,9 @@ export class Session {
     // same link while a title is loading counts as already opened.
     const roomNew = room.visited.add(ordinal);
     const globalNew = roomNew && this.state.globalVisited.add(ordinal);
+    if (globalNew) {
+      this.earnForNewArticle(room);
+    }
     const unblockedAutos = roomNew && room.blocked && room.autos > 0;
     if (roomNew) {
       this.crawlers.get(roomId).prioritize(ordinal);
@@ -195,9 +217,10 @@ export class Session {
       if (!(error instanceof GraphError)) throw error;
     }
     const unlocked = [];
-    // Every supported topic can introduce a room. A manual reopen remains
+    // A hand-opened article introduces at most one matching room, in catalog
+    // order. Already-unlocked matches are skipped. A manual reopen remains
     // eligible so an article discovered earlier by Auto (or before Door was
-    // found) can still reveal its rooms.
+    // found) can still reveal its next room.
     const foundDoor = title.replaceAll("_", " ") === "Door";
     if (foundDoor && !this.rooms.architecture) {
       this.unlockArchitectureRoom({
@@ -214,6 +237,7 @@ export class Session {
           const unlockedRoom = this.unlockRoom(definition, { ordinal, title });
           unlockedRoom.newlyUnlocked = true;
           unlocked.push(definition.id);
+          break;
         }
       }
     }
@@ -245,10 +269,21 @@ export class Session {
     const globalNew =
       recorded === undefined ? this.state.globalVisited.add(ordinal) : recorded;
     if (globalNew) {
-      this.game.knowledge += 1;
-      room.knowledge += 1;
+      this.earnForNewArticle(room);
     }
     return globalNew;
+  }
+
+  // A newly opened article earns 1 Knowledge, plus 1 of the currency for the
+  // column of the topic room it was opened in.
+  earnForNewArticle(room) {
+    this.game.articles += 1;
+    this.game.knowledge += 1;
+    const currency =
+      room.topicIndex === null ? null : CURRENCY_BY_TOPIC_INDEX[room.topicIndex];
+    if (currency) {
+      this.game.currencies[currency] += 1;
+    }
   }
 
   // A link may name a redirect; show the article's own title when it can be
