@@ -67,7 +67,7 @@ body {
   inset: 0 calc(var(--sidebar-width) + var(--shell-gap)) 0 0;
   opacity: 1;
   transform: scale(1);
-  transform-origin: var(--room-origin-x) var(--room-origin-y);
+  transform-origin: center;
   transition:
     transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 280ms ease;
@@ -116,7 +116,7 @@ body {
   padding: 0 clamp(8px, 2vw, 32px);
   opacity: 0;
   transform: scale(1.04);
-  transform-origin: var(--room-origin-x) var(--room-origin-y);
+  transform-origin: center;
   pointer-events: none;
   transition:
     transform 440ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -153,6 +153,83 @@ body {
   opacity: 1;
   transform: translateX(0);
   pointer-events: auto;
+}
+
+/* Moving between a room and the categories (see ROOM_STEP_MS and
+   ROOM_SLIDE_MS in App.jsx). Leaving: the room steps back and dims, then
+   slides off to the left as the categories slide in from the right, like the
+   categories -> Vital Articles move. Entering runs the same thing backwards. */
+.view-viewport.leave-step .articles-view {
+  opacity: 0.55;
+  transform: scale(0.95);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+}
+
+.view-viewport.leave-step .topics-view {
+  opacity: 0;
+  transform: translateX(110%);
+  transition: none;
+}
+
+.view-viewport.leave-slide .articles-view {
+  opacity: 0;
+  transform: translateX(-110%) scale(0.95);
+  transition:
+    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 560ms ease-in;
+}
+
+.view-viewport.leave-slide .topics-view {
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 200ms ease;
+}
+
+.view-viewport.enter-stage .articles-view {
+  opacity: 0;
+  transform: translateX(-110%) scale(0.95);
+  transition: none;
+}
+
+.view-viewport.enter-slide {
+  overflow: hidden;
+}
+
+.view-viewport.enter-slide .articles-view {
+  opacity: 0.55;
+  transform: scale(0.95);
+  transition:
+    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 560ms ease-out;
+}
+
+.view-viewport.enter-slide .topics-view {
+  opacity: 1;
+  transform: translateX(110%);
+  transition: transform 560ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.view-viewport.enter-step .articles-view {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+}
+
+.view-viewport.enter-step .topics-view {
+  opacity: 0;
+  transform: translateX(110%);
+  transition: none;
+}
+
+.view-viewport.nav-settle .articles-view,
+.view-viewport.nav-settle .topics-view {
+  transition: none;
 }
 
 .vital-articles {
@@ -730,7 +807,7 @@ body {
 /* Dormant auto-opened windows are a single painted placeholder rather than
    twenty individual line elements inside a resizable component. */
 .article.condensed {
-  width: min(800px, calc(100% - 24px));
+  width: min(920px, calc(100% - 24px));
   height: 78%;
 }
 
@@ -889,20 +966,19 @@ body {
   text-decoration: underline;
 }
 
-.leave-room:hover {
+.nav-link {
+  text-align: left;
+}
+
+.nav-link.exit-link:hover {
   cursor: url("../assets/exit-cursor.png") 1 13, pointer;
 }
 
-.shared-navigation-link:hover {
+.nav-link.enter-link:hover {
   cursor: url("../assets/enter-cursor.png") 11 13, pointer;
 }
 
-.shared-navigation-link.is-hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.global-leave-room.is-hidden {
+.nav-link.is-hidden {
   visibility: hidden;
   pointer-events: none;
 }
@@ -1085,6 +1161,7 @@ body {
 
 .topic-new,
 .topic-unlock-entry,
+.category-unlock-entry,
 .door-unlock-entry {
   color: #14866d;
 }
@@ -1326,6 +1403,14 @@ body {
   text-decoration: none;
 }
 
+.category-log-room {
+  cursor: url("../assets/enter-cursor.png") 11 13, pointer;
+}
+
+.category-log-room:hover {
+  text-decoration: underline;
+}
+
 .log-entry {
   font-size: 14px;
   padding-bottom: 8px;
@@ -1551,6 +1636,28 @@ body {
 
 .shop-card:hover:not(.disabled) {
   background-color: white;
+}
+
+/* Same yellow pulse as the Leave Room button, fading in from the card's own
+   background. */
+.shop-card-attention {
+  animation: shop-card-attention 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes shop-card-attention {
+  from {
+    background-color: #f8f9fa;
+  }
+  to {
+    background-color: rgb(255, 232, 91);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-card-attention {
+    animation: none;
+    background-color: rgb(255, 232, 91);
+  }
 }
 
 .shop-text {

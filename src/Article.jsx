@@ -19,7 +19,7 @@ import clickSound from "/Click_1.wav";
 const META_LINK_PREFIXES = ["./Wikipedia:", "./Help:", "./File:", "./Special:"];
 
 const DRAG_THRESHOLD = 4;
-const ARTICLE_WIDTH = 800;
+const ARTICLE_WIDTH = 920;
 const MIN_ARTICLE_WIDTH = 400;
 const MIN_ARTICLE_HEIGHT = 200;
 // Matches the max-width and max-height of .article in App.css.

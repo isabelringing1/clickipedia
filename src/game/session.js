@@ -26,6 +26,7 @@ import { Crawler } from "./crawler.js";
 import { CURRENCY_BY_TOPIC_INDEX } from "./currencies.js";
 import topicCatalog from "../../topic-catalog.json";
 
+const CATEGORY_HISTORY_LIMIT = 200;
 const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
   ...topic,
   topicIndex,
@@ -138,7 +139,20 @@ export class Session {
     });
     this.rooms[id] = room;
     this.attachCrawler(room);
+    this.addCategoryHistory("unlock", room);
     return room;
+  }
+
+  // Records a category-level event (entering, leaving or unlocking a room)
+  // for the history shown on the categories page.
+  addCategoryHistory(kind, room) {
+    const history = (this.game.categoryHistory ??= []);
+    const seq = history.length > 0 ? history[history.length - 1].seq + 1 : 1;
+    history.push({ seq, kind, roomId: room.id, label: room.label });
+    if (history.length > CATEGORY_HISTORY_LIMIT) {
+      history.splice(0, history.length - CATEGORY_HISTORY_LIMIT);
+    }
+    return history;
   }
 
   unlockArchitectureRoom(root) {

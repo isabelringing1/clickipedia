@@ -49,7 +49,11 @@ function Shop(props) {
   };
 
   const shouldShowCard = (card) => {
-    if (card.category == "exit" && !exitAvailable) {
+    // The Exit stays hidden until the third Auto has been bought.
+    if (
+      card.category == "exit" &&
+      (!exitAvailable || !purchasedItems["auto-opener-3"])
+    ) {
       return false;
     }
     if (card.trigger > knowledge) {
@@ -89,6 +93,12 @@ function Shop(props) {
               key={card.id ?? "shop-card-" + i}
               card={card}
               canBuy={canAfford(card)}
+              attention={
+                // Until the first Auto is bought, an affordable Auto pulses.
+                card.category == "auto" &&
+                !purchasedItems["auto-opener-1"] &&
+                canAfford(card)
+              }
               onBuy={onBuy}
             />
           );

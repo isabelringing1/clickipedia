@@ -27,8 +27,6 @@ import "./style/ReactResizable.css";
 
 const questList = questsJson["quests"];
 const regularQuestList = questList;
-// Quests after this many wait until the Exit is bought.
-const EXIT_AFTER_QUESTS = 3;
 const LEGACY_SAVE_KEY = "clickipedia";
 // Article popups kept on screen; older ones remain in History. Dormant
 // windows are deliberately few because every large Wikipedia article already
@@ -40,6 +38,18 @@ const AUTOMATION_UI_INTERVAL_MS = 250;
 // the reveal cadence to it produces an even stream instead of a four-window
 // burst followed by gaps.
 const TITLE_WINDOW_INTERVAL_MS = 1000;
+// Moving between a room and the categories. Leaving: the room steps back and
+// dims, then slides off to the left while the categories slide in from the
+// right. Entering plays the same thing backwards. Keep in step with the
+// leave-* and enter-* timings in App.css.
+const ROOM_STEP_MS = 240;
+const ROOM_SLIDE_MS = 560;
+
+function prefersReducedMotion() {
+  return (
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
 
 function lastPlayerOpenedArticle(room) {
   const availableArticles = new Set(
@@ -272,6 +282,12 @@ function Game({ session }) {
     "hasLeftGeneralRoom",
     (value) => typeof value === "boolean",
   );
+  const [hasOpenedVitalArticles, setHasOpenedVitalArticles] = useGameField(
+    session,
+    checkpointer,
+    "hasOpenedVitalArticles",
+    (value) => typeof value === "boolean",
+  );
   const [doorUnlocked, , syncDoorUnlocked] = useGameField(
     session,
     checkpointer,
@@ -290,6 +306,17 @@ function Game({ session }) {
       : "general",
   );
   const [, setRoomRevision] = useState(0);
+  // Entering and leaving rooms happen here; unlocks are recorded by the
+  // session and shown on the next render (unlocks bump the room revision).
+  const categoryHistory = [...(session.game.categoryHistory ?? [])];
+  const recordCategoryEvent = useCallback(
+    (kind, room) => {
+      session.addCategoryHistory(kind, room);
+      setRoomRevision((value) => value + 1);
+      checkpointer.markDirty();
+    },
+    [session, checkpointer],
+  );
   const activeRoom = session.room(activeRoomId);
   const topicCounts = Object.fromEntries(
     (session.graph.manifest.topics?.catalog ?? []).map((topic) => [
@@ -315,7 +342,41 @@ function Game({ session }) {
       ? "topics"
       : "articles",
   );
-  const [roomOrigin, setRoomOrigin] = useState({ x: "50%", y: "50%" });
+  // null, or the current step of a room <-> categories animation (see
+  // ROOM_STEP_MS). Each step is also a class on the view viewport.
+  const [navPhase, setNavPhase] = useState(null);
+  const navPhaseRef = useRef(null);
+  const navTimers = useRef([]);
+  const setNavStep = useCallback((phase) => {
+    navPhaseRef.current = phase;
+    setNavPhase(phase);
+  }, []);
+  const cancelNavAnimation = useCallback(() => {
+    navTimers.current.forEach(clearTimeout);
+    navTimers.current = [];
+    setNavStep(null);
+  }, [setNavStep]);
+  // Starts at `first`, then runs each [delay, phase] in turn. `settleAfter`
+  // ms after the last one comes a quiet "nav-settle" frame, so the hidden
+  // view can return to its resting state without animating.
+  const playNavSteps = useCallback(
+    (first, steps, settleAfter) => {
+      navTimers.current.forEach(clearTimeout);
+      navTimers.current = [];
+      setNavStep(first);
+      let elapsed = 0;
+      for (const [delay, step] of [
+        ...steps,
+        [settleAfter, () => setNavStep("nav-settle")],
+        [60, () => setNavStep(null)],
+      ]) {
+        elapsed += delay;
+        navTimers.current.push(setTimeout(step, elapsed));
+      }
+    },
+    [setNavStep],
+  );
+  useEffect(() => () => navTimers.current.forEach(clearTimeout), []);
 
   // Articles are identified by their history sequence number; 0 is the
   // starting article, which is always present.
@@ -432,12 +493,7 @@ function Game({ session }) {
         );
       }
       for (const quest of regularQuestList) {
-        const regularQuestIndex = regularQuestList.findIndex(
-          (regularQuest) => regularQuest.id === quest.id,
-        );
-        const eligible =
-          quest.trigger <= Math.max(0, visitedCount - 1) &&
-          (regularQuestIndex < EXIT_AFTER_QUESTS || doorUnlocked);
+        const eligible = quest.trigger <= Math.max(0, visitedCount - 1);
         if (eligible && !current[quest.id]) {
           return { ...current, [quest.id]: { complete: false, quest: quest } };
         }
@@ -446,7 +502,6 @@ function Game({ session }) {
     });
   }, [
     visitedCount,
-    doorUnlocked,
     setQuests,
   ]);
 
@@ -671,18 +726,9 @@ function Game({ session }) {
     setError("Non-article link clicked.");
   }, []);
 
-  const enterTopicRoom = useCallback((roomId, target) => {
+  const enterTopicRoom = useCallback((roomId) => {
     const room = session.rooms[roomId];
     if (!room) return;
-    const viewport = target.closest(".view-viewport");
-    if (viewport) {
-      const viewportRect = viewport.getBoundingClientRect();
-      const topicRect = target.getBoundingClientRect();
-      setRoomOrigin({
-        x: `${topicRect.left + topicRect.width / 2 - viewportRect.left}px`,
-        y: `${topicRect.top + topicRect.height / 2 - viewportRect.top}px`,
-      });
-    }
     if (room.newlyUnlocked) {
       room.newlyUnlocked = false;
       setRoomRevision((value) => value + 1);
@@ -691,7 +737,7 @@ function Game({ session }) {
     activeRoomIdRef.current = roomId;
     session.game.lastRoomId = roomId;
     session.game.lastView = "articles";
-    checkpointer.markDirty();
+    recordCategoryEvent("enter", room);
     setActiveRoomId(roomId);
     setHistory(room.history);
     const nextCurrent = lastPlayerOpenedArticle(room);
@@ -700,19 +746,72 @@ function Game({ session }) {
     closedArticlesRef.current = new Set();
     setClosedArticles(new Set());
     playerArticleHistory.current = [0, nextCurrent];
-    setActiveView("articles");
-  }, [session, checkpointer]);
+    // The slide is choreographed from the categories; from Vital Articles
+    // (via its History panel) the room simply grows into place.
+    if (prefersReducedMotion() || activeView !== "topics") {
+      cancelNavAnimation();
+      setActiveView("articles");
+      return;
+    }
+    // Park the room off to the left first, so the slide starts from there.
+    playNavSteps(
+      "enter-stage",
+      [
+        [30, () => {
+          setNavStep("enter-slide");
+          setActiveView("articles");
+        }],
+        [ROOM_SLIDE_MS, () => setNavStep("enter-step")],
+      ],
+      ROOM_STEP_MS,
+    );
+  }, [
+    session,
+    checkpointer,
+    activeView,
+    recordCategoryEvent,
+    cancelNavAnimation,
+    setNavStep,
+    playNavSteps,
+  ]);
 
   const leaveRoom = useCallback(() => {
+    if (navPhaseRef.current?.startsWith("leave-")) return;
     if (activeRoomId === "general") {
       setHasLeftGeneralRoom(true);
     }
     session.game.lastRoomId = activeRoomId;
     session.game.lastView = "topics";
-    checkpointer.markDirty();
+    recordCategoryEvent("leave", session.room(activeRoomId));
     setInfo("");
-    setActiveView("topics");
-  }, [activeRoomId, session, checkpointer, setHasLeftGeneralRoom]);
+    if (prefersReducedMotion()) {
+      cancelNavAnimation();
+      setActiveView("topics");
+      return;
+    }
+    playNavSteps(
+      "leave-step",
+      [
+        [ROOM_STEP_MS, () => {
+          setNavStep("leave-slide");
+          setActiveView("topics");
+        }],
+      ],
+      ROOM_SLIDE_MS,
+    );
+  }, [
+    activeRoomId,
+    session,
+    setHasLeftGeneralRoom,
+    recordCategoryEvent,
+    cancelNavAnimation,
+    setNavStep,
+    playNavSteps,
+  ]);
+
+  const backToRoom = useCallback(() => {
+    enterTopicRoom(activeRoomId);
+  }, [activeRoomId, enterTopicRoom]);
 
   const updateGlobalAutos = useCallback(
     (update) => {
@@ -878,11 +977,7 @@ function Game({ session }) {
           (quest) => quest.id === latestQuest.id,
         );
         const nextQuest = regularQuestList[questIndex + 1];
-        if (
-          nextQuest &&
-          !nextQuests[nextQuest.id] &&
-          (questIndex < EXIT_AFTER_QUESTS - 1 || session.game.doorUnlocked)
-        ) {
+        if (nextQuest && !nextQuests[nextQuest.id]) {
           nextQuests[nextQuest.id] = {
             complete: false,
             quest: nextQuest,
@@ -905,35 +1000,22 @@ function Game({ session }) {
     pushHistory,
   ]);
 
-  // The Exit is in the Shop until it is bought; its price is the only gate.
+  // The Exit is in the Shop until it is bought (the Shop also waits for the
+  // third Auto before showing it).
   const exitAvailable = !doorUnlocked;
 
   // Buying the Exit does what finding a way out used to: it unlocks the
-  // Architecture room and topic rooms, lets later quests appear, and shows
-  // the passageway popup.
+  // Architecture room and topic rooms, and shows the passageway popup.
   const buyExit = useCallback(async () => {
     if (session.game.doorUnlocked) return;
     await session.unlockExit();
-    const current = session.game.quests;
-    const nextQuest = regularQuestList[EXIT_AFTER_QUESTS];
-    if (
-      regularQuestList[EXIT_AFTER_QUESTS - 1] &&
-      current[regularQuestList[EXIT_AFTER_QUESTS - 1].id]?.complete &&
-      nextQuest &&
-      !current[nextQuest.id]
-    ) {
-      setQuests({
-        ...current,
-        [nextQuest.id]: { complete: false, quest: nextQuest },
-      });
-    }
     // unlockExit already updated the save; show it (and Leave Room) now.
     syncDoorUnlocked();
     setRoomRevision((value) => value + 1);
     checkpointer.markDirty();
     pushHistory([{ kind: "door", title: "Exit" }]);
     setInfo("passageway");
-  }, [session, setQuests, syncDoorUnlocked, pushHistory, checkpointer]);
+  }, [session, syncDoorUnlocked, pushHistory, checkpointer]);
 
   // Spends a Wisdom entry's currencies from the live save. Returns false,
   // buying nothing, when the balances no longer cover it.
@@ -962,6 +1044,36 @@ function Game({ session }) {
     quests["category-quest-8"]?.complete === true ||
     wisdom > 0 ||
     debugWisdomUnlocked;
+  let globalNavLink = null;
+  if (activeView === "vital") {
+    globalNavLink = {
+      label: "Categories",
+      onClick: () => setActiveView("topics"),
+      exit: true,
+    };
+  } else if (activeView === "topics") {
+    globalNavLink = { label: `Back to ${activeRoom.label}`, onClick: backToRoom };
+  }
+  let sharedNavLink = null;
+  if (activeView === "articles" && doorUnlocked) {
+    sharedNavLink = {
+      label:
+        activeRoomId === "general" ? "Leave Room" : `Leave ${activeRoom.label} Room`,
+      onClick: leaveRoom,
+      exit: true,
+      highlight: !hasLeftGeneralRoom && info !== "passageway",
+      warning: Object.values(session.rooms).some((room) => room.blocked),
+    };
+  } else if (activeView === "topics" && wisdomUnlocked) {
+    sharedNavLink = {
+      label: "Vital Articles",
+      onClick: () => {
+        setHasOpenedVitalArticles(true);
+        setActiveView("vital");
+      },
+      highlight: !hasOpenedVitalArticles,
+    };
+  }
   const recentArticles = new Set(
     openedArticles.slice(-MAX_POPUPS).map((entry) => entry.seq),
   );
@@ -1013,11 +1125,9 @@ function Game({ session }) {
         </div>
 
         <div
-          className={`view-viewport ${activeView}`}
-          style={{
-            "--room-origin-x": roomOrigin.x,
-            "--room-origin-y": roomOrigin.y,
-          }}
+          className={`view-viewport ${activeView}${
+            navPhase ? ` ${navPhase}` : ""
+          }`}
         >
           <div className={`view-track ${activeView}`}>
             <GlobalMenu
@@ -1036,20 +1146,7 @@ function Game({ session }) {
               currencies={currencies}
               showWisdomCards={doorUnlocked}
               onBuyWisdomCard={buyWisdomCard}
-              showLeaveRoom={doorUnlocked && activeView === "articles"}
-              showCategoriesLink={activeView === "vital"}
-              onShowCategories={() => setActiveView("topics")}
-              highlightLeaveRoom={
-                doorUnlocked &&
-                !hasLeftGeneralRoom &&
-                info !== "passageway"
-              }
-              roomId={activeRoomId}
-              roomLabel={activeRoom.label}
-              anyBlocked={Object.values(session.rooms).some(
-                (room) => room.blocked,
-              )}
-              leaveRoom={leaveRoom}
+              navLink={globalNavLink}
             />
             <div
               className="articles-view"
@@ -1107,9 +1204,12 @@ function Game({ session }) {
               resurfaceArticle={resurfaceArticle}
               quests={quests}
               showHistory={activeView === "articles"}
-              hideQuests={activeView === "vital"}
-              showVitalArticlesLink={activeView === "topics" && wisdomUnlocked}
-              onShowVitalArticles={() => setActiveView("vital")}
+              categoryHistory={categoryHistory}
+              onEnterRoom={enterTopicRoom}
+              showCategoryHistory={
+                activeView === "topics" || activeView === "vital"
+              }
+              navLink={sharedNavLink}
             />
             <section
               className="topics-view"

@@ -25,10 +25,13 @@ function CardCost({ cost }) {
 }
 
 function ShopCard(props) {
-  const { card, canBuy, onBuy } = props;
+  const { card, canBuy, attention = false, onBuy } = props;
   var cn = "shop-card";
   if (!canBuy) {
     cn += " disabled";
+  }
+  if (attention) {
+    cn += " shop-card-attention";
   }
   return (
     <div

@@ -137,10 +137,12 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       viewedVitalArticleSequences: {},
       doorHintPurchased: false,
       hasLeftGeneralRoom: false,
+      hasOpenedVitalArticles: false,
       doorUnlocked: false,
       lastRoomId: "general",
       lastView: "articles",
       showAutos: true,
+      categoryHistory: [],
     },
   });
 }
@@ -216,6 +218,7 @@ export function encodeSave(state, now = Date.now()) {
       },
       doorHintPurchased: state.game.doorHintPurchased === true,
       hasLeftGeneralRoom: state.game.hasLeftGeneralRoom === true,
+      hasOpenedVitalArticles: state.game.hasOpenedVitalArticles === true,
       doorUnlocked: state.game.doorUnlocked === true,
       lastRoomId:
         typeof state.game.lastRoomId === "string"
@@ -223,6 +226,9 @@ export function encodeSave(state, now = Date.now()) {
           : "general",
       lastView: state.game.lastView === "topics" ? "topics" : "articles",
       showAutos: state.game.showAutos !== false,
+      categoryHistory: (state.game.categoryHistory ?? []).map((entry) => ({
+        ...entry,
+      })),
     },
   };
 }
@@ -407,6 +413,14 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
       : {},
     doorHintPurchased: value.doorHintPurchased === true,
     hasLeftGeneralRoom: value.hasLeftGeneralRoom === true,
+    // Saves from before this flag count anyone who understood a Vital
+    // Article as having opened the page.
+    hasOpenedVitalArticles:
+      value.hasOpenedVitalArticles === true ||
+      (isPlainObject(value.understoodVitalArticles) &&
+        Object.values(value.understoodVitalArticles).some(
+          (understood) => understood === true,
+        )),
     doorUnlocked:
       value.doorUnlocked === true || value.hasLeftGeneralRoom === true,
     lastRoomId:
@@ -416,7 +430,25 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
       typeof value.showAutos === "boolean"
         ? value.showAutos
         : legacyShowAutos,
+    categoryHistory: decodeCategoryHistory(value.categoryHistory),
   };
+}
+
+const CATEGORY_HISTORY_KINDS = new Set(["enter", "leave", "unlock"]);
+
+function decodeCategoryHistory(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (entry) =>
+        isPlainObject(entry) &&
+        Number.isInteger(entry.seq) &&
+        CATEGORY_HISTORY_KINDS.has(entry.kind) &&
+        typeof entry.roomId === "string" &&
+        typeof entry.label === "string" &&
+        entry.label !== "",
+    )
+    .map(({ seq, kind, roomId, label }) => ({ seq, kind, roomId, label }));
 }
 
 // Automation state only says where the crawl resumes, so anything that does

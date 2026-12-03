@@ -38,13 +38,12 @@ function Info(props) {
   var infoHtml = (
     <div className="info-div">
       <div className="info-text">
-        Can you open every article on Wikipedia?
+        Gain all knowledge.
       </div>
       <div className="info-text info-note">
         Your game uses the links of English Wikipedia as of{" "}
         {formatDumpDate(snapshot.dumpDate)} (
-        {snapshot.counts.articles.toLocaleString()} articles). Progress is saved
-        in this browser.
+        {snapshot.counts.articles.toLocaleString()} articles).
       </div>
       {!savesPersist && (
         <div className="info-text info-note red">
