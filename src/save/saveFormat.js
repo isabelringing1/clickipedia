@@ -12,7 +12,17 @@
 
 import { validateManifest } from "../wikiGraph/client.js";
 import { Bitset, SparseBitset } from "./bitset.js";
-import { CURRENCIES, emptyCurrencies } from "../game/currencies.js";
+import {
+  CURRENCIES,
+  emptyCurrencies,
+  roundCurrency,
+} from "../game/currencies.js";
+import {
+  applyCategoryAutos,
+  createAutoRoom,
+  legacyMaxAutoUpgrades,
+  normalizeAutoRooms,
+} from "../game/autoRooms.js";
 
 export const SAVE_VERSION = 2;
 export const EXPORT_FORMAT = "clickipedia-save";
@@ -74,6 +84,7 @@ export function createRoomState({
     },
     knowledge: 0,
     topicOpenedCount: 1,
+    currencyProgress: 0,
     autos: 0,
     purchasedItems: {},
     history: [],
@@ -130,6 +141,7 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       articles: 0,
       knowledge: 1,
       wisdom: 0,
+      inspiration: 0,
       currencies: emptyCurrencies(),
       autos: 0,
       quests: {},
@@ -138,11 +150,13 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       doorHintPurchased: false,
       hasLeftGeneralRoom: false,
       hasOpenedVitalArticles: false,
+      hasEarnedWisdom: false,
       doorUnlocked: false,
       lastRoomId: "general",
       lastView: "articles",
       showAutos: true,
       categoryHistory: [],
+      autoRooms: [createAutoRoom(1)],
     },
   });
 }
@@ -167,6 +181,7 @@ export function encodeSave(state, now = Date.now()) {
         },
         knowledge: room.knowledge,
         topicOpenedCount: room.topicOpenedCount,
+        currencyProgress: room.currencyProgress ?? 0,
         autos: room.autos,
         purchasedItems: { ...room.purchasedItems },
         history: room.history.map((entry) => ({
@@ -207,6 +222,7 @@ export function encodeSave(state, now = Date.now()) {
       articles: state.game.articles,
       knowledge: state.game.knowledge,
       wisdom: state.game.wisdom,
+      inspiration: state.game.inspiration,
       currencies: { ...state.game.currencies },
       autos: state.game.autos,
       quests: state.game.quests,
@@ -219,6 +235,7 @@ export function encodeSave(state, now = Date.now()) {
       doorHintPurchased: state.game.doorHintPurchased === true,
       hasLeftGeneralRoom: state.game.hasLeftGeneralRoom === true,
       hasOpenedVitalArticles: state.game.hasOpenedVitalArticles === true,
+      hasEarnedWisdom: state.game.hasEarnedWisdom === true,
       doorUnlocked: state.game.doorUnlocked === true,
       lastRoomId:
         typeof state.game.lastRoomId === "string"
@@ -228,6 +245,12 @@ export function encodeSave(state, now = Date.now()) {
       showAutos: state.game.showAutos !== false,
       categoryHistory: (state.game.categoryHistory ?? []).map((entry) => ({
         ...entry,
+      })),
+      autoRooms: (state.game.autoRooms ?? []).map((room) => ({
+        ...room,
+        ...(room.choices
+          ? { choices: room.choices.map((choice) => ({ ...choice })) }
+          : {}),
       })),
     },
   };
@@ -386,12 +409,21 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
     knowledge: value.knowledge,
     wisdom:
       Number.isFinite(value.wisdom) && value.wisdom >= 0 ? value.wisdom : 0,
+    // Saves from before Inspiration start empty. Its maximum and rate follow
+    // from the upgrades in purchasedItems, so are not saved.
+    inspiration:
+      Number.isFinite(value.inspiration) && value.inspiration >= 0
+        ? value.inspiration
+        : 0,
     currencies: Object.fromEntries(
       CURRENCIES.map(({ id }) => {
         const amount = isPlainObject(value.currencies)
           ? value.currencies[id]
           : undefined;
-        return [id, Number.isInteger(amount) && amount >= 0 ? amount : 0];
+        return [
+          id,
+          Number.isFinite(amount) && amount >= 0 ? roundCurrency(amount) : 0,
+        ];
       }),
     ),
     autos,
@@ -421,6 +453,15 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
         Object.values(value.understoodVitalArticles).some(
           (understood) => understood === true,
         )),
+    // Saves from before this flag count anyone holding Wisdom, or who
+    // understood a Vital Article (which costs Wisdom), as having earned it.
+    hasEarnedWisdom:
+      value.hasEarnedWisdom === true ||
+      (Number.isFinite(value.wisdom) && value.wisdom > 0) ||
+      (isPlainObject(value.understoodVitalArticles) &&
+        Object.values(value.understoodVitalArticles).some(
+          (understood) => understood === true,
+        )),
     doorUnlocked:
       value.doorUnlocked === true || value.hasLeftGeneralRoom === true,
     lastRoomId:
@@ -431,10 +472,16 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
         ? value.showAutos
         : legacyShowAutos,
     categoryHistory: decodeCategoryHistory(value.categoryHistory),
+    autoRooms: value.autoRooms,
   };
 }
 
-const CATEGORY_HISTORY_KINDS = new Set(["enter", "leave", "unlock"]);
+const CATEGORY_HISTORY_KINDS = new Set([
+  "enter",
+  "unlock",
+  "capacity",
+  "learn",
+]);
 
 function decodeCategoryHistory(value) {
   if (!Array.isArray(value)) return [];
@@ -520,6 +567,10 @@ function decodeRoom(value, articleCount) {
       Number.isInteger(value.topicOpenedCount) && value.topicOpenedCount >= 1
         ? value.topicOpenedCount
         : 1,
+    currencyProgress:
+      Number.isInteger(value.currencyProgress) && value.currencyProgress >= 0
+        ? value.currencyProgress
+        : 0,
     autos: Number.isInteger(value.autos) && value.autos >= 0 ? value.autos : 0,
     purchasedItems: isPlainObject(value.purchasedItems) ? value.purchasedItems : {},
     history,
@@ -598,21 +649,21 @@ export function decodeSave(record) {
       rooms.general.purchasedItems[`auto-opener-${number}`] = true;
     }
   }
-  // Every Auto is an opener assigned to some room. Autos that are not
-  // assigned anywhere (including older saves' Thinkers and Meditators) go
-  // back to the General room.
-  const assignedOpeners = Object.values(rooms).reduce(
-    (total, room) => total + room.autos,
-    0,
-  );
-  if (assignedOpeners < game.autos) {
-    rooms.general.autos += game.autos - assignedOpeners;
-  } else if (assignedOpeners > game.autos) {
-    for (const room of Object.values(rooms)) {
-      room.autos = 0;
-    }
-    rooms.general.autos = game.autos;
+  // Autos live in the player's rooms; each category's Autos are the sum of
+  // the rooms assigned to it. Saves from before rooms existed start with one
+  // room on Everything, filled up to its limit.
+  // Room Capacity used to be bought once for every room; those saves give
+  // each of their rooms that many upgrades of its own.
+  const purchased = rooms.general.purchasedItems;
+  game.autoRooms = normalizeAutoRooms(game.autoRooms, {
+    totalAutos: game.autos,
+    categories: new Set(Object.keys(rooms)),
+    legacyUpgrades: legacyMaxAutoUpgrades(purchased),
+  });
+  for (const id of Object.keys(purchased)) {
+    if (id.startsWith("room-max-auto-")) delete purchased[id];
   }
+  applyCategoryAutos(rooms, game.autoRooms);
 
   return attachGeneralAliases({
     saveVersion: SAVE_VERSION,

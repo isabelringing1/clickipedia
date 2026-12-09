@@ -15,11 +15,15 @@ beforeEach(() => {
   bucket = new FakeBucket();
 });
 
-async function start(extra) {
+// Without default categories, so topic rooms are unlocked by the tests.
+// Crawls follow links only unless `jumpWhenStuck` is asked for.
+async function start(extra, { jumpWhenStuck = false } = {}) {
   return startSession({
     baseUrl: BASE_URL,
     store: new MemoryStore(),
     graphOptions: fastOptions(bucket, extra),
+    defaultRooms: [],
+    jumpWhenStuck,
   });
 }
 
@@ -52,8 +56,9 @@ function visitedSet(session) {
 describe("Crawler", () => {
   it("only auto-opens targets in the room topic", async () => {
     const session = await start();
-    session.game.doorUnlocked = true;
-    await session.openLink("general", "Cookie Clicker", 0);
+    const room = session.addAutoRoom(() => 0);
+    room.choices[0] = { category: "video-games", title: "Cookie Clicker" };
+    await session.chooseRoomCategory(room.id, "video-games");
     const crawler = session.crawlers.get("video-games");
     const opened = [];
     for (;;) {
@@ -134,6 +139,33 @@ describe("Crawler", () => {
     // one more article to find.
     await session.openLink("Twin A", 0);
     expect(await session.crawler.run(100)).toEqual({ opened: [9], exhausted: true });
+  });
+
+  it("jumps to an unopened article when its links run out", async () => {
+    const session = await start(undefined, { jumpWhenStuck: true });
+    session.crawler.jumpCursor = 0;
+    const { opened, exhausted } = await session.crawler.run(1000, {
+      timeSliceMs: Infinity,
+    });
+    expect(exhausted).toBe(true);
+    // Links reach only part of the graph; jumping opens the rest.
+    expect(visitedSet(session).size).toBe(session.articleCount);
+    expect(opened.length).toBe(session.articleCount - 1);
+    for (const ordinal of expected.connectivity.unreachableFromStart) {
+      expect(opened).toContain(ordinal);
+    }
+  });
+
+  it("jumps only to articles its room accepts", async () => {
+    const session = await start(undefined, { jumpWhenStuck: true });
+    const accepted = new Set([5, 8]);
+    session.crawler.acceptTarget = (ordinal) => accepted.has(ordinal);
+    session.crawler.jumpCursor = 0;
+    const { opened, exhausted } = await session.crawler.run(1000, {
+      timeSliceMs: Infinity,
+    });
+    expect(exhausted).toBe(true);
+    expect(new Set(opened)).toEqual(accepted);
   });
 
   it("follows hand-opened articles before sweeping", async () => {

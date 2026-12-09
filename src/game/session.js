@@ -23,21 +23,49 @@ import {
   importSave,
 } from "../save/saveFormat.js";
 import { Crawler } from "./crawler.js";
-import { CURRENCY_BY_TOPIC_INDEX } from "./currencies.js";
+import {
+  applyCategoryAutos,
+  assignedAutos,
+  claimEmptyCategories,
+  createAutoRoom,
+  autoCapacity,
+  fillAutoRooms,
+  nextRoomCapacityCard,
+  roomAutoLimit,
+  roomUpgrades,
+} from "./autoRooms.js";
 import topicCatalog from "../../topic-catalog.json";
+import { CURRENCY_BY_TOPIC_INDEX, roundCurrency } from "./currencies.js";
+import {
+  ARTICLES_PER_CURRENCY,
+  rollCategoryChoices,
+} from "./categoryChoices.js";
 
 const CATEGORY_HISTORY_LIMIT = 200;
 const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
   ...topic,
   topicIndex,
 }));
-const ARCHITECTURE_ROOM = TOPIC_ROOMS.find(
-  (topic) => topic.id === "architecture",
-);
+// Categories every game starts with, each crawled from the given article
+// (or the start article when it cannot be found). None for now: every
+// category is unlocked by the player.
+const DEFAULT_ROOMS = [];
 
 export class Session {
-  constructor({ baseUrl, graph, state, store, profile, isNew, graphOptions }) {
+  constructor({
+    baseUrl,
+    graph,
+    state,
+    store,
+    profile,
+    isNew,
+    graphOptions,
+    jumpWhenStuck = true,
+  }) {
     this.baseUrl = baseUrl;
+    // Crawls that run out of links jump to another article in their
+    // category rather than stopping (tests of link-following turn it off).
+    this.jumpWhenStuck = jumpWhenStuck;
     this.graph = graph;
     this.state = state;
     this.store = store;
@@ -96,6 +124,192 @@ export class Session {
     return this.state.rooms;
   }
 
+  // The player's rooms of Autos (see autoRooms.js). `rooms` above holds the
+  // per-category crawl state they drive.
+  get autoRooms() {
+    return (this.game.autoRooms ??= [createAutoRoom(1)]);
+  }
+
+  // The most Autos the rooms on a category hold together: the limit shown
+  // with a category's Autos, which add up across its rooms.
+  categoryAutoLimit(categoryId) {
+    return this.autoRooms
+      .filter(
+        (room) =>
+          room.category !== null &&
+          (this.rooms[room.category] ? room.category : "general") === categoryId,
+      )
+      .reduce((total, room) => total + roomAutoLimit(room), 0);
+  }
+
+  // The most Autos the player may own: every Auto must fit in a room.
+  get autoCapacity() {
+    return autoCapacity(this.autoRooms);
+  }
+
+  // Raises one room's Auto limit by one. Paying for it is up to the caller.
+  upgradeRoomCapacity(roomId) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    if (!room || !nextRoomCapacityCard(room)) return false;
+    room.upgrades = roomUpgrades(room) + 1;
+    return true;
+  }
+
+  syncCategoryAutos() {
+    const idle = Object.values(this.rooms).filter((room) => room.autos === 0);
+    claimEmptyCategories(this.autoRooms);
+    applyCategoryAutos(this.rooms, this.autoRooms);
+    // A category getting its first Auto opens an article straight away: it
+    // starts with one article's worth of credit, then earns credit at the
+    // usual Autos / SECONDS_PER_AUTO_ARTICLE rate, so later opens (and those
+    // of Autos added after) stay evenly spaced.
+    for (const room of idle) {
+      if (room.autos > 0) room.automation.credit = 1;
+    }
+  }
+
+  // Autos owned but not in any room: the pool the Rooms page's + buttons
+  // take from and its - buttons give back to.
+  get unassignedAutos() {
+    return Math.max(0, this.game.autos - assignedAutos(this.autoRooms));
+  }
+
+  // Puts unassigned Autos into rooms with space.
+  fillAutoRooms() {
+    fillAutoRooms(this.autoRooms, this.game.autos);
+    this.syncCategoryAutos();
+  }
+
+  // Sets the number of Autos owned. With `assign`, new ones go into rooms
+  // with space (leaving the unassigned pool as it was); without it they join
+  // the pool. When the number drops, the pool gives up its Autos first, then
+  // the last rooms.
+  // With `roomId`, new Autos go into that room (the one the player bought
+  // them in) as far as it has space; the rest wait in the unassigned pool.
+  // `previous` is the count before this change, for callers that have
+  // already written the new count to the save.
+  setAutos(
+    total,
+    { assign = true, roomId = null, previous = this.game.autos } = {},
+  ) {
+    const added = total - previous;
+    const pool = Math.max(0, previous - assignedAutos(this.autoRooms));
+    this.game.autos = total;
+    let excess = assignedAutos(this.autoRooms) - total;
+    for (let i = this.autoRooms.length - 1; i >= 0 && excess > 0; i -= 1) {
+      const removed = Math.min(excess, this.autoRooms[i].autos);
+      this.autoRooms[i].autos -= removed;
+      excess -= removed;
+    }
+    const target =
+      roomId === null
+        ? null
+        : this.autoRooms.find((room) => room.id === roomId);
+    if (assign && added > 0 && target) {
+      target.autos += Math.min(
+        added,
+        Math.max(0, roomAutoLimit(target) - target.autos),
+      );
+    } else if (assign && added > 0) {
+      fillAutoRooms(this.autoRooms, total - pool);
+    }
+    this.syncCategoryAutos();
+  }
+
+  // A bought room waits for the player to pick one of three locked
+  // categories (see chooseRoomCategory). With none left to unlock it opens
+  // Everything.
+  addAutoRoom(random = Math.random) {
+    const id = Math.max(0, ...this.autoRooms.map((room) => room.id)) + 1;
+    const offered = new Set(
+      this.autoRooms.flatMap((room) =>
+        (room.choices ?? []).map((choice) => choice.category),
+      ),
+    );
+    const choices = rollCategoryChoices(new Set(Object.keys(this.rooms)), {
+      random,
+      exclude: offered,
+    });
+    const room = createAutoRoom(id, 0, null);
+    if (choices.length > 0) {
+      room.choices = choices;
+    } else {
+      room.category = "general";
+    }
+    this.autoRooms.push(room);
+    this.syncCategoryAutos();
+    return room;
+  }
+
+  // Rolls categories for a room saved without a category or choices.
+  ensureRoomChoices(roomId, random = Math.random) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    if (!room || room.category !== null || room.choices) return room ?? null;
+    const choices = rollCategoryChoices(new Set(Object.keys(this.rooms)), {
+      random,
+    });
+    if (choices.length > 0) {
+      room.choices = choices;
+    } else {
+      room.category = "general";
+      this.syncCategoryAutos();
+    }
+    return room;
+  }
+
+  // Unlocks one of the categories a room offers, crawled from the offered
+  // starting article (or the start article when it cannot be found), and
+  // assigns the room to it.
+  async chooseRoomCategory(roomId, category) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    const choice = room?.choices?.find((entry) => entry.category === category);
+    if (!choice) return null;
+    const definition = TOPIC_ROOMS.find((topic) => topic.id === category);
+    if (!definition) return null;
+    let root = this.rooms.general.root;
+    try {
+      const match = await this.graph.resolveTitle(choice.title);
+      if (match !== null) {
+        root = { ordinal: match.ordinal, title: await this.canonicalTitle(match) };
+      }
+    } catch (error) {
+      if (!(error instanceof GraphError)) throw error;
+    }
+    // The room may have been settled while the title was loading.
+    if (!room.choices) return this.rooms[room.category] ?? null;
+    const unlocked = this.unlockRoom(definition, root);
+    room.category = category;
+    delete room.choices;
+    this.syncCategoryAutos();
+    return unlocked;
+  }
+
+  // Moves one unassigned Auto into a room.
+  addRoomAuto(roomId) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    if (!room || room.autos >= roomAutoLimit(room)) return false;
+    if (this.unassignedAutos <= 0) return false;
+    room.autos += 1;
+    this.syncCategoryAutos();
+    return true;
+  }
+
+  // Moves one Auto out of a room into the unassigned pool.
+  removeRoomAuto(roomId) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    if (!room || room.autos <= 0) return false;
+    room.autos -= 1;
+    this.syncCategoryAutos();
+    return true;
+  }
+
+  setRoomCategory(roomId, category) {
+    const room = this.autoRooms.find((entry) => entry.id === roomId);
+    if (!room || !this.rooms[category]) return;
+    room.category = category;
+    this.syncCategoryAutos();
+  }
+
   room(id) {
     const room = this.rooms[id];
     if (!room) {
@@ -120,13 +334,13 @@ export class Session {
           this.state.globalVisited.add(ordinal),
         );
       },
-      exhausted: room.blocked,
+      jumpWhenStuck: this.jumpWhenStuck,
     });
     this.crawlers.set(room.id, crawler);
     return crawler;
   }
 
-  unlockRoom({ id, label, topicIndex }, root) {
+  unlockRoom({ id, label, topicIndex }, root, { recordHistory = true } = {}) {
     if (this.rooms[id]) {
       return this.rooms[id];
     }
@@ -139,11 +353,14 @@ export class Session {
     });
     this.rooms[id] = room;
     this.attachCrawler(room);
-    this.addCategoryHistory("unlock", room);
+    if (recordHistory) {
+      this.addCategoryHistory("unlock", room);
+    }
     return room;
   }
 
-  // Records a category-level event (entering, leaving or unlocking a room)
+  // Records a category-level event (entering or unlocking a room,
+  // or learning a Wisdom entry)
   // for the history shown on the categories page.
   addCategoryHistory(kind, room) {
     const history = (this.game.categoryHistory ??= []);
@@ -155,32 +372,29 @@ export class Session {
     return history;
   }
 
-  unlockArchitectureRoom(root) {
-    const existing = this.rooms.architecture;
-    if (existing) {
-      return { room: existing, unlocked: false };
-    }
-    const room = this.unlockRoom(ARCHITECTURE_ROOM, root);
-    room.newlyUnlocked = true;
-    return { room, unlocked: true };
-  }
-
-  // Buying the Exit opens the way out of the General room: topic rooms can
-  // be unlocked from then on, starting with Architecture, whose crawl starts
-  // at the "Door" article (or the start article when Door cannot be found).
-  async unlockExit() {
-    let root = this.rooms.general.root;
-    try {
-      const match = await this.graph.resolveTitle("Door");
-      if (match !== null) {
-        root = { ordinal: match.ordinal, title: await this.canonicalTitle(match) };
+  // Unlocks the default categories, quietly (no History entry), including
+  // for saves made before they were defaults. Reports whether any changed.
+  async unlockDefaultRooms(defaultRooms = DEFAULT_ROOMS) {
+    let changed = false;
+    for (const { id, rootTitle } of defaultRooms) {
+      const definition = TOPIC_ROOMS.find((topic) => topic.id === id);
+      if (!definition || this.rooms[id]) continue;
+      let root = this.rooms.general.root;
+      try {
+        const match = await this.graph.resolveTitle(rootTitle);
+        if (match !== null) {
+          root = {
+            ordinal: match.ordinal,
+            title: await this.canonicalTitle(match),
+          };
+        }
+      } catch (error) {
+        if (!(error instanceof GraphError)) throw error;
       }
-    } catch (error) {
-      if (!(error instanceof GraphError)) throw error;
+      this.unlockRoom(definition, root, { recordHistory: false });
+      changed = true;
     }
-    const result = this.unlockArchitectureRoom(root);
-    this.game.doorUnlocked = true;
-    return result;
+    return changed;
   }
 
   // The canonical title of an article, for display.
@@ -218,10 +432,9 @@ export class Session {
     if (globalNew) {
       this.earnForNewArticle(room);
     }
-    const unblockedAutos = roomNew && room.blocked && room.autos > 0;
     if (roomNew) {
+      this.countRoomOpen(room);
       this.crawlers.get(roomId).prioritize(ordinal);
-      room.blocked = false;
     }
     const title = await this.canonicalTitle(match);
     let topicMask = 0n;
@@ -230,31 +443,8 @@ export class Session {
     } catch (error) {
       if (!(error instanceof GraphError)) throw error;
     }
+    // Categories are unlocked only by picking them for a new room.
     const unlocked = [];
-    // A hand-opened article introduces at most one matching room, in catalog
-    // order. Already-unlocked matches are skipped. A manual reopen remains
-    // eligible so an article discovered earlier by Auto (or before Door was
-    // found) can still reveal its next room.
-    const foundDoor = title.replaceAll("_", " ") === "Door";
-    if (foundDoor && !this.rooms.architecture) {
-      this.unlockArchitectureRoom({
-        ordinal,
-        title,
-      });
-      unlocked.push(ARCHITECTURE_ROOM.id);
-    } else if (this.game.doorUnlocked) {
-      for (const definition of TOPIC_ROOMS) {
-        if (
-          (topicMask & (1n << BigInt(definition.topicIndex))) !== 0n &&
-          !this.rooms[definition.id]
-        ) {
-          const unlockedRoom = this.unlockRoom(definition, { ordinal, title });
-          unlockedRoom.newlyUnlocked = true;
-          unlocked.push(definition.id);
-          break;
-        }
-      }
-    }
     const result = {
       status: roomNew ? "opened" : "seen",
       ordinal,
@@ -262,13 +452,11 @@ export class Session {
       globalNew,
       topicMask,
       unlocked,
-      ...(unblockedAutos ? { unblockedAutos: true } : {}),
     };
     if (legacyCall) {
       delete result.globalNew;
       delete result.topicMask;
       delete result.unlocked;
-      delete result.unblockedAutos;
     }
     return result;
   }
@@ -277,6 +465,7 @@ export class Session {
     const room = this.room(roomId);
     room.hasAutoActivity = true;
     room.topicOpenedCount += 1;
+    this.countRoomOpen(room);
     const noveltyKey = `${roomId}:${ordinal}`;
     const recorded = this.automationNovelty.get(noveltyKey);
     this.automationNovelty.delete(noveltyKey);
@@ -288,16 +477,27 @@ export class Session {
     return globalNew;
   }
 
-  // A newly opened article earns 1 Knowledge, plus 1 of the currency for the
-  // column of the topic room it was opened in.
+  // Each article a category's rooms open earns 1/ARTICLES_PER_CURRENCY of
+  // its column's currency. Everything earns none.
+  countRoomOpen(room) {
+    const currency =
+      room.topicIndex === null ? null : CURRENCY_BY_TOPIC_INDEX[room.topicIndex];
+    if (!currency) return;
+    // Older saves counted whole articles per category; fold those in.
+    const carried = (room.currencyProgress ?? 0) + 1;
+    room.currencyProgress = 0;
+    const balances = (this.game.currencies ??= {});
+    balances[currency] = roundCurrency(
+      (balances[currency] ?? 0) + carried / ARTICLES_PER_CURRENCY,
+    );
+  }
+
+  // A newly opened article earns 1 Knowledge, whatever room opened it.
+  // (Category currencies are not earned for now.)
+  // eslint-disable-next-line no-unused-vars
   earnForNewArticle(room) {
     this.game.articles += 1;
     this.game.knowledge += 1;
-    const currency =
-      room.topicIndex === null ? null : CURRENCY_BY_TOPIC_INDEX[room.topicIndex];
-    if (currency) {
-      this.game.currencies[currency] += 1;
-    }
   }
 
   // A link may name a redirect; show the article's own title when it can be
@@ -419,7 +619,14 @@ export class Session {
 // stored inside it: no request is made, and publishing a newer snapshot does
 // not move it. Only a new game reads latest.json, and its pin is written
 // before the game starts.
-export async function startSession({ baseUrl, store, graphOptions, now = Date.now() }) {
+export async function startSession({
+  baseUrl,
+  store,
+  graphOptions,
+  now = Date.now(),
+  defaultRooms = DEFAULT_ROOMS,
+  jumpWhenStuck = true,
+}) {
   const profile = await store.loadProfile();
   const record = await store.load();
   if (record !== null) {
@@ -454,7 +661,7 @@ export async function startSession({ baseUrl, store, graphOptions, now = Date.no
       // Revisions are optional overlays. The immutable masks in the save's
       // snapshot remain the safe offline and not-yet-published fallback.
     }
-    return new Session({
+    const session = new Session({
       baseUrl,
       graph,
       state,
@@ -462,7 +669,10 @@ export async function startSession({ baseUrl, store, graphOptions, now = Date.no
       profile,
       isNew: false,
       graphOptions,
+      jumpWhenStuck,
     });
+    await session.unlockDefaultRooms(defaultRooms);
+    return session;
   }
 
   const latest = await loadLatest(baseUrl, graphOptions);
@@ -497,7 +707,9 @@ export async function startSession({ baseUrl, store, graphOptions, now = Date.no
     profile,
     isNew: true,
     graphOptions,
+    jumpWhenStuck,
   });
+  await session.unlockDefaultRooms(defaultRooms);
   await session.save(now);
   return session;
 }

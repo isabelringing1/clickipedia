@@ -34,6 +34,10 @@ body {
   --shell-gap: clamp(12px, 1.6vw, 22px);
   --shell-padding: clamp(12px, 1.6vw, 22px);
   --sidebar-width: clamp(210px, 22vw, 270px);
+  /* Where the main article's title underline sits, from the top of the
+     view (see .article-header's padding-top and line-height). The side
+     columns' first lines sit on it. */
+  --title-line: calc(3.5vh + max(30px, 3.5vh));
   width: 100%;
   height: 100%;
   position: relative;
@@ -62,9 +66,30 @@ body {
   height: 100%;
 }
 
+/* The middle column, between the two side menus. Its views fill a stage the
+   column's full height; a banner above the stage pushes it down, and the
+   column scrolls to reach what it pushed off the bottom. */
+.middle-column {
+  position: absolute;
+  inset: 0 calc(var(--sidebar-width) + var(--shell-gap));
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 0;
+}
+
+.middle-column.has-banner {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.middle-stage {
+  position: relative;
+  height: 100%;
+}
+
 .articles-view {
   position: absolute;
-  inset: 0 calc(var(--sidebar-width) + var(--shell-gap)) 0 0;
+  inset: 0;
   opacity: 1;
   transform: scale(1);
   transform-origin: center;
@@ -75,10 +100,23 @@ body {
 }
 
 .view-viewport.topics .articles-view,
+.view-viewport.reconstructions .articles-view,
 .view-viewport.vital .articles-view {
   opacity: 0;
-  transform: scale(0.06);
   pointer-events: none;
+}
+
+/* Shrinks into (and grows out of) its room's title in the Rooms tab; App
+   sets the title's offset from the tab's center. */
+.view-viewport.topics .articles-view {
+  transform: translate(var(--collapse-x, -50%), var(--collapse-y, 0px))
+    scale(0.06);
+}
+
+/* Slides off to the left as it shrinks away. */
+.view-viewport.reconstructions .articles-view,
+.view-viewport.vital .articles-view {
+  transform: translateX(-50%) scale(0.06);
 }
 
 .article-left {
@@ -103,19 +141,22 @@ body {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  /* "Articles" (23.1px tall) shares History's baseline: its bottom is
+     History's underline (1px) and bottom padding (3.57px) above the line. */
+  padding-top: calc(var(--title-line) - 26.67px);
   padding-right: 2px;
   background: white;
 }
 
 .topics-view {
   position: absolute;
-  inset: 0 calc(var(--sidebar-width) + var(--shell-gap));
+  inset: 0;
   display: flex;
   justify-content: center;
   min-height: 0;
-  padding: 0 clamp(8px, 2vw, 32px);
   opacity: 0;
-  transform: scale(1.04);
+  /* Slides in from the right as the Article tab slides off to the left. */
+  transform: translateX(50%) scale(1.04);
   transform-origin: center;
   pointer-events: none;
   transition:
@@ -130,6 +171,7 @@ body {
   pointer-events: auto;
 }
 
+.view-viewport.reconstructions .topics-view,
 .view-viewport.vital .topics-view {
   opacity: 1;
   transform: translateX(-110%);
@@ -155,81 +197,370 @@ body {
   pointer-events: auto;
 }
 
-/* Moving between a room and the categories (see ROOM_STEP_MS and
-   ROOM_SLIDE_MS in App.jsx). Leaving: the room steps back and dims, then
-   slides off to the left as the categories slide in from the right, like the
-   categories -> Vital Articles move. Entering runs the same thing backwards. */
-.view-viewport.leave-step .articles-view {
-  opacity: 0.55;
-  transform: scale(0.95);
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease;
-}
-
-.view-viewport.leave-step .topics-view {
+/* Reconstructions sits between Rooms and Epiphanies: it comes in from the
+   right after Rooms, and leaves to the left for Epiphanies. */
+.reconstructions-view {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
   opacity: 0;
   transform: translateX(110%);
-  transition: none;
-}
-
-.view-viewport.leave-slide .articles-view {
-  opacity: 0;
-  transform: translateX(-110%) scale(0.95);
+  pointer-events: none;
   transition:
-    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 560ms ease-in;
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+  z-index: 3;
 }
 
-.view-viewport.leave-slide .topics-view {
+.view-viewport.reconstructions .reconstructions-view {
   opacity: 1;
   transform: translateX(0);
-  transition:
-    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 200ms ease;
+  pointer-events: auto;
 }
 
-.view-viewport.enter-stage .articles-view {
-  opacity: 0;
-  transform: translateX(-110%) scale(0.95);
-  transition: none;
+.view-viewport.vital .reconstructions-view {
+  transform: translateX(-110%);
 }
 
-.view-viewport.enter-slide {
+.reconstructions {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: #202122;
+}
+
+/* Runs off both sides of the middle column, fading out at each edge. */
+.timeline-scroller {
+  --timeline-fade: min(22%, 220px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  /* Raised by as much as the Epiphanies diagram (.vital-articles-diagram),
+     so the timeline's center lines up with the polygon's. */
+  transform: translateY(-100px);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--timeline-fade),
+    black calc(100% - var(--timeline-fade)),
+    transparent
+  );
+}
+
+.timeline-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.timeline-scroller.dragging {
+  cursor: grabbing;
+}
+
+.timeline-scroller.dragging .timeline-card {
+  cursor: grabbing;
+}
+
+.timeline-track {
+  --timeline-axis: 128px;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+  /* Room before the start and after "Present day" so both can be scrolled
+     clear of the fades. Percentages here, like the fade, are of the
+     scroller's width. */
+  /* The top leaves room for the arrow over the next entry. */
+  padding: 30px calc(var(--timeline-fade) + 40px) 8px
+    calc(var(--timeline-fade) + 12px);
+}
+
+.timeline-axis {
+  position: absolute;
+  top: calc(30px + var(--timeline-axis));
+  /* Runs into both fades, so the line seems to carry on past them. */
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #a2a9b1;
+}
+
+.timeline-entries {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0 24px;
+  list-style: none;
+}
+
+.timeline-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 300px;
+}
+
+.timeline-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: 104px;
+  padding: 8px;
+  border: 1px solid #a2a9b1;
+  border-radius: 2px;
+  background: white;
+  color: #202122;
+  text-align: left;
+  font: 14px/1.35 sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.timeline-card-image {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
   overflow: hidden;
+  border-radius: 2px;
+  background: #eaecf0;
 }
 
-.view-viewport.enter-slide .articles-view {
-  opacity: 0.55;
-  transform: scale(0.95);
-  transition:
-    transform 560ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 560ms ease-out;
+.timeline-card-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
-.view-viewport.enter-slide .topics-view {
-  opacity: 1;
-  transform: translateX(110%);
-  transition: transform 560ms cubic-bezier(0.65, 0, 0.35, 1);
+.timeline-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.view-viewport.enter-step .articles-view {
-  opacity: 1;
-  transform: scale(1);
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease;
+.timeline-card-copy strong {
+  font-weight: 700;
 }
 
-.view-viewport.enter-step .topics-view {
-  opacity: 0;
-  transform: translateX(110%);
-  transition: none;
+/* A reconstructed entry's title: a Wikipedia link, styled like the names
+   on the Epiphanies diagram (.vital-article-link). */
+.timeline-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  color: #36c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.view-viewport.nav-settle .articles-view,
-.view-viewport.nav-settle .topics-view {
-  transition: none;
+.timeline-card-link:hover {
+  color: #3056a9;
+}
+
+.timeline-card-link svg {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.timeline-card-copy span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #54595d;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Entries further ahead than the player may look; they keep their place so
+   the timeline does not shift as they are revealed. */
+.timeline-entry.beyond,
+.timeline-era.beyond {
+  visibility: hidden;
+}
+
+/* The last entry the player may see is only half seen: its right half
+   fades out. */
+.timeline-entry.peek {
+  mask-image: linear-gradient(to right, black 50%, transparent);
+}
+
+/* The arrow over the next entry to buy (placed by Reconstructions): a
+   triangle pointing down at it, or, with that entry scrolled out of view, at
+   the timeline's edge pointing toward it, as a button that glides back. Its
+   left/top are the point it marks: the middle of its bottom edge. */
+.timeline-next-arrow {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+}
+
+.timeline-next-arrow:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.timeline-next-arrow svg {
+  width: 12px;
+  height: 8px;
+  fill: #3366cc;
+  transition: transform 160ms ease;
+}
+
+/* Down: its tip touches the bottom of the button, just above the entry. */
+.timeline-next-arrow.down {
+  place-items: end center;
+}
+
+.timeline-next-arrow.right svg {
+  transform: rotate(-90deg);
+}
+
+.timeline-next-arrow.left svg {
+  transform: rotate(90deg);
+}
+
+.timeline-next-arrow:hover:not(:disabled) svg {
+  fill: #447ff5;
+}
+
+.timeline-entry.locked .timeline-card,
+.timeline-entry.next:not(.can-buy) .timeline-card {
+  background: #f8f9fa;
+  color: #72777d;
+}
+
+.timeline-entry.locked .timeline-card-image img,
+.timeline-entry.next:not(.can-buy) .timeline-card-image img {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.timeline-entry.can-buy .timeline-card {
+  border-color: #3366cc;
+}
+
+/* Wikipedia's progressive button: blue when it can be pressed, grey when
+   the player cannot afford it (or earlier entries come first). */
+.timeline-buy {
+  display: block;
+  margin: 8px auto 0;
+  padding: 5px 14px;
+  border: 1px solid #3366cc;
+  border-radius: 2px;
+  background: #3366cc;
+  color: white;
+  font: 600 13px/1.3 sans-serif;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.inspiration-currency {
+  background: #fef6e7;
+}
+
+.timeline-buy-reward {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.timeline-buy:hover:not(:disabled) {
+  background: #447ff5;
+  border-color: #447ff5;
+}
+
+.timeline-buy:active:not(:disabled) {
+  background: #2a4b8d;
+  border-color: #2a4b8d;
+}
+
+.timeline-buy:disabled {
+  border-color: #c8ccd1;
+  background: #eaecf0;
+  color: #a2a9b1;
+  cursor: not-allowed;
+}
+
+.timeline-dot {
+  width: 12px;
+  height: 12px;
+  /* Centered on the axis, 128px below the top of the card. */
+  margin-top: calc(var(--timeline-axis) - 104px - 6px);
+  border: 2px solid #a2a9b1;
+  border-radius: 50%;
+  background: white;
+  z-index: 1;
+}
+
+.timeline-entry::before {
+  content: "";
+  position: absolute;
+  top: 104px;
+  left: 50%;
+  width: 1px;
+  height: calc(var(--timeline-axis) - 104px);
+  background: #c8ccd1;
+}
+
+.timeline-entry.bought .timeline-dot {
+  border-color: #3366cc;
+  background: #3366cc;
+}
+
+.timeline-entry.next .timeline-dot {
+  border-color: #3366cc;
+}
+
+.timeline-cost {
+  margin-top: 12px;
+  font: 15px/1.5 sans-serif;
+  text-align: center;
+  color: #202122;
+}
+
+/* The Inspiration part of a wisdom card's cost, "+ 1,100 Inspiration",
+   always gets a line of its own. */
+.timeline-cost .cost-inspiration {
+  display: block;
+}
+
+.timeline-entry.locked .timeline-cost {
+  color: #72777d;
+}
+
+.timeline-entry.bought .timeline-cost {
+  color: #3366cc;
+}
+
+.timeline-era {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: calc(var(--timeline-axis) + 14px);
+  font: italic 13px/1.3 sans-serif;
+  color: #72777d;
+  white-space: nowrap;
 }
 
 .vital-articles {
@@ -238,14 +569,10 @@ body {
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   justify-items: center;
+  align-items: center;
   color: #202122;
-}
-
-.vital-articles h1 {
-  margin: 0;
-  font: 400 clamp(24px, 2.6vw, 38px)/1.2 "Georgia", "Times New Roman", serif;
 }
 
 .vital-articles-diagram {
@@ -254,6 +581,7 @@ body {
   height: 100%;
   min-height: 0;
   overflow: visible;
+  transform: translateY(-100px);
 }
 
 .vital-polygon,
@@ -364,10 +692,7 @@ body {
 
 .game-stage {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: calc(var(--sidebar-width) + var(--shell-gap));
+  inset: 0;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -394,6 +719,173 @@ body {
   min-width: 0;
   justify-content: space-between;
   gap: 24px;
+  /* Inset of the tab bar from each side: it spans 90% of the middle
+     column, centered on it. */
+  --tabs-edge: calc(
+    var(--sidebar-width) + var(--shell-gap) +
+      (100% - 2 * (var(--sidebar-width) + var(--shell-gap))) * 0.05
+  );
+}
+
+/* Wikipedia-style page tabs, spanning only the middle column. */
+.page-tabs {
+  /* 90% of the middle column's width, centered on it. */
+  position: absolute;
+  left: var(--tabs-edge);
+  right: var(--tabs-edge);
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid #a2a9b1;
+}
+
+.page-tab {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 12px 8px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #0645ad;
+  font: 17px/1.2 "Helvetica", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-tab:hover:not(.selected) {
+  color: #2a4b8d;
+  border-bottom-color: #a2a9b1;
+}
+
+.page-tab.selected {
+  color: #202122;
+  border-bottom-color: #202122;
+  cursor: default;
+}
+
+/* "You've opened X% of Wikipedia.": a progress bar styled after
+   Wikipedia's search box, beside the logo. The field fills from the left. */
+.wiki-progress {
+  display: flex;
+  align-items: stretch;
+  /* Stops short of the tabs, which take the right of the middle column. */
+  width: min(
+    470px,
+    max(
+      180px,
+      calc(
+        100% - var(--sidebar-width) - var(--shell-gap) -
+          (100% - 2 * (var(--sidebar-width) + var(--shell-gap))) * 0.05 -
+          min(240px, 45vw) - 420px
+      )
+    )
+  );
+  height: 32px;
+  margin-left: 40px;
+  margin-right: auto;
+}
+
+/* With the tabs showing, the bar sits just above the left end of the tabs'
+   bottom line, leaving room for the tabs on its right. */
+.game-shell:has(.page-tabs) .wiki-progress {
+  position: absolute;
+  left: var(--tabs-edge);
+  bottom: 11px;
+  z-index: 2;
+  /* Stops 24px short of the tabs, however many are showing (App measures
+     them into --tabs-width). */
+  width: min(
+    470px,
+    calc(100% - 2 * var(--tabs-edge) - var(--tabs-width, 320px) - 24px)
+  );
+  margin: 0;
+}
+
+/* Narrow windows have no room for the bar beside the tabs: the header grows
+   so the bar sits at the top, beside the logo, with the tabs underneath.
+   App adds .progress-stacked when the tabs leave the bar too little room. */
+@media (max-width: 1300px) {
+  .game-shell:has(.page-tabs) {
+    grid-template-rows: 92px minmax(0, 1fr);
+  }
+
+  .game-shell:has(.page-tabs) .game-header {
+    align-items: flex-start;
+  }
+
+  .game-shell:has(.page-tabs) .game-header-brand {
+    height: 56px;
+  }
+
+  .game-shell:has(.page-tabs) .wiki-progress {
+    position: static;
+    width: min(470px, calc(100% - min(240px, 45vw) - 100px));
+    margin: 12px auto 0 40px;
+  }
+}
+
+.game-shell.progress-stacked:has(.page-tabs) {
+  grid-template-rows: 92px minmax(0, 1fr);
+}
+
+.game-shell.progress-stacked:has(.page-tabs) .game-header {
+  align-items: flex-start;
+}
+
+.game-shell.progress-stacked:has(.page-tabs) .game-header-brand {
+  height: 56px;
+}
+
+.game-shell.progress-stacked:has(.page-tabs) .wiki-progress {
+  position: static;
+  width: min(470px, calc(100% - min(240px, 45vw) - 100px));
+  margin: 12px auto 0 40px;
+}
+
+.wiki-progress-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid #a2a9b1;
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(
+    to right,
+    #dbe4f7 var(--progress, 0%),
+    white var(--progress, 0%)
+  );
+  color: #54595d;
+  font: 14px/1.2 "Helvetica", sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wiki-progress-button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid #a2a9b1;
+  border-radius: 0 2px 2px 0;
+  background: #f8f9fa;
+  color: #202122;
+  font: 700 14px/1 "Helvetica", sans-serif;
+  cursor: pointer;
+}
+
+.wiki-progress-button:hover {
+  background: white;
+  border-color: #72777d;
+}
+
+.wiki-progress-button:active {
+  background: #eaecf0;
 }
 
 .game-header-brand {
@@ -412,28 +904,8 @@ body {
   object-position: left center;
 }
 
-.info-button {
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  font-size: 16px;
-  color: rgb(97, 97, 97);
-  background-color: rgba(0, 0, 0, 0.108);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-weight: 500;
-}
 
-.info-button:hover {
-  background-color: #e1e1e1;
-}
 
-.info-button:active {
-  background-color: #e1e1e1;
-}
 
 .article {
   cursor: pointer;
@@ -1022,6 +1494,9 @@ body {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  /* The History heading (38.16px tall with its 1px underline) ends on the
+     title's underline, so the two underlines join. */
+  padding-top: calc(var(--title-line) - 37.16px);
   padding-left: 20px;
   background: white;
   z-index: 10;
@@ -1111,23 +1586,6 @@ body {
   margin-bottom: 5px;
 }
 
-.topic-currency {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-right: 4px;
-  color: #202122;
-  font: 600 16px/1 "Helvetica", sans-serif;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.currency-icon {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-}
-
 .topic-heading h2 {
   min-width: 0;
   margin: 0;
@@ -1181,11 +1639,6 @@ body {
 .topic-lock-icon svg {
   width: 100%;
   height: 100%;
-}
-
-.room-warning {
-  color: #d33;
-  font-weight: 700;
 }
 
 .topic-heading-link {
@@ -1353,12 +1806,6 @@ body {
   white-space: nowrap;
 }
 
-.topic-tooltip-warning {
-  margin-top: 6px;
-  color: #d33;
-  font-style: italic;
-}
-
 .topic-tooltip.locked {
   width: auto;
   min-width: 0;
@@ -1404,7 +1851,7 @@ body {
 }
 
 .category-log-room {
-  cursor: url("../assets/enter-cursor.png") 11 13, pointer;
+  cursor: pointer;
 }
 
 .category-log-room:hover {
@@ -1441,19 +1888,6 @@ body {
 
 .topic-unlock-entry,
 .quest-complete-entry,
-.autos-unblocked-entry {
-  padding: 0 0 8px 12px;
-}
-
-.autos-unblocked-entry,
-.automation-blocked-message {
-  color: #d33;
-}
-
-.automation-blocked-message {
-  font-style: italic;
-}
-
 .red {
   color: rgb(255, 51, 51);
 }
@@ -1475,6 +1909,24 @@ body {
   gap: 6px;
   width: 100%;
   background: white;
+}
+
+.currency-stats {
+  margin-top: 28px;
+}
+
+/* Each currency's name on its column's tree color. The negative margin
+   keeps the text in line with the rows above. */
+/* A quiet underline in the currency's column color. The column colors are
+   pale pastels, so the underline uses a darker, more saturated version of
+   the same hue (the plain color is the fallback for older browsers). */
+.currency-underline {
+  text-decoration: underline;
+  text-decoration-color: var(--currency-color);
+  text-decoration-color: oklch(from var(--currency-color) calc(l - 0.2) calc(c * 3) h);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
 }
 
 .progress-stat-row {
@@ -1562,6 +2014,19 @@ body {
   transform: translateY(0);
 }
 
+/* Rates sit on the number at the right of a stat row, so the tooltip lines
+   up with the number's right edge. */
+.number-rate-tooltip::after {
+  left: auto;
+  right: 0;
+}
+
+/* Hovering anywhere on the row, name included, shows the number's tooltip. */
+.progress-stat-row:hover .number-rate-tooltip::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .article-progress {
   width: 100%;
   height: 4px;
@@ -1622,24 +2087,17 @@ body {
 }
 
 .shop-card-currency {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
+  padding: 0 3px;
+  border-radius: 3px;
   font-variant-numeric: tabular-nums;
-}
-
-.shop-currency-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .shop-card:hover:not(.disabled) {
   background-color: white;
 }
 
-/* Same yellow pulse as the Leave Room button, fading in from the card's own
-   background. */
+/* A soft pale-yellow pulse (gentler than the Leave Room button), fading in
+   from the card's own background. */
 .shop-card-attention {
   animation: shop-card-attention 1.15s ease-in-out infinite alternate;
 }
@@ -1649,14 +2107,14 @@ body {
     background-color: #f8f9fa;
   }
   to {
-    background-color: rgb(255, 232, 91);
+    background-color: rgb(255, 245, 196);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .shop-card-attention {
     animation: none;
-    background-color: rgb(255, 232, 91);
+    background-color: rgb(255, 245, 196);
   }
 }
 
@@ -1678,6 +2136,16 @@ body {
 
 .quest-highlight {
   color: #0645ad;
+  font-weight: bold;
+}
+
+.quest-timer {
+  color: #54595d;
+  font-variant-numeric: tabular-nums;
+}
+
+.quest-timer.urgent {
+  color: #d33;
   font-weight: bold;
 }
 
@@ -1745,6 +2213,23 @@ body {
     opacity: 0;
     transform: scale(0.98);
   }
+}
+
+/* Sits above "Articles" (outside .global-menu, which would clip it), with
+   a gap, so the stats do not move. The top matches .global-menu's
+   padding-top, where "Articles" begins. */
+.global-room-title {
+  position: absolute;
+  top: calc(var(--title-line) - 26.67px - 16px);
+  left: 10px;
+  z-index: 11;
+  width: calc(var(--sidebar-width) - 20px);
+  overflow: hidden;
+  /* The same type as the stat names below it (.progress-stat-row). */
+  font: 400 21px/1.1 "Georgia", "Times New Roman", serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-100%);
 }
 
 .menu-panel {
@@ -2087,10 +2572,8 @@ body {
 
 .info-action {
   background-color: #eaecf0;
-  border-radius: 0.4vh;
-  border: 2px solid #a2a9b1;
-  font-size: 1.7vh;
-  padding: 0.5vh;
+  font-size: 1.5vh;
+  padding: 0.7vh;
   color: black;
 }
 
@@ -2147,11 +2630,11 @@ body {
 .vital-sequence-quote {
   box-sizing: border-box;
   overflow: visible;
-  padding: clamp(10px, 1.6vw, 22px);
+  padding: clamp(5px, 0.8vw, 11px);
   background: white;
   color: #202122;
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.14);
-  font: clamp(17px, 1.9vw, 27px)/1.5 sans-serif;
+  font: clamp(14px, 1.5vw, 21px)/1.5 sans-serif;
+  border: 1px solid #aaa;
 }
 
 .vital-sequence-quote p {
@@ -2239,8 +2722,7 @@ body {
   left: 50%;
   min-width: 112px;
   padding: 7px 14px;
-  border: 1px solid #a2a9b1;
-  border-radius: 4px;
+  border: 1px solid #83898f;
   background: #f8f9fa;
   color: #202122;
   box-shadow: none;
@@ -2251,7 +2733,7 @@ body {
 
 .vital-sequence-understand:hover,
 .vital-sequence-understand:focus-visible {
-  background: white;
+  background: #e9e9e9;
 }
 
 @media (max-width: 600px) {
@@ -2264,3 +2746,686 @@ body {
   }
 }
 
+
+/* Rooms page: the player's rooms on the left, the category tree on the
+   right. */
+.rooms-page {
+  /* Matches the tab bar: 90% of the middle column, centered. */
+  width: 90%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(12px, 2vw, 32px);
+  padding: 20px 0;
+  color: #202122;
+  background: white;
+  z-index: 10;
+}
+
+/* With the banner open, the middle column scrolls: the page grows to its
+   full height rather than scrolling inside the column too. It still scrolls
+   sideways past its narrowest. */
+.view-viewport.topics .middle-column.has-banner .rooms-page {
+  align-self: flex-start;
+  height: auto;
+  min-height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Room 1 (and any Everything or unpicked rooms) form the trunk; category
+   rooms hang below it in one column per top-level branch. The connecting
+   lines run down the left side of each room, --tree-x in from its edge. */
+.rooms-tree {
+  --tree-line: 3px solid #a2a9b1;
+  --tree-x: 16px;
+  --tree-gap: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* Columns shrink to fit; past their minimum the page scrolls sideways. */
+  min-width: min-content;
+}
+
+.rooms-trunk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tree-gap);
+  width: min(260px, 100%);
+}
+
+/* Autos bought on the Rooms page, waiting for a room. The line keeps its
+   height when empty so the tree does not move. */
+.rooms-unassigned {
+  margin: 0 0 12px;
+  color: #202122;
+  font: 16px/1.3 "Helvetica", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* +1 Room, below the tree. */
+.rooms-actions {
+  display: flex;
+  gap: var(--tree-gap);
+  margin-top: 28px;
+}
+
+.rooms-actions .shop-card {
+  flex: 0 0 220px;
+}
+
+.rooms-branches {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+}
+
+/* Drop from the trunk to the bar across the columns. */
+.rooms-branches::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--tree-x);
+  height: var(--tree-gap);
+  border-left: var(--tree-line);
+}
+
+.rooms-branch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 0 1 272px;
+  min-width: 150px;
+  padding: calc(2 * var(--tree-gap)) 12px 0 0;
+}
+
+/* Drop from the bar to the column's title. */
+.rooms-branch::before {
+  content: "";
+  position: absolute;
+  top: var(--tree-gap);
+  left: var(--tree-x);
+  height: var(--tree-gap);
+  border-left: var(--tree-line);
+}
+
+/* This column's piece of the bar, from the first drop to the last. */
+.rooms-branch::after {
+  content: "";
+  position: absolute;
+  top: var(--tree-gap);
+  left: 0;
+  right: 0;
+  border-top: var(--tree-line);
+}
+
+.rooms-branch:first-child::after {
+  left: var(--tree-x);
+}
+
+.rooms-branch:last-child::after {
+  right: calc(100% - var(--tree-x) - 3px);
+}
+
+.rooms-branch:only-child::after {
+  display: none;
+}
+
+/* A band in its column's color, like a Wikipedia infobox header. */
+.rooms-branch-title {
+  /* Only as wide as its text. */
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 8px;
+  color: #202122;
+  font: bold 15px/1.2 "Helvetica", sans-serif;
+  text-align: left;
+}
+
+.rooms-branch-rooms {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Each room hangs from the title or room above it. */
+.rooms-branch-node {
+  position: relative;
+  padding-top: var(--tree-gap);
+}
+
+.rooms-branch-node::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--tree-x);
+  height: var(--tree-gap);
+  border-left: var(--tree-line);
+}
+
+/* Branch columns are narrow, so their rooms (and the General Room, to
+   match) show the Auto count under the name. */
+.room-card.room-card-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.room-card.room-card-stacked .room-card-main {
+  padding-bottom: 0;
+}
+
+.room-card.room-card-stacked .room-card-autos {
+  justify-content: flex-start;
+  padding-top: 4px;
+}
+
+.rooms-tree .shop-card {
+  margin-bottom: 0;
+  cursor: pointer;
+  filter: none;
+}
+
+.rooms-tree .shop-card.disabled {
+  cursor: default;
+}
+
+/* A room's upgrade button (+1 Room Capacity), in its lower right corner.
+   Styled like the room's - and + buttons: raised when the player can afford
+   the upgrade, faded back when not. */
+.room-upgrade-button {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #a2a9b1;
+  border-radius: 2px;
+  background: #f8f9fa;
+  color: #202122;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+}
+
+.room-upgrade-button:hover:not(.room-upgrade-unaffordable),
+.room-upgrade-button:focus-visible {
+  border-color: #72777d;
+  background: #fff;
+}
+
+.room-upgrade-button:active:not(.room-upgrade-unaffordable) {
+  border-color: #2a4b8d;
+  background: #eaecf0;
+}
+
+.room-upgrade-button.room-upgrade-unaffordable {
+  border-color: #c8ccd1;
+  background: transparent;
+  color: #c8ccd1;
+  box-shadow: none;
+  cursor: default;
+}
+
+/* Hovering the upgrade button shows its card instead of the room's rates. */
+.room-card.hover-tooltip:has(.room-upgrade-button:hover)::after {
+  opacity: 0;
+}
+
+.room-upgrade-tooltip {
+  position: fixed;
+  z-index: 10000002;
+  width: 220px;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+/* The room tooltip can run to two lines, split at "\n". */
+.room-card.hover-tooltip::after {
+  white-space: pre;
+}
+
+.room-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 1px solid #202122;
+  /* Shading fills from the left as the room fills with Autos. */
+  background: linear-gradient(
+    to right,
+    #dcdcdc var(--room-fill, 0%),
+    white var(--room-fill, 0%)
+  );
+}
+
+.room-card-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px 7px;
+}
+
+/* The whole card enters the room; only the + button keeps its own cursor. */
+.room-card.room-card-enterable {
+  cursor: url("../assets/enter-cursor.png") 11 13, pointer;
+}
+
+.room-card-enterable .room-auto-controls {
+  cursor: default;
+}
+
+.room-card-enterable:hover:not(:has(.room-upgrade-button:hover)) .room-card-title {
+  color: #2a4b8d;
+  text-decoration: underline;
+}
+
+/* Rooms' progress bars: between the old categories green (#14866d) and the
+   original progress bar's (rgb(116, 255, 137)). */
+.room-card .topic-progress-track > div {
+  background: #44c27b;
+}
+
+.room-card-title {
+  max-width: 100%;
+  color: #202122;
+  font: 16px/1.2 "Helvetica", sans-serif;
+  text-align: left;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.room-card-opening {
+  box-sizing: border-box;
+  max-width: 100%;
+  /* Room for the italic slant and descenders, which overflow: hidden would
+     otherwise shave off the last letter and the bottom of g, y, p. */
+  padding: 0 0.2em 0.1em 0;
+  overflow: hidden;
+  color: #54595d;
+  font: italic 12px/1.3 "Helvetica", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-card-category {
+  max-width: 100%;
+  overflow: hidden;
+  color: #202122;
+  font: 14px/1.2 "Helvetica", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: bold;
+}
+
+.room-card-autos {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.room-card-count {
+  font: 18px/1.1 "Helvetica", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-auto-button.topic-auto-buy {
+  width: 18px;
+  height: 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* Disabled - and + fade back: no border, fill or shadow, pale glyph. */
+.room-auto-button.topic-auto-buy:disabled {
+  background: transparent;
+  color: #c8ccd1;
+  box-shadow: none;
+  cursor: default;
+}
+
+.rooms-branch-count {
+  color: #54595d;
+  font-weight: normal;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-pick-category {
+  align-self: flex-start;
+  font-size: 13px;
+  padding: 2px 6px;
+}
+
+.info-container.room-picker-overlay {
+  position: fixed;
+  inset: 0;
+}
+
+.room-picker {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.room-picker h2 {
+  text-align: center;
+}
+
+.room-picker-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.room-picker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 2px solid #a2a9b1;
+  border-radius: 2px;
+  background: white;
+  color: #202122;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-picker-option:hover:not(:disabled),
+.room-picker-option:focus-visible {
+  border-color: rgb(130, 130, 136);
+  background: #ebecee;
+}
+
+.room-picker-option:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.room-picker-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 20px;
+}
+
+.room-picker-detail {
+  font-size: 16px;
+  color: #54595d;
+}
+
+/* The currency a category earns, as a band like a Wikipedia infobox
+   header. */
+.room-picker-currency {
+  /* Only as wide as its text. */
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 3px 8px;
+  color: #202122;
+  font-size: 15px;
+  font-weight: bold;
+  text-align: left;
+}
+
+.category-name {
+  color: #202122;
+}
+
+.category-name.locked,
+.topic-container-label.locked {
+  color: #72777d;
+}
+
+.room-picker-name .topic-lock-icon {
+  margin-left: 0;
+  width: 15px;
+  height: 15px;
+}
+
+.room-change-entry {
+  color: #54595d;
+  font-style: italic;
+}
+
+/* A fundraising appeal in the style of Wikipedia's donation banners. It
+   spans the same 90% of the middle column as the page tabs above it. */
+.donation-banner {
+  position: relative;
+  margin: 14px 5% 18px;
+  padding: 26px 28px 26px 26px;
+  border-radius: 16px;
+  background: #cfe5ec;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  color: #000;
+  font-family: "Helvetica", sans-serif;
+}
+
+.donation-banner-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #54595d;
+  cursor: pointer;
+}
+
+.donation-banner-close:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: #202122;
+}
+
+.donation-banner-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.donation-banner-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  font: 700 22px/1.2 "Helvetica", sans-serif;
+}
+
+.donation-banner-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #36c;
+  color: white;
+  font: italic 700 22px/1 Georgia, "Times New Roman", serif;
+}
+
+.donation-banner-body {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.donation-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.donation-banner-actions {
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.donation-banner-donate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 18px 16px;
+  border: 0;
+  border-radius: 2px;
+  background: #36c;
+  color: white;
+  font: 700 18px/1 "Helvetica", sans-serif;
+  cursor: pointer;
+}
+
+.donation-banner-donate:hover {
+  background: #447ff5;
+}
+
+.donation-banner-donate svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.donation-banner-give {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #36c;
+  font: 18px/1.2 "Helvetica", sans-serif;
+  cursor: pointer;
+}
+
+.donation-banner-give:hover {
+  text-decoration: underline;
+}
+
+.donation-banner-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 8px;
+  color: #000;
+  line-height: 1;
+}
+
+.donation-banner-wordmark-top {
+  font: 700 17px/1 "Helvetica", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.donation-banner-wordmark-bottom {
+  margin-top: 3px;
+  font: 700 7px/1 "Helvetica", sans-serif;
+  letter-spacing: 0.42em;
+}
+
+/* A narrow column has no room for the actions beside the appeal: they move
+   underneath it. */
+@container (max-width: 720px) {
+  .donation-banner {
+    padding: 20px 20px 22px;
+  }
+
+  .donation-banner-heading {
+    margin-bottom: 14px;
+    padding-right: 24px;
+    font-size: 19px;
+  }
+
+  .donation-banner-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .donation-banner-text {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .donation-banner-actions {
+    flex-basis: auto;
+  }
+}
+
+.quest-announcement-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background-color: rgba(0, 0, 0, 0.68);
+  cursor: pointer;
+  animation: quest-announcement-in 0.25s ease-out;
+}
+
+.quest.quest-announcement {
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px 22px;
+  margin: 0;
+  text-align: left;
+  font-size: 1em;
+  filter: none;
+  animation: quest-announcement-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.quest-announcement .quest-highlight {
+  font-size: 1.15em;
+  margin-bottom: 6px;
+}
+
+.quest-announcement-desc {
+  font-size: 1.1em;
+  margin-bottom: 8px;
+}
+
+.quest-announcement-hint {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9em;
+}
+
+@keyframes quest-announcement-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes quest-announcement-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}

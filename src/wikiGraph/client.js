@@ -494,6 +494,12 @@ export class GraphClient {
     return this.topicSection !== undefined;
   }
 
+  // The categories with their article counts, from the topic revision in use
+  // when one is applied, so counts match the masks hasTopic reads.
+  get topicCatalog() {
+    return this.topicSection?.catalog ?? [];
+  }
+
   get startArticle() {
     return this.manifest.startArticle;
   }

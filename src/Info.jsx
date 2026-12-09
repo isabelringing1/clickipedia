@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import PassagewayDoor from "./assets/passageway-door.png";
+import { formatNumber } from "./format.js";
 
 // "20261001" -> "2026-10-01"
 function formatDumpDate(dumpDate) {
@@ -43,7 +44,7 @@ function Info(props) {
       <div className="info-text info-note">
         Your game uses the links of English Wikipedia as of{" "}
         {formatDumpDate(snapshot.dumpDate)} (
-        {snapshot.counts.articles.toLocaleString()} articles).
+        {formatNumber(snapshot.counts.articles)} articles).
       </div>
       {!savesPersist && (
         <div className="info-text info-note red">

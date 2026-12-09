@@ -4,12 +4,11 @@ import {
   autoCard,
   cardForRoom,
   nextAutoCard,
-  romanNumeral,
 } from "./shopCards.js";
 
 const auto = {
   id: "auto-opener-1",
-  title: "Auto Opener 1",
+  title: "Auto Opener",
   category: "auto",
   desc: "Opens 1 new article every 5 seconds.",
 };
@@ -17,14 +16,14 @@ const auto = {
 describe("room shop cards", () => {
   it("omits the category name in the General room", () => {
     expect(cardForRoom(auto, "general", "General")).toMatchObject({
-      title: "Auto I",
+      title: "Auto Opener",
       desc: "Opens 1 new article every 5 seconds.",
     });
   });
 
   it("names topic-room autos after their category", () => {
     expect(cardForRoom(auto, "geographical", "Geographical")).toMatchObject({
-      title: "Geographical Auto I",
+      title: "Geographical Auto Opener",
       desc: "Opens 1 new Geographical article every 5 seconds.",
     });
   });
@@ -45,7 +44,7 @@ describe("room shop cards", () => {
     );
     expect(nextAutoCard(purchased)).toMatchObject({
       id: "auto-opener-27",
-      title: "Auto XXVII",
+      title: "Auto Opener",
       prev: "auto-opener-26",
       cost: 8272,
     });
@@ -60,15 +59,5 @@ describe("room shop cards", () => {
     expect(autoCard(10).cost).toBe(
       Math.round(25 * 1.25 ** 9),
     );
-  });
-
-  it("uses Roman numerals for Auto names", () => {
-    expect([1, 4, 9, 27, 49].map(romanNumeral)).toEqual([
-      "I",
-      "IV",
-      "IX",
-      "XXVII",
-      "XLIX",
-    ]);
   });
 });

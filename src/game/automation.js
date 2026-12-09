@@ -2,18 +2,22 @@
 //
 // Each auto-opener opens one article every five seconds. Rather than firing
 // a timer per article, the runner converts elapsed time into "credit" and
-// spends it in batches. This keeps the rate correct when timers are throttled
-// (a hidden tab may get one timer a minute, and an idle game is usually left
-// in one), lets very high rates work, and keeps the page responsive: a batch
-// is bounded in size and time, and the runner hands control back to the
-// browser between batches.
+// spends it in batches. This lets very high rates work and keeps the page
+// responsive: a batch is bounded in size and time, and the runner hands
+// control back to the browser between batches.
+//
+// The game does not run in real time: automation only progresses while the
+// page is open and visible. The app pauses the runner when the tab is hidden,
+// and a long gap between turns (the device slept, timers were throttled) is
+// not credited.
 
 import { GraphError } from "../wikiGraph/client.js";
 
 export const SECONDS_PER_AUTO_ARTICLE = 5;
-// Time credited at most for one gap between turns. Browsers throttle hidden
-// tabs to about one timer a minute; a longer gap means the device slept.
-export const MAX_ELAPSED_MS = 5 * 60 * 1000;
+// Time credited at most for one gap between turns. Turns normally run every
+// TURN_INTERVAL_MS and last at most MAX_TURN_MS; a longer gap means the page
+// was not really running, and that time is not credited.
+export const MAX_ELAPSED_MS = 10 * 1000;
 // Unspent credit is capped at this much time at the current rate.
 export const MAX_BACKLOG_SECONDS = 5 * 60;
 export const TURN_INTERVAL_MS = 100;
@@ -267,9 +271,16 @@ export class RoomAutomationRunner {
     return runner;
   }
 
+  // Also resumes after stop(): time spent stopped is not credited.
   start() {
     if (this.running) return;
     this.running = true;
+    const now = this.now();
+    for (const runner of this.runners.values()) {
+      runner.running = true;
+      runner.stopped = false;
+      runner.lastTurnAt = now;
+    }
     this.schedule();
   }
 

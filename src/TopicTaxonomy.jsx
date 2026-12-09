@@ -4,8 +4,6 @@ import { createPortal } from "react-dom";
 import topicCatalog from "../topic-catalog.json";
 import { articlesPerSecond } from "./game/automation.js";
 import { TOPICS } from "./game/topics.js";
-import { CURRENCY_BY_COLUMN } from "./game/currencies.js";
-import CurrencyIcon from "./CurrencyIcon";
 
 export { TOPICS };
 
@@ -14,7 +12,7 @@ export const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
   topicIndex,
 }));
 
-function topicStats(room, total) {
+export function topicStats(room, total) {
   const opened = Math.min(
     Math.max(0, (room?.visitedCount ?? room?.topicOpenedCount ?? 1) - 1),
     total || Infinity,
@@ -78,9 +76,6 @@ function TopicTooltip({ tooltip }) {
             <span>Rate</span>
             <strong>{numberFormat.format(rate)} pages/s</strong>
           </div>
-          {room.blocked && (
-            <div className="topic-tooltip-warning">Autos are Stuck</div>
-          )}
         </>
       ) : (
         <strong>Locked</strong>
@@ -248,7 +243,6 @@ function TopicBranch({
             >
               {branch.label}
               {room?.newlyUnlocked && <span className="topic-new"> New!</span>}
-              {room?.blocked && <span className="room-warning"> !</span>}
               {!room && (
                 <span className="topic-lock-icon" aria-hidden="true">
                   <svg viewBox="0 0 16 16" focusable="false">
@@ -303,26 +297,8 @@ function TopicBranch({
   );
 }
 
-function CurrencyCount({ currency, amount }) {
-  const label = `${amount.toLocaleString()} ${
-    amount === 1 ? currency.singular : currency.plural
-  }`;
-  return (
-    <span
-      className="topic-currency hover-tooltip"
-      aria-label={label}
-      data-tooltip={currency.plural}
-      tabIndex="0"
-    >
-      <CurrencyIcon currency={currency.id} />
-      <strong>{amount.toLocaleString()}</strong>
-    </span>
-  );
-}
-
 function TopicColumn({
   topic,
-  currencies,
   onSelectTopic,
   onIncreaseOpener,
   onDecreaseOpener,
@@ -346,12 +322,6 @@ function TopicColumn({
           {expanded ? "▾" : "▸"}
         </button>
         <h2 className="topic-container-label">{topic.label}</h2>
-        {CURRENCY_BY_COLUMN[topic.label] && (
-          <CurrencyCount
-            currency={CURRENCY_BY_COLUMN[topic.label]}
-            amount={currencies?.[CURRENCY_BY_COLUMN[topic.label].id] ?? 0}
-          />
-        )}
       </div>
       {expanded && (
         <ul className="topic-list topic-root-list">
@@ -383,7 +353,6 @@ function TopicTaxonomy({
   onDecreaseOpener,
   rooms,
   topicCounts,
-  currencies,
   globalVisitedCount,
   articleCount,
 }) {
@@ -429,9 +398,6 @@ function TopicTaxonomy({
                 onBlur={() => setTooltip(null)}
               >
                 General
-                {rooms.general?.blocked && (
-                  <span className="room-warning"> !</span>
-                )}
               </button>
             </h2>
             <TopicProgress
@@ -457,7 +423,6 @@ function TopicTaxonomy({
               <TopicColumn
                 key={topic.label}
                 topic={topic}
-                currencies={currencies}
                 onSelectTopic={onSelectTopic}
                 onIncreaseOpener={onIncreaseOpener}
                 onDecreaseOpener={onDecreaseOpener}

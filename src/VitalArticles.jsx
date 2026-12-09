@@ -59,7 +59,7 @@ const VITAL_ARTICLES = [
   },
 ];
 
-const CENTER = { x: 400, y: 275 };
+const CENTER = { x: 400, y: 330 };
 const RADIUS = 235;
 const UNDERSTAND_COST = 10;
 const ICON_SIZE = 76;
@@ -159,7 +159,6 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
   return (
     <>
       <div className="vital-articles">
-        <h1>Vital Articles</h1>
         <svg
           className="vital-articles-diagram"
           viewBox="0 0 800 660"

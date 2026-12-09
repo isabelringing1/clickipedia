@@ -1,25 +1,51 @@
-import CurrencyIcon from "./CurrencyIcon";
 import { CURRENCIES } from "./game/currencies.js";
+import { formatNumber } from "./format.js";
 
-function CardCost({ cost }) {
+// `inspiration`, when given, is added to the end of a currency cost.
+export function CardCost({ cost, underline = false, inspiration = 0 }) {
   if (typeof cost === "number") {
-    return <>Cost: {cost} Knowledge</>;
+    return <>Cost: {formatNumber(cost)} Knowledge</>;
   }
+  // "Cost: 5 H&S + 2 Culture", each currency name on its column's color, or
+  // underlined in that color when `underline` is set.
   return (
     <>
-      Cost:
-      {CURRENCIES.filter(({ id }) => cost[id] > 0).map((currency) => (
-        <span
-          className="shop-card-currency"
-          key={currency.id}
-          aria-label={`${cost[currency.id]} ${
-            cost[currency.id] === 1 ? currency.singular : currency.plural
-          }`}
-        >
-          <CurrencyIcon currency={currency.id} className="shop-currency-icon" />
-          {cost[currency.id].toLocaleString()}
+      Cost:{" "}
+      {CURRENCIES.filter(({ id }) => cost[id] > 0).map((currency, index) => (
+        <span key={currency.id}>
+          {index > 0 && " + "}
+          {formatNumber(cost[currency.id])}{" "}
+          {underline ? (
+            <span
+              className="currency-underline"
+              style={{ "--currency-color": currency.color }}
+            >
+              {currency.name}
+            </span>
+          ) : (
+            <span
+              className="shop-card-currency"
+              // The same color as the currency's column in the room tree.
+              style={{ background: currency.color }}
+            >
+              {currency.name}
+            </span>
+          )}
         </span>
       ))}
+      {inspiration > 0 && (
+        <span className="cost-inspiration">
+          {" + "}
+          {formatNumber(inspiration)}{" "}
+          {underline ? (
+            "Inspiration"
+          ) : (
+            <span className="shop-card-currency inspiration-currency">
+              Inspiration
+            </span>
+          )}
+        </span>
+      )}
     </>
   );
 }

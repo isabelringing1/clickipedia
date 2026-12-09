@@ -27,10 +27,29 @@ describe("Wisdom shop entries", () => {
     const [first, second, third] = WISDOM_CARDS;
     expect(nextWisdomCards({})).toEqual([first, second]);
     expect(nextWisdomCards({ [first.id]: true })).toEqual([second, third]);
+    expect(nextWisdomCards({}, 1)).toEqual([first]);
+    expect(nextWisdomCards({}, 0)).toEqual([]);
     const allBought = Object.fromEntries(
       WISDOM_CARDS.map((card) => [card.id, true]),
     );
     expect(nextWisdomCards(allBought)).toEqual([]);
+  });
+
+  it("raises the Inspiration cost with every entry", () => {
+    const costs = WISDOM_CARDS.map((card) => card.inspiration);
+    expect(costs[0]).toBe(500);
+    for (let i = 1; i < costs.length; i += 1) {
+      expect(costs[i]).toBeGreaterThan(costs[i - 1]);
+    }
+  });
+
+  it("names a Wikipedia article for every entry", () => {
+    expect(WISDOM_CARDS.find((card) => card.skill === "The Wheel").article).toBe(
+      "Wheel",
+    );
+    expect(WISDOM_CARDS.find((card) => card.skill === "Cinema").article).toBe(
+      "Film",
+    );
   });
 
   it("checks every currency in a cost", () => {

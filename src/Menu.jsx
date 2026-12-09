@@ -1,8 +1,11 @@
 import Log from "./Log";
-import Progress from "./Progress";
+import Progress, { CurrencyStats } from "./Progress";
+import { WISDOM_CARDS } from "./wisdomCards.js";
 import Quests from "./Quests";
 import Shop from "./Shop";
 import ScrollRegion from "./ScrollRegion";
+import { categoryCurrency } from "./game/categoryChoices.js";
+import { categoryRoomName } from "./Rooms";
 
 function Menu(props) {
   const {
@@ -45,7 +48,37 @@ function Menu(props) {
   );
 }
 
-function CategoryHistoryMenu({ entries, onEnterRoom }) {
+// "Room 2 (Architecture)" -> a link to Room 2, then " (Architecture)".
+// Category rooms ("Architecture Room") link to their category's room.
+function RoomLabel({ label, roomId, onOpenRoom, onOpenCategoryRoom }) {
+  const match = /^Room (\d+)(.*)$/.exec(label);
+  if (match && onOpenRoom) {
+    return (
+      <>
+        <a
+          className="log-article category-log-room"
+          onClick={() => onOpenRoom(Number(match[1]))}
+        >
+          Room {match[1]}
+        </a>
+        {match[2]}
+      </>
+    );
+  }
+  if (roomId && onOpenCategoryRoom) {
+    return (
+      <a
+        className="log-article category-log-room"
+        onClick={() => onOpenCategoryRoom(roomId)}
+      >
+        {label}
+      </a>
+    );
+  }
+  return label;
+}
+
+function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
   return (
     <div id="menu">
       <section className="menu-panel history-panel">
@@ -58,31 +91,35 @@ function CategoryHistoryMenu({ entries, onEnterRoom }) {
               <div
                 className={`log-entry${
                   entry.kind === "unlock" ? " category-unlock-entry" : ""
+                }${
+                  entry.kind === "capacity"
+                    ? " room-change-entry"
+                    : ""
                 }`}
                 key={"category-log-" + entry.seq}
               >
-                {entry.kind === "unlock" ? (
+                {entry.kind === "capacity" ? (
+                  <>Room Capacity Increased</>
+                ) : entry.kind === "unlock" ? (
                   <>
-                    <strong>
-                      <a
-                        className="log-article category-log-room"
-                        onClick={() => onEnterRoom(entry.roomId)}
-                      >
-                        {entry.label}
-                      </a>
-                    </strong>{" "}
-                    was unlocked!
+                    &gt; Created{" "}
+                    <RoomLabel
+                      label={categoryRoomName(entry.label)}
+                      roomId={entry.roomId}
+                      onOpenCategoryRoom={onOpenCategoryRoom}
+                    />
                   </>
+                ) : entry.kind === "learn" ? (
+                  <>&gt; Learned {entry.label}</>
                 ) : (
                   <>
-                    &gt; {entry.kind === "enter" ? "Entered" : "Left"}{" "}
-                    <a
-                      className="log-article category-log-room"
-                      onClick={() => onEnterRoom(entry.roomId)}
-                    >
-                      {entry.label}
-                    </a>{" "}
-                    room
+                    &gt; Entered{" "}
+                    <RoomLabel
+                      label={entry.label}
+                      roomId={entry.roomId}
+                      onOpenRoom={onOpenRoom}
+                      onOpenCategoryRoom={onOpenCategoryRoom}
+                    />
                   </>
                 )}
               </div>
@@ -94,35 +131,25 @@ function CategoryHistoryMenu({ entries, onEnterRoom }) {
   );
 }
 
-// A text link at the top of a side column. `link` is null when the column
-// has nowhere to go, which keeps the space but hides the link.
-function NavLink({ link, direction, className }) {
-  const shown = link != null;
-  return (
-    <button
-      className={`leave-room nav-link ${className}${shown ? "" : " is-hidden"}${
-        link?.exit ? " exit-link" : " enter-link"
-      }${link?.highlight ? " leave-room-attention" : ""}`}
-      type="button"
-      onClick={link?.onClick}
-      tabIndex={shown ? 0 : -1}
-      aria-hidden={!shown}
-    >
-      {direction === "back" && (
-        <>
-          <span aria-hidden="true">&lt;</span>{"\u00a0"}
-        </>
-      )}
-      {link?.label ?? "\u00a0"}
-      {link?.warning && <span className="room-warning"> !</span>}
-      {direction === "forward" && (
-        <>
-          {"\u00a0"}
-          <span aria-hidden="true">&gt;</span>
-        </>
-      )}
-    </button>
-  );
+// A currency is shown once a category that generates it is unlocked, or once
+// it has a balance or has been spent on a Wisdom entry, so spending back down
+// to zero keeps it on display.
+function earnedCurrencies(currencies = {}, purchasedItems = {}, categories = []) {
+  const earned = {};
+  for (const category of categories) {
+    const currency = categoryCurrency(category);
+    if (currency) earned[currency.id] = true;
+  }
+  for (const [id, amount] of Object.entries(currencies)) {
+    if (amount > 0) earned[id] = true;
+  }
+  for (const card of WISDOM_CARDS) {
+    if (!purchasedItems[card.id]) continue;
+    for (const [id, amount] of Object.entries(card.cost)) {
+      if (amount > 0) earned[id] = true;
+    }
+  }
+  return earned;
 }
 
 export function GlobalMenu({
@@ -134,41 +161,77 @@ export function GlobalMenu({
   autos,
   setKnowledge,
   setAutos,
+  autoCapacity,
+  roomAutos,
+  roomAutoLimit,
   purchasedItems,
   setPurchasedItems,
-  exitAvailable,
-  onBuyExit,
   currencies,
-  showWisdomCards,
-  onBuyWisdomCard,
-  navLink,
+  currencyRates,
+  unlockedCategories,
+  activeView,
+  // The Rooms-tab room the Article tab is showing; Autos bought there go
+  // into it.
+  currentAutoRoomId = null,
+  // The current room's name, shown above the stats on the Article tab when
+  // the player is in a room other than the General Room.
+  roomTitle = null,
+  showInspirationUpgrades = false,
+  inspiration = null,
 }) {
+  // The Articles tab shows the current room's Autos out of its limit, once it
+  // has one; the Rooms tab shows every Auto bought, with no limit.
+  const onRooms = activeView === "topics";
+  const showAutoCount = onRooms
+    ? autos > 0
+    : roomAutos > 0 && activeView === "articles";
   return (
-    <aside className="global-menu">
-      <NavLink link={navLink} direction="back" className="global-nav-link" />
-      <section className="menu-panel global-stats-panel">
-        <Progress
-          articles={articles}
+    <>
+      {/* Outside the scrolling sidebar so it can sit above "Articles". */}
+      {roomTitle && <div className="global-room-title">{roomTitle}</div>}
+      <aside className="global-menu">
+        <section className="menu-panel global-stats-panel">
+          <Progress
+            articles={articles}
+            knowledge={knowledge}
+            wisdom={wisdom}
+            autos={autos}
+            showKnowledge={showKnowledge}
+            showWisdom={showWisdom}
+          />
+          <CurrencyStats
+            currencies={currencies}
+            currencyRates={currencyRates}
+            earnedCurrencies={earnedCurrencies(
+              currencies,
+              purchasedItems,
+              unlockedCategories,
+            )}
+            showAutoCount={showAutoCount}
+            roomAutos={onRooms ? autos : roomAutos}
+            roomAutoLimit={onRooms ? null : roomAutoLimit}
+            inspiration={inspiration}
+          />
+        </section>
+        <Shop
           knowledge={knowledge}
-          wisdom={wisdom}
+          setKnowledge={setKnowledge}
+          // Autos bought on the Rooms page wait unassigned for the player to
+          // put them in rooms; bought in a room, they go into that room.
+          setAutos={(update) =>
+            onRooms
+              ? setAutos(update, { assign: false })
+              : setAutos(update, { roomId: currentAutoRoomId })
+          }
           autos={autos}
-          showKnowledge={showKnowledge}
-          showWisdom={showWisdom}
+          autoCapacity={autoCapacity}
+          purchasedItems={purchasedItems}
+          setPurchasedItems={setPurchasedItems}
+          currencies={currencies}
+          showInspirationUpgrades={showInspirationUpgrades}
         />
-      </section>
-      <Shop
-        knowledge={knowledge}
-        setKnowledge={setKnowledge}
-        setAutos={setAutos}
-        purchasedItems={purchasedItems}
-        setPurchasedItems={setPurchasedItems}
-        exitAvailable={exitAvailable}
-        onBuyExit={onBuyExit}
-        currencies={currencies}
-        showWisdomCards={showWisdomCards}
-        onBuyWisdomCard={onBuyWisdomCard}
-      />
-    </aside>
+      </aside>
+    </>
   );
 }
 
@@ -185,17 +248,12 @@ export function SharedMenu(props) {
     showHistory,
     categoryHistory = [],
     showCategoryHistory = false,
-    onEnterRoom,
-    navLink,
+    onOpenRoom,
+    onOpenCategoryRoom,
   } = props;
 
   return (
     <aside className="shared-menu">
-      <NavLink
-        link={navLink}
-        direction="forward"
-        className="shared-navigation-link"
-      />
       {showHistory && (
         <Menu
           history={history}
@@ -210,7 +268,8 @@ export function SharedMenu(props) {
       {showCategoryHistory && (
         <CategoryHistoryMenu
           entries={categoryHistory}
-          onEnterRoom={onEnterRoom}
+          onOpenRoom={onOpenRoom}
+          onOpenCategoryRoom={onOpenCategoryRoom}
         />
       )}
       <Quests quests={quests} />

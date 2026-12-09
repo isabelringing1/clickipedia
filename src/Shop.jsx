@@ -1,20 +1,21 @@
 import ShopCard from "./ShopCard";
 import shopJson from "./Shop.json";
 import { nextAutoCard } from "./shopCards.js";
-import { canAffordCurrencies, nextWisdomCards } from "./wisdomCards.js";
+import { canAffordCurrencies } from "./wisdomCards.js";
+import { nextInspirationCards } from "./game/inspiration.js";
 
 function Shop(props) {
   const {
     knowledge,
     setKnowledge,
     setAutos,
+    autos = 0,
+    autoCapacity = Infinity,
     purchasedItems,
     setPurchasedItems,
-    exitAvailable = false,
-    onBuyExit,
     currencies,
-    showWisdomCards = false,
-    onBuyWisdomCard,
+    showAutoCard = true,
+    showInspirationUpgrades = false,
   } = props;
   const cards = shopJson["items"];
 
@@ -23,13 +24,12 @@ function Shop(props) {
     // knowledge many times a second, so a value captured at render time may
     // already be out of date when the player clicks.
     if (card.category == "auto") {
+      // Every Auto needs a place in a room.
+      if (autos >= autoCapacity) return;
       setAutos((current) => current + 1);
-    } else if (card.category == "exit") {
-      onBuyExit?.();
-    } else if (card.category == "wisdom") {
-      // Spends the live currency balances, which may have moved on since
-      // this render; nothing is bought if they no longer cover the cost.
-      if (!onBuyWisdomCard?.(card)) return;
+    } else if (card.category == "inspiration") {
+      // Recording the purchase is enough: Inspiration's maximum and rate
+      // follow from the upgrades bought.
     } else {
       console.error("Did not recognize card category " + card.category);
       return;
@@ -49,13 +49,6 @@ function Shop(props) {
   };
 
   const shouldShowCard = (card) => {
-    // The Exit stays hidden until the third Auto has been bought.
-    if (
-      card.category == "exit" &&
-      (!exitAvailable || !purchasedItems["auto-opener-3"])
-    ) {
-      return false;
-    }
     if (card.trigger > knowledge) {
       console.log("card " + card.id + " has trigger of " + card.trigger);
       return false;
@@ -66,17 +59,21 @@ function Shop(props) {
   };
 
   const catalogCards = cards.filter(shouldShowCard);
+  const roomsFull = autos >= autoCapacity;
   const nextAuto = nextAutoCard(purchasedItems);
   const visibleCards = [
     ...catalogCards,
-    ...(nextAuto &&
+    ...(showAutoCard &&
+    nextAuto &&
     (nextAuto.trigger === undefined || nextAuto.trigger <= knowledge)
       ? [nextAuto]
       : []),
-    ...(showWisdomCards ? nextWisdomCards(purchasedItems) : []),
+    ...(showInspirationUpgrades ? nextInspirationCards(purchasedItems) : []),
   ];
   const canAfford = (card) =>
-    typeof card.cost === "number"
+    card.category == "auto" && roomsFull
+      ? false
+      : typeof card.cost === "number"
       ? knowledge >= card.cost
       : canAffordCurrencies(card.cost, currencies);
   if (visibleCards.length == 0) {

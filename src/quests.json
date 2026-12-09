@@ -1,9 +1,8 @@
 {
-  "quests": [
+  "intro": [
     {
       "id": "quest-1",
       "desc": "Find an article about an East Asian Country.",
-      "time-limit": 60,
       "reward": 10,
       "trigger": 4,
       "category": "Countries in East Asia"
@@ -11,34 +10,74 @@
     {
       "id": "quest-2",
       "desc": "Find an article about a U.S. President.",
-      "time-limit": 60,
       "reward": 20,
       "trigger": 50,
       "category": "Presidents of the United States"
     },
     {
       "id": "quest-3",
-      "desc": "Find an article about a war involving the United States.",
-      "time-limit": 60,
+      "desc": "Find an article about an element.",
       "reward": 40,
       "trigger": 100,
-      "category": "Wars involving the United States"
-    },
+      "category": "Chemical elements"
+    }
+  ],
+  "random": [
     {
       "id": "quest-4",
       "desc": "Find an article about a big cat.",
-      "time-limit": 60,
-      "reward": 80,
-      "trigger": 200,
       "category": "Big cats"
     },
     {
       "id": "quest-5",
-      "desc": "Find an article about a cause of death.",
-      "time-limit": 60,
-      "reward": 160,
-      "trigger": 300,
-      "category": "Causes of death"
+      "desc": "Find a Roman God.",
+      "category": [
+        "Roman gods",
+        "Roman goddesses",
+        "Roman fertility goddesses"
+      ]
+    },
+    {
+      "id": "quest-6",
+      "desc": "Find a condiment.",
+      "category": "Condiments",
+      "articles": "List of condiments"
+    },
+    {
+      "id": "quest-7",
+      "desc": "Find a Greek letter.",
+      "category": "Greek letters"
+    },
+    {
+      "id": "quest-8",
+      "desc": "Find a currency.",
+      "category": "Circulating currencies"
+    },
+    {
+      "id": "quest-9",
+      "desc": "Find an Olympic event.",
+      "category": "Summer Olympic sports"
+    },
+    {
+      "id": "quest-10",
+      "desc": "Find a deadly sin.",
+      "category": "Seven deadly sins"
+    },
+    {
+      "id": "quest-11",
+      "desc": "Find a Shakespeare play.",
+      "category": [
+        "Shakespearean tragedies",
+        "Shakespearean comedies",
+        "Shakespearean histories",
+        "Shakespeare's late romances",
+        "Shakespearean problem plays"
+      ]
+    },
+    {
+      "id": "quest-12",
+      "desc": "Find an Ancient Wonder.",
+      "category": "Seven Wonders of the Ancient World"
     }
   ]
 }

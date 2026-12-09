@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { sequenceEditorPlugin } from "./tools/sequence-editor/devServer.mjs";
 
 // The game cannot start without the address of the link graph, and that
 // address is compiled into the bundle. Refuse to produce a production build
@@ -29,11 +30,15 @@ function checkGraphUrl(command, mode) {
 export default defineConfig(({ command, mode }) => {
   checkGraphUrl(command, mode);
   return {
-    plugins: [react()],
+    plugins: [react(), sequenceEditorPlugin()],
     base: "/clickipedia/", //TODO: Remove when launching url?
     test: {
       environment: "node",
-      include: ["src/**/*.test.js", "tools/wiki-graph/scripts/**/*.test.mjs"],
+      include: [
+        "src/**/*.test.js",
+        "tools/wiki-graph/scripts/**/*.test.mjs",
+        "tools/sequence-editor/**/*.test.mjs",
+      ],
     },
   };
 });

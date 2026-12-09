@@ -1,6 +1,7 @@
 import { Fragment, memo, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatTopic } from "./util.js";
+import { formatNumber } from "./format.js";
 
 // Shows the recent history, newest first. The history is bounded, so this
 // lists the latest articles rather than everything ever opened; the starting
@@ -58,7 +59,6 @@ function Log(props) {
           (entry.unlockedTopic ? [entry.unlockedTopic] : []);
         const hasDetails =
           unlockedTopics.length > 0 ||
-          entry.unblockedAutos === true ||
           alerts.length > 0;
         return (
           <Fragment key={"log-" + entry.seq}>
@@ -99,11 +99,6 @@ function Log(props) {
                 !
               </div>
             )}
-            {entry.unblockedAutos && (
-              <div className="log-entry autos-unblocked-entry">
-                <strong>{formatTopic(entry.title)}</strong> unblocked autos.
-              </div>
-            )}
             {alerts.map((alert) => (
               <div
                 className={`log-entry quest-complete-entry${alert.kind === "door" ? " door-unlock-entry" : " purple"}`}
@@ -126,7 +121,7 @@ function Log(props) {
       })}
       {historyDroppedCount > 0 && (
         <div className="log-entry history-more">
-          And {historyDroppedCount.toLocaleString()} more...
+          And {formatNumber(historyDroppedCount)} more...
         </div>
       )}
       </div>

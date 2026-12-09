@@ -3,12 +3,14 @@
 // Game state changes many times a second while automation runs, so writes
 // are debounced: a checkpoint happens once changes pause for `delayMs`, and
 // at least every `maxWaitMs` while they do not pause. `flush` writes at once
-// and is used when the page is hidden or closed.
+// and is used when the page is hidden or closed, but browsers may drop a
+// write started while the page unloads, so the waits are kept short: a save
+// is around a megabyte, mostly bitsets, and quick to write.
 export class Checkpointer {
   constructor({
     save,
-    delayMs = 2000,
-    maxWaitMs = 10000,
+    delayMs = 500,
+    maxWaitMs = 2000,
     onError = (error) => console.error("Could not save the game:", error),
     timers = globalThis,
     now = () => Date.now(),

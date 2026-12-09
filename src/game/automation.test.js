@@ -26,6 +26,7 @@ async function setup({ autos = 5, extra } = {}) {
     baseUrl: BASE_URL,
     store: new MemoryStore(),
     graphOptions: fastOptions(bucket, extra),
+    jumpWhenStuck: false,
   });
   const clock = { now: 0 };
   session.crawler.now = () => clock.now;
@@ -123,13 +124,13 @@ describe("AutomationRunner", () => {
     expect(session.visitedCount).toBe(5);
   });
 
-  it("catches up on throttled timers without exceeding the rate", async () => {
-    // A hidden tab might run one turn a minute. One auto-opener earns 12
-    // articles in that minute; only 5 others are reachable in the fixture.
-    const { advance, session, events } = await setup({ autos: 1 });
-    await advance(60000);
-    expect(session.visitedCount).toBe(expected.connectivity.reachableFromStart);
-    expect(events.statuses).toEqual(["idle"]);
+  it("does not credit time the page was not running", async () => {
+    // A minute-long gap (a throttled or sleeping tab) earns only
+    // MAX_ELAPSED_MS of credit: two articles at one auto-opener.
+    const { advance, session } = await setup({ autos: 1 });
+    const opened = await advance(60000);
+    expect(opened.length).toBe(MAX_ELAPSED_MS / 1000 / 5);
+    expect(session.visitedCount).toBe(1 + opened.length);
   });
 
   describe("with a large backlog", () => {
@@ -170,12 +171,12 @@ describe("AutomationRunner", () => {
       expect(events.opened).toEqual([opened]);
     });
 
-    it("catches up on a minute of throttled time in one turn", async () => {
-      // A hidden tab: one timer a minute. 2,500 auto-openers earn 30,000
-      // articles in that minute, and none of them are forfeited.
+    it("catches up on a long gap in one turn", async () => {
+      // 15,000 auto-openers earn 30,000 articles over the longest credited
+      // gap, and none of them are forfeited.
       const { runner, session, clock } = await backlog({ credit: 0 });
-      runner.getAutos = () => 2500;
-      clock.now += 60_000;
+      runner.getAutos = () => 15_000;
+      clock.now += MAX_ELAPSED_MS;
       const opened = await runner.turn();
       expect(opened.length).toBe(30_000);
       expect(session.state.automation.credit).toBeLessThan(1);

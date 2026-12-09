@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ROOMS_REVEAL_AUTOS } from "./game/autoRooms.js";
 
 const isLocalHost = () => {
   const host = window.location.hostname;
@@ -18,6 +19,11 @@ function Debug({
   setWisdom,
   activeView,
   onToggleVitalArticles,
+  showDonationBanner,
+  onToggleDonationBanner,
+  onGiveCurrency,
+  forceReconstructions,
+  onToggleReconstructions,
 }) {
   const [showDebug, setShowDebug] = useState(false);
   const [autosInput, setAutosInput] = useState(String(autos));
@@ -128,9 +134,39 @@ function Debug({
       <button
         className="debug-navigation"
         type="button"
+        onClick={() => setAutos(Math.max(autos, ROOMS_REVEAL_AUTOS))}
+      >
+        Unlock Rooms
+      </button>
+      <button
+        className="debug-navigation"
+        type="button"
         onClick={onToggleVitalArticles}
       >
-        {activeView === "vital" ? "Show Categories" : "Show Vital Articles"}
+        {activeView === "vital" ? "Show Categories" : "Show Epiphanies"}
+      </button>
+      <button
+        className="debug-navigation"
+        type="button"
+        onClick={onToggleDonationBanner}
+      >
+        {showDonationBanner ? "Hide Banner" : "Show Banner"}
+      </button>
+      <button
+        className="debug-navigation"
+        type="button"
+        onClick={onGiveCurrency}
+      >
+        +10,000 Each Currency
+      </button>
+      <button
+        className="debug-navigation"
+        type="button"
+        onClick={onToggleReconstructions}
+      >
+        {forceReconstructions
+          ? "Force Reconstructions: On"
+          : "Force Reconstructions: Off"}
       </button>
     </aside>
   );

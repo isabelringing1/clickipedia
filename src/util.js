@@ -1,4 +1,5 @@
 import { formatTitle } from "./wikiGraph/titles.js";
+import { isCategoryOverviewHref } from "./game/quests.js";
 
 const formatTopic = formatTitle;
 
@@ -129,11 +130,14 @@ function categoryFromHref(href) {
 
 // Article HTML lists the page's categories as <link> elements, so quests can
 // be checked from the page the player is reading without a second request.
+// A category the page is the overview of is left out, so it cannot complete
+// that category's quest.
 function extractCategories(doc) {
   const categories = new Set();
   doc.querySelectorAll('link[rel~="mw:PageProp/Category"]').forEach((link) => {
-    const category = categoryFromHref(link.getAttribute("href"));
-    if (category !== null) {
+    const href = link.getAttribute("href");
+    const category = categoryFromHref(href);
+    if (category !== null && !isCategoryOverviewHref(href)) {
       categories.add(category);
     }
   });

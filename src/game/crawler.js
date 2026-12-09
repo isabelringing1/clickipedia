@@ -12,6 +12,11 @@
 // articles in the shard it already has, then sweeps upward to the next
 // pending article. Articles the player opened by hand jump the queue so the
 // crawl visibly follows them.
+//
+// With `jumpWhenStuck`, a crawl that runs out of links does not stop: it
+// opens an unvisited article it accepts, found by sweeping from a random
+// spot, and carries on from there. It is exhausted only once every accepted
+// article is open.
 
 import { nextInDifference } from "../save/bitset.js";
 import { NO_SOURCE, PRIORITY_LIMIT } from "../save/saveFormat.js";
@@ -25,6 +30,8 @@ export class Crawler {
     acceptTarget = () => true,
     onVisit = () => {},
     exhausted = false,
+    jumpWhenStuck = false,
+    random = Math.random,
     now = () => performance.now(),
   }) {
     this.graph = graph;
@@ -36,6 +43,33 @@ export class Crawler {
     this.now = now;
     this.currentShard = -1;
     this.exhausted = exhausted;
+    this.jumpWhenStuck = jumpWhenStuck;
+    this.jumpCursor = Math.floor(random() * visited.size);
+    // Unvisited articles checked since the last jump found one; once that
+    // covers every article, nothing is left to jump to.
+    this.jumpChecked = 0;
+  }
+
+  // Opens the next unvisited article the crawl accepts, sweeping on from the
+  // last jump. Resolves to its ordinal, -1 when none is left, or null when
+  // the time slice ran out first (the sweep resumes there next time).
+  async jump(deadline) {
+    const { visited } = this;
+    const size = visited.size;
+    while (this.jumpChecked < size) {
+      const ordinal = this.jumpCursor;
+      this.jumpCursor = ordinal + 1 < size ? ordinal + 1 : 0;
+      this.jumpChecked += 1;
+      if (!visited.has(ordinal) && (await this.acceptTarget(ordinal))) {
+        visited.add(ordinal);
+        this.jumpChecked = 0;
+        return ordinal;
+      }
+      if ((this.jumpChecked & 0xfff) === 0 && this.now() >= deadline) {
+        return null;
+      }
+    }
+    return -1;
   }
 
   // Asks the crawler to follow this article's links soon.
@@ -103,9 +137,20 @@ export class Crawler {
       if (bot.source === NO_SOURCE) {
         const next = this.pickSource();
         if (next === -1) {
-          exhausted = true;
-          this.exhausted = true;
-          break;
+          const jumped = this.jumpWhenStuck
+            ? await this.jump(started + timeSliceMs)
+            : -1;
+          if (jumped === null) break;
+          if (jumped === -1) {
+            exhausted = true;
+            this.exhausted = true;
+            break;
+          }
+          // The jumped-to article is now pending, so the crawl follows its
+          // links next.
+          this.onVisit(jumped);
+          opened.push(jumped);
+          continue;
         }
         bot.source = next;
         bot.cursor = 0;

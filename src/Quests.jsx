@@ -1,4 +1,21 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { formatNumber } from "./format.js";
+
+// Time left on a timed quest, ticking down each second.
+function QuestTimer({ expiresAt }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return (
+    <div className={`quest-text quest-timer${seconds <= 15 ? " urgent" : ""}`}>
+      Time left: {minutes}:{String(seconds % 60).padStart(2, "0")}
+    </div>
+  );
+}
 
 function Quests(props) {
   const { quests } = props;
@@ -53,7 +70,9 @@ function Quests(props) {
     [],
   );
 
-  const renderedQuests = [...visibleQuests];
+  // visibleQuests is pruned in an effect, which runs after render, so it can
+  // still hold ids of quests that were just removed (e.g. expired timed quests).
+  const renderedQuests = visibleQuests.filter((id) => quests[id]);
   for (const id of openQuests) {
     if (!renderedQuests.includes(id)) renderedQuests.push(id);
   }
@@ -82,8 +101,11 @@ function Quests(props) {
               <div className="quest-text">
                 Reward:{" "}
                 {entry.quest.rewardLabel ??
-                  `${entry.quest.reward} Knowledge`}
+                  `${formatNumber(entry.reward ?? entry.quest.reward)} Knowledge`}
               </div>
+              {typeof entry.expiresAt === "number" && !entry.complete && (
+                <QuestTimer expiresAt={entry.expiresAt} />
+              )}
               {entry.complete && (
                 <div className="quest-complete-check" aria-hidden="true">
                   <span className="quest-complete-mark"></span>

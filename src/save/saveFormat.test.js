@@ -43,6 +43,7 @@ function playedState() {
   state.game.knowledge = 28;
   state.game.autos = 3;
   state.rooms.general.autos = 3;
+  state.game.autoRooms[0].autos = 3;
   state.game.quests = { "quest-1": { complete: true, quest: { id: "quest-1", reward: 25 } } };
   state.game.purchasedItems = { "auto-1": true };
   state.game.history = [
@@ -211,11 +212,12 @@ describe("encodeSave and decodeSave", () => {
     expect(game.viewedVitalArticleSequences).toEqual({});
   });
 
-  it("migrates per-room Autos into global opener assignments", () => {
+  it("migrates per-room Autos into one room on Everything", () => {
     const record = encodeSave(playedState());
     delete record.game.articles;
     delete record.game.wisdom;
     delete record.game.autos;
+    delete record.game.autoRooms;
     record.rooms.general.autos = 2;
     record.rooms.general.purchasedItems = {
       "auto-opener-1": true,
@@ -234,21 +236,65 @@ describe("encodeSave and decodeSave", () => {
       wisdom: 0,
       autos: 3,
     });
-    expect(decoded.rooms.general.autos).toBe(2);
-    expect(decoded.rooms.example.autos).toBe(1);
+    expect(decoded.game.autoRooms).toEqual([
+      { id: 1, category: "general", autos: 3 },
+    ]);
+    expect(decoded.rooms.general.autos).toBe(3);
+    expect(decoded.rooms.example.autos).toBe(0);
     expect(decoded.game.purchasedItems["auto-opener-3"]).toBe(true);
   });
 
-  it("turns older saves' Thinkers and Meditators back into General openers", () => {
+  it("adds rooms for migrated Autos beyond one room's limit", () => {
+    const record = encodeSave(playedState());
+    record.game.autos = 25;
+    delete record.game.autoRooms;
+    const decoded = decodeSave(record);
+    expect(decoded.game.autoRooms).toEqual([
+      { id: 1, category: "general", autos: 10 },
+      { id: 2, category: "general", autos: 10 },
+      { id: 3, category: "general", autos: 5 },
+    ]);
+    expect(decoded.rooms.general.autos).toBe(25);
+  });
+
+  it("derives category Autos from rooms and repairs invalid rooms", () => {
     const record = encodeSave(playedState());
     record.game.autos = 5;
     record.game.autoRoles = { opener: 3, thinker: 1, meditator: 1 };
-    record.rooms.general.autos = 3;
+    record.game.autoRooms = [
+      { id: 1, category: "general", autos: 4 },
+      { id: 2, category: "missing-topic", autos: 4 },
+      { id: 2, category: "general", autos: 1 },
+    ];
 
     const decoded = decodeSave(record);
     expect(decoded.game.autos).toBe(5);
     expect(decoded.game).not.toHaveProperty("autoRoles");
+    expect(decoded.game.autoRooms).toEqual([
+      { id: 1, category: "general", autos: 4 },
+      { id: 2, category: "general", autos: 1 },
+    ]);
     expect(decoded.rooms.general.autos).toBe(5);
+  });
+
+  it("gives every room the Room Capacity bought before it was per room", () => {
+    const record = encodeSave(playedState());
+    record.game.autos = 4;
+    record.rooms.general.purchasedItems["room-max-auto-1"] = true;
+    record.rooms.general.purchasedItems["room-max-auto-2"] = true;
+    record.game.autoRooms = [
+      { id: 1, category: "general", autos: 4 },
+      { id: 2, category: "general", autos: 0 },
+    ];
+
+    const decoded = decodeSave(record);
+    expect(decoded.game.autoRooms.map((room) => room.upgrades)).toEqual([2, 2]);
+    expect(decoded.rooms.general.purchasedItems).not.toHaveProperty(
+      "room-max-auto-1",
+    );
+    // Once moved onto the rooms, they are not given again.
+    const again = decodeSave(encodeSave(decoded));
+    expect(again.game.autoRooms.map((room) => room.upgrades)).toEqual([2, 2]);
   });
 
   it("produces records that do not alias live state", () => {

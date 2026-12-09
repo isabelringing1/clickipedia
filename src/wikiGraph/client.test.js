@@ -172,6 +172,7 @@ describe("topic revisions", () => {
   it("loads a compatible overlay and uses its topic shards", async () => {
     const graph = await open();
     const baseManifest = bucket.json(`${ROOT}manifest.json`);
+    expect(graph.topicCatalog).toEqual(baseManifest.topics.catalog);
     const revisionId = "topics-v2";
     const revisionRoot = `topic-revisions/${expected.snapshotId}/${revisionId}/`;
     for (const [path, bytes] of [...bucket.files]) {
@@ -185,7 +186,14 @@ describe("topic revisions", () => {
       revisionId,
       baseManifestSha256: graph.manifestSha256,
       articleCount: graph.articleCount,
-      topics: baseManifest.topics,
+      topics: {
+        ...baseManifest.topics,
+        // Revisions reclassify articles, so their counts differ.
+        catalog: baseManifest.topics.catalog.map((topic) => ({
+          ...topic,
+          count: topic.count + 1,
+        })),
+      },
     };
     const revisionBytes = new TextEncoder().encode(
       `${JSON.stringify(revision)}\n`,
@@ -215,6 +223,8 @@ describe("topic revisions", () => {
     );
 
     expect(graph.topicRevisionId).toBe(revisionId);
+    // Category totals follow the revision, not the base snapshot.
+    expect(graph.topicCatalog[0].count).toBe(baseManifest.topics.catalog[0].count + 1);
     expect(await graph.getTopicMask(0)).not.toBe(0n);
     expect(bucket.requests.at(-1).path).toMatch(
       /^topic-revisions\/.*\/topics\//,

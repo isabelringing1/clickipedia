@@ -1,0 +1,51 @@
+Order	Skill	ID	Culture	Geography	History	STEM	Description
+1	Fire	wisdom-fire			5		Rapid and hot oxidation of a material.
+2	Oral tradition	wisdom-oral-tradition	5		2		Culture preserved through speech and song.
+3	Units of Measurement	wisdom-units-of-measurement				7	Quantity standard.
+4	Counting	wisdom-counting				9	Finding the number of elements of a finite set.
+5	Cave Painting	wisdom-cave-painting	6		4		Paintings, often prehistoric, on cave walls and ceilings.
+6	Agriculture	wisdom-agriculture		6		6	Cultivation of plants and animals to produce foods, fibers, fuels, and raw materials.
+7	The Wheel	wisdom-the-wheel			6	9	Circular component rotating on an axle.
+8	Pottery	wisdom-pottery	11			7	Craft of making objects from clay.
+9	Sign Language	wisdom-sign-language	15		7		Language that uses manual communication and body language to convey meaning.
+10	Writing	wisdom-writing	12		16		Persistent representation of language.
+11	Astronomy	wisdom-astronomy		9		25	Scientific study of celestial objects.
+12	Sailing	wisdom-sailing		30		11	Propulsion of a vehicle by wind power.
+13	Money	wisdom-money	12		35		Object or record accepted as payment.
+14	Cartography	wisdom-cartography		45		13	Study and practice of making maps.
+15	Philosophy	wisdom-philosophy	40		30		Study of general and fundamental questions.
+16	Geometry	wisdom-geometry			9	75	Branch of mathematics.
+17	Democracy	wisdom-democracy	18		85		Government system where political power lies with the people.
+18	Medicine	wisdom-medicine			35	90	Diagnosis, treatment, and prevention of illness.
+19	Theater	wisdom-theater	120		25		Collaborative form of performing art.
+20	The Calendar	wisdom-the-calendar		30	60	90	System for organizing days.
+21	The Silk Road	wisdom-the-silk-road	25	120	65		Historical network of Eurasian trade routes.
+22	Algebra	wisdom-algebra			35	220	Branch of mathematics.
+23	Libraries	wisdom-libraries	160		160		Collection of books, materials and media.
+24	The Printing Press	wisdom-the-printing-press	85		170	130	Device to apply ink under pressure.
+25	Circumnavigation	wisdom-circumnavigation		330	120		Complete navigation around the Earth.
+26	The Telescope	wisdom-the-telescope		95		450	Instrument that makes distant objects appear magnified.
+27	Gravity	wisdom-gravity				660	Attraction of masses and energy.
+28	Opera	wisdom-opera	640		160		Art form combining sung text and musical score in a theatrical setting.
+29	Space Travel	wisdom-space-travel			160	800	Flight into or through outer space.
+30	Vaccination	wisdom-vaccination			290	870	Administration of a vaccine to protect against disease.
+31	Evolution	wisdom-evolution		320		1100	Change in the heritable characteristics of populations.
+32	The Encyclopedia	wisdom-the-encyclopedia	420	420	420	420	Type of reference work.
+33	The Steam Engine	wisdom-the-steam-engine			790	1300	Engine that uses steam to perform mechanical work.
+34	Photography	wisdom-photography	1400			1000	Art and practice of creating images by recording light.
+35	Abolition	wisdom-abolition	600		2400		Movement to end slavery.
+36	Electricity	wisdom-electricity				3600	Phenomena related to electric charge.
+37	The Telephone	wisdom-the-telephone	1100	540		2700	Telecommunications device.
+38	Flight	wisdom-flight		1500		3700	Movement of an object through air.
+39	Jazz	wisdom-jazz	5200		1100		Music genre.
+40	Polar Exploration	wisdom-polar-exploration		6400		1200	Scientific exploration and research of Arctic and/or Antarctic regions.
+41	Relativity	wisdom-relativity				9200	Two interrelated physics theories by Albert Einstein.
+42	Cinema	wisdom-cinema	8900			2200	Visual art consisting of moving images.
+43	Antibiotics	wisdom-antibiotics			2400	11000	Antimicrobial substance active against bacteria.
+44	Human Rights	wisdom-human-rights	3200	2200	11000		Fundamental rights belonging to all humans.
+45	Computing	wisdom-computing	2200			17000	Activity involving calculations or computing machinery.
+46	Plate Tectonics	wisdom-plate-tectonics		16000		7900	Movement of Earth's lithosphere.
+47	DNA Sequencing	wisdom-dna-sequencing			3200	25000	Process of determining the nucleic acid sequence.
+48	The Internet	wisdom-the-internet	9000	4500		21000	Global system of connected computer networks.
+49	The Moon Landing	wisdom-the-moon-landing		6500	6500	28000	Arrival of a spacecraft on the Moon's surface.
+50	Machine Translation	wisdom-machine-translation	23000	7700		19000	Computerized translation between natural languages.

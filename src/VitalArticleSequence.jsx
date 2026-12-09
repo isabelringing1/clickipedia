@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { QUOTE_WIDTH_SCALE } from "./sequenceItems.js";
+
 function SequenceInline({ content }) {
   const parts = typeof content === "string" ? [{ text: content }] : content;
   return parts?.map((part, index) => {
@@ -20,12 +22,20 @@ function SequenceInline({ content }) {
   });
 }
 
-function SequenceItem({ item, index }) {
+export function SequenceItem({
+  item,
+  index,
+  className,
+  style: styleOverride,
+  ...domProps
+}) {
   const style = {
     ...item.layout,
     "--sequence-rotation": item.layout?.rotate ?? "0deg",
     zIndex: index + 1,
+    ...styleOverride,
   };
+  const extraClass = className ? ` ${className}` : "";
   delete style.rotate;
 
   if (item.type === "image") {
@@ -33,7 +43,11 @@ function SequenceItem({ item, index }) {
       { src: item.src, alt: item.alt ?? "" },
     ];
     return (
-      <figure className="vital-sequence-item vital-sequence-figure" style={style}>
+      <figure
+        className={`vital-sequence-item vital-sequence-figure${extraClass}`}
+        style={style}
+        {...domProps}
+      >
         <div
           className={`vital-sequence-image-frame${
             images.length > 1 ? " multiple" : ""
@@ -50,8 +64,16 @@ function SequenceItem({ item, index }) {
     );
   }
 
+  const quoteStyle = style.width
+    ? { ...style, width: `calc(${style.width} * ${QUOTE_WIDTH_SCALE})` }
+    : style;
+
   return (
-    <blockquote className="vital-sequence-item vital-sequence-quote" style={style}>
+    <blockquote
+      className={`vital-sequence-item vital-sequence-quote${extraClass}`}
+      style={quoteStyle}
+      {...domProps}
+    >
       {(item.paragraphs ?? []).map((paragraph, paragraphIndex) => (
         <p key={paragraphIndex}>
           <SequenceInline content={paragraph} />
