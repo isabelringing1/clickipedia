@@ -1,25 +1,22 @@
-import ShopCard from "./ShopCard";
-import shopJson from "./Shop.json";
 import { nextAutoCard } from "./shopCards.js";
-import { canAffordCurrencies } from "./wisdomCards.js";
-import { nextInspirationCards } from "./game/inspiration.js";
+import { nextEffortCards } from "./game/effort.js";
+import { formatNumber } from "./format.js";
 
-function Shop(props) {
-  const {
-    knowledge,
-    setKnowledge,
-    setAutos,
-    autos = 0,
-    autoCapacity = Infinity,
-    purchasedItems,
-    setPurchasedItems,
-    currencies,
-    showAutoCard = true,
-    showInspirationUpgrades = false,
-  } = props;
-  const cards = shopJson["items"];
-
-  const onBuy = (card) => {
+// What can be bought in Knowledge, each offer shown beside the stat it
+// raises: the next Auto under Autos, and the Effort upgrades under
+// Effort. Returns { auto, effort: { gain, max } }, each offer
+// { card, canBuy, attention, buy }, or null when not on offer.
+export function shopOffers({
+  knowledge,
+  setKnowledge,
+  setAutos,
+  autos = 0,
+  autoCapacity = Infinity,
+  purchasedItems,
+  setPurchasedItems,
+  showEffortUpgrades = false,
+}) {
+  const buy = (card) => {
     // Updates are relative to the current value: automation changes
     // knowledge many times a second, so a value captured at render time may
     // already be out of date when the player clicks.
@@ -27,82 +24,67 @@ function Shop(props) {
       // Every Auto needs a place in a room.
       if (autos >= autoCapacity) return;
       setAutos((current) => current + 1);
-    } else if (card.category == "inspiration") {
-      // Recording the purchase is enough: Inspiration's maximum and rate
-      // follow from the upgrades bought.
-    } else {
-      console.error("Did not recognize card category " + card.category);
-      return;
     }
-    if (typeof card.cost === "number") {
-      setKnowledge((current) => current - card.cost);
-    }
-    setPurchasedItems((current) => {
-      var newShopDict = { ...current };
-      newShopDict[card.id] = true;
-      if (card.next) {
-        var nextCardId = cards[card.next];
-        newShopDict[nextCardId] = { complete: false, quest: cards[nextCardId] };
-      }
-      return newShopDict;
-    });
+    // Effort upgrades need only be recorded: Effort's maximum and
+    // rate follow from the upgrades bought.
+    setKnowledge((current) => current - card.cost);
+    setPurchasedItems((current) => ({ ...current, [card.id]: true }));
   };
 
-  const shouldShowCard = (card) => {
-    if (card.trigger > knowledge) {
-      console.log("card " + card.id + " has trigger of " + card.trigger);
-      return false;
-    }
-    return (
-      !purchasedItems[card.id] && (!card.prev || purchasedItems[card.prev])
-    );
-  };
+  const offer = (card, canBuy, attention = false) => ({
+    card,
+    canBuy,
+    attention,
+    buy: () => {
+      if (canBuy) buy(card);
+    },
+  });
 
-  const catalogCards = cards.filter(shouldShowCard);
-  const roomsFull = autos >= autoCapacity;
   const nextAuto = nextAutoCard(purchasedItems);
-  const visibleCards = [
-    ...catalogCards,
-    ...(showAutoCard &&
-    nextAuto &&
-    (nextAuto.trigger === undefined || nextAuto.trigger <= knowledge)
-      ? [nextAuto]
-      : []),
-    ...(showInspirationUpgrades ? nextInspirationCards(purchasedItems) : []),
-  ];
-  const canAfford = (card) =>
-    card.category == "auto" && roomsFull
-      ? false
-      : typeof card.cost === "number"
-      ? knowledge >= card.cost
-      : canAffordCurrencies(card.cost, currencies);
-  if (visibleCards.length == 0) {
-    return null;
+  const autoShown = nextAuto.trigger === undefined || nextAuto.trigger <= knowledge;
+  const canBuyAuto = autos < autoCapacity && knowledge >= nextAuto.cost;
+
+  let effort = null;
+  if (showEffortUpgrades) {
+    const [max, gain] = nextEffortCards(purchasedItems);
+    effort = {
+      max: offer(max, knowledge >= max.cost),
+      gain: offer(gain, knowledge >= gain.cost),
+    };
   }
 
-  return (
-    <section className="menu-panel shop-panel">
-      <h2>Shop</h2>
-      <div className="shop">
-        {visibleCards.map((card, i) => {
-          return (
-            <ShopCard
-              key={card.id ?? "shop-card-" + i}
-              card={card}
-              canBuy={canAfford(card)}
-              attention={
-                // Until the first Auto is bought, an affordable Auto pulses.
-                card.category == "auto" &&
-                !purchasedItems["auto-opener-1"] &&
-                canAfford(card)
-              }
-              onBuy={onBuy}
-            />
-          );
-        })}
-      </div>
-    </section>
-  );
+  return {
+    auto: autoShown
+      ? // Until the first Auto is bought, an affordable Auto pulses.
+        offer(nextAuto, canBuyAuto, !purchasedItems["auto-opener-1"] && canBuyAuto)
+      : null,
+    effort,
+  };
 }
 
-export default Shop;
+// A stat-row-wide buy button: `label` with the price under it on the left,
+// `children` (such as a count) on the right. The tooltip is `tooltip`, or
+// else the offer's description.
+export function ShopButton({ offer, label, tooltip, children }) {
+  const { card, canBuy, attention, buy } = offer;
+  return (
+    <button
+      type="button"
+      className={
+        "progress-stat-row stat-row-button hover-tooltip" +
+        (attention ? " shop-button-attention" : "")
+      }
+      data-tooltip={tooltip ?? card.desc}
+      disabled={!canBuy}
+      onClick={buy}
+    >
+      <span className="stat-row-button-name">
+        {label}
+        <span className="shop-button-cost">
+          {formatNumber(card.cost)} Knowledge
+        </span>
+      </span>
+      {children}
+    </button>
+  );
+}

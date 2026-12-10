@@ -1,8 +1,8 @@
 import { CURRENCIES } from "./game/currencies.js";
 import { formatNumber } from "./format.js";
 
-// `inspiration`, when given, is added to the end of a currency cost.
-export function CardCost({ cost, underline = false, inspiration = 0 }) {
+// `effort`, when given, is added to the end of a currency cost.
+export function CardCost({ cost, underline = false, effort = 0 }) {
   if (typeof cost === "number") {
     return <>Cost: {formatNumber(cost)} Knowledge</>;
   }
@@ -33,17 +33,10 @@ export function CardCost({ cost, underline = false, inspiration = 0 }) {
           )}
         </span>
       ))}
-      {inspiration > 0 && (
-        <span className="cost-inspiration">
-          {" + "}
-          {formatNumber(inspiration)}{" "}
-          {underline ? (
-            "Inspiration"
-          ) : (
-            <span className="shop-card-currency inspiration-currency">
-              Inspiration
-            </span>
-          )}
+      {effort > 0 && (
+        <span className="cost-effort">
+          {CURRENCIES.some(({ id }) => cost[id] > 0) && " + "}
+          {formatNumber(effort)} Effort
         </span>
       )}
     </>
@@ -71,7 +64,7 @@ function ShopCard(props) {
         <div className="shop-card-desc shop-text">{card.desc}</div>
       )}
       <div className="shop-card-cost shop-text">
-        <CardCost cost={card.cost} />
+        <CardCost cost={card.cost} effort={card.effort} />
       </div>
     </div>
   );

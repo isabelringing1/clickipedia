@@ -169,7 +169,7 @@ function TimelineEntry({
             <CardCost
               cost={card.cost}
               underline
-              inspiration={card.inspiration}
+              effort={card.effort}
             />
             <button
               type="button"
@@ -203,7 +203,7 @@ function TimelineEntry({
 function Reconstructions({
   purchasedItems = {},
   currencies,
-  inspiration = 0,
+  effort = 0,
   onBuy,
   active = false,
 }) {
@@ -446,7 +446,7 @@ function Reconstructions({
                   canBuy={
                     state === "next" &&
                     canAffordCurrencies(card.cost, currencies) &&
-                    inspiration >= card.inspiration
+                    effort >= card.effort
                   }
                   onBuy={onBuy}
                   scrollerRef={scrollerRef}

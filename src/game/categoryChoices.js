@@ -102,14 +102,16 @@ export function categoryCurrency(categoryId) {
 }
 
 // Each currency's growth per second from the rooms generating it: every
-// ARTICLES_PER_CURRENCY articles a room's Autos open earn one.
-export function currencyRates(autoRooms, perAutoRate) {
+// ARTICLES_PER_CURRENCY articles a room's Autos open earn the currency's
+// level (`levelOf(currencyId)`, 1 when not given).
+export function currencyRates(autoRooms, perAutoRate, levelOf = () => 1) {
   const rates = {};
   for (const room of autoRooms) {
     const currency = room.category ? categoryCurrency(room.category) : null;
     if (!currency) continue;
     rates[currency.id] =
-      (rates[currency.id] ?? 0) + perAutoRate(room.autos) / ARTICLES_PER_CURRENCY;
+      (rates[currency.id] ?? 0) +
+      (perAutoRate(room.autos) * levelOf(currency.id)) / ARTICLES_PER_CURRENCY;
   }
   return rates;
 }

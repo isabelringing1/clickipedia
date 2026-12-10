@@ -90,17 +90,17 @@ const ARTICLES = {
   "Machine Translation": "Machine translation",
 };
 
-// Each entry also costs Inspiration, rising by
-// INSPIRATION_GROWTH per entry from INSPIRATION_FIRST_COST and
+// Each entry also costs Effort, rising by
+// EFFORT_GROWTH per entry from EFFORT_FIRST_COST and
 // rounded to two significant figures: 500 for Fire up to 1,100,000 for the
 // last.
-// Later costs pass the starting Inspiration maximum (1,000) on purpose;
+// Later costs pass the starting Effort maximum (1,000) on purpose;
 // upgrades are to raise it.
-const INSPIRATION_FIRST_COST = 500;
-const INSPIRATION_GROWTH = 1.17;
+const EFFORT_FIRST_COST = 500;
+const EFFORT_GROWTH = 1.17;
 
-export function inspirationCost(index) {
-  const raw = INSPIRATION_FIRST_COST * INSPIRATION_GROWTH ** index;
+export function effortCost(index) {
+  const raw = EFFORT_FIRST_COST * EFFORT_GROWTH ** index;
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 1);
   return Math.round(raw / unit) * unit;
 }
@@ -119,7 +119,7 @@ export const WISDOM_CARDS = ENTRIES.map(([skill, cost, desc], index) => ({
   category: "wisdom",
   desc,
   cost,
-  inspiration: inspirationCost(index),
+  effort: effortCost(index),
 }));
 
 // The next entries not yet bought, in list order.

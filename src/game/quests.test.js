@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import questsJson from "../quests.json";
 import {
+  EARLY_RANDOM_QUEST_DELAY_MS,
   RANDOM_QUEST_MAX_DELAY_MS,
   RANDOM_QUEST_MIN_DELAY_MS,
   RANDOM_QUEST_TIME_LIMIT_MS,
@@ -108,9 +109,16 @@ describe("random quests", () => {
     expect(RANDOM_QUEST_MAX_DELAY_MS).toBe(120_000);
   });
 
+  it("wait 3 seconds between quests before Rooms is unlocked", () => {
+    expect(randomQuestDelayMs(() => 0.5, false)).toBe(EARLY_RANDOM_QUEST_DELAY_MS);
+    expect(EARLY_RANDOM_QUEST_DELAY_MS).toBe(3_000);
+  });
+
   it("reward an eighth of opened articles, rounded down to the hundred", () => {
-    expect(randomQuestReward(0)).toBe(0);
-    expect(randomQuestReward(799)).toBe(0);
+    expect(randomQuestReward(0)).toBe(10);
+    expect(randomQuestReward(79)).toBe(10);
+    expect(randomQuestReward(500)).toBe(60);
+    expect(randomQuestReward(799)).toBe(90);
     expect(randomQuestReward(800)).toBe(100);
     expect(randomQuestReward(12_345)).toBe(1500);
   });

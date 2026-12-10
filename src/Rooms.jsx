@@ -15,6 +15,7 @@ import {
   categoryCurrency,
 } from "./game/categoryChoices.js";
 import { CURRENCY_BY_COLUMN } from "./game/currencies.js";
+import { categoryLevel, nextLevelCard } from "./game/categoryLevels.js";
 import ShopCard from "./ShopCard";
 import { TopicProgress, topicStats } from "./TopicTaxonomy";
 import { formatTopic } from "./util.js";
@@ -64,9 +65,9 @@ function titleCase(text) {
 
 // Category rooms are named after their category ("Video Games Room");
 // Everything and not-yet-chosen rooms keep their number ("Room 2"), except
-// Room 1, the starting room, which is the General Room.
+// Room 1 is the Starting Room.
 export function roomDisplayName(room, state) {
-  if (room.id === 1) return "General Room";
+  if (room.id === 1) return "Starting Room";
   if (room.category === null || room.category === EVERYTHING || !state) {
     return autoRoomName(room);
   }
@@ -117,21 +118,31 @@ function useOpeningTitle(state, autos, offset) {
   return title ?? state?.root?.title ?? null;
 }
 
-// A room's upgrade button, in its lower right corner: buys the room's next
-// +1 Room Capacity, shown as a card on hover.
-function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
+// A small buy button whose card shows on hover, like a shop tooltip.
+// The card hangs from the button's right edge, or its left with `alignLeft`.
+function UpgradeButton({
+  card,
+  canBuy,
+  label,
+  onBuy,
+  className = "",
+  alignLeft = false,
+  children,
+}) {
   const [anchor, setAnchor] = useState(null);
   const show = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    setAnchor({ x: rect.right, y: rect.bottom + 6 });
+    setAnchor({ x: alignLeft ? rect.left : rect.right, y: rect.bottom + 6 });
   };
   return (
     <>
       <button
-        className={`room-upgrade-button${canBuy ? "" : " room-upgrade-unaffordable"}`}
+        className={`room-upgrade-button ${className}${
+          canBuy ? "" : " room-upgrade-unaffordable"
+        }`}
         type="button"
         aria-disabled={canBuy ? undefined : true}
-        aria-label={`${card.title} for ${roomName}`}
+        aria-label={label}
         onMouseEnter={show}
         onMouseLeave={() => setAnchor(null)}
         onFocus={show}
@@ -140,21 +151,14 @@ function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
           if (canBuy) onBuy();
         }}
       >
-        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-          <path
-            d="M6 10.5V2M2.5 5.5 6 2l3.5 3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        {children}
       </button>
       {anchor &&
         createPortal(
           <div
-            className="room-upgrade-tooltip"
+            className={`room-upgrade-tooltip${
+              alignLeft ? " room-upgrade-tooltip-left" : ""
+            }`}
             role="tooltip"
             style={{ left: `${anchor.x}px`, top: `${anchor.y}px` }}
           >
@@ -163,6 +167,30 @@ function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
           document.body,
         )}
     </>
+  );
+}
+
+// A room's upgrade button, in its lower right corner: buys the room's next
+// +1 Room Capacity, shown as a card on hover.
+function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
+  return (
+    <UpgradeButton
+      card={card}
+      canBuy={canBuy}
+      label={`${card.title} for ${roomName}`}
+      onBuy={onBuy}
+    >
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        <path
+          d="M6 10.5V2M2.5 5.5 6 2l3.5 3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </UpgradeButton>
   );
 }
 
@@ -175,6 +203,7 @@ function RoomCard({
   unassignedAutos,
   capacityCard,
   knowledge,
+  purchasedItems,
   onBuyCapacity,
   onEnter,
   onPickCategory,
@@ -187,30 +216,42 @@ function RoomCard({
   const enterable = room.category !== null;
   const opening = useOpeningTitle(state, room.autos, sameCategoryIndex);
   // Each new article earns 1 Knowledge; a category room also earns its
-  // currency once per ARTICLES_PER_CURRENCY articles.
+  // currency's level once per ARTICLES_PER_CURRENCY articles.
   const pagesPerSecond = articlesPerSecond(room.autos);
   const currency = room.category ? categoryCurrency(room.category) : null;
+  const level = currency ? categoryLevel(currency.id, purchasedItems) : 1;
   // Articles of the room's category opened so far, out of all of them.
   const stats = progress && topicStats(progress.room, progress.total);
-  const tooltip = [
-    ...(stats
-      ? [
-          `${formatNumber(stats.opened)}/${formatNumber(progress.total)} (${formatNumber(stats.percent, 2)}%)`,
-        ]
-      : []),
-    `${formatNumber(pagesPerSecond, 2)} Knowledge/s`,
-    ...(currency
-      ? [
-          `${formatNumber(pagesPerSecond / ARTICLES_PER_CURRENCY, 3)} ${currency.name}/s`,
-        ]
-      : []),
-  ].join("\n");
+  // An element rather than a data-tooltip, so the currency can be
+  // underlined in its column's color.
+  const tooltip = (
+    <span className="room-card-tooltip" role="tooltip">
+      {stats && (
+        <span>
+          {formatNumber(stats.opened)}/{formatNumber(progress.total)} (
+          {formatNumber(stats.percent, 2)}%)
+        </span>
+      )}
+      <span>{formatNumber(pagesPerSecond, 2)} Knowledge/s</span>
+      {currency && (
+        <span>
+          {formatNumber((pagesPerSecond * level) / ARTICLES_PER_CURRENCY, 3)}{" "}
+          <span
+            className="currency-underline"
+            style={{ "--currency-color": currency.color }}
+          >
+            {currency.name}
+          </span>
+          /s
+        </span>
+      )}
+    </span>
+  );
   return (
     <div
-      className={`room-card hover-tooltip resource-rate-tooltip${
-        stacked ? " room-card-stacked" : ""
-      }${enterable ? " room-card-enterable" : ""}`}
-      data-tooltip={tooltip}
+      className={`room-card${stacked ? " room-card-stacked" : ""}${
+        enterable ? " room-card-enterable" : ""
+      }`}
       // Clicking anywhere on the card enters the room, except its - and +
       // buttons, its upgrade button (and the category picker of a room still
       // choosing).
@@ -225,6 +266,7 @@ function RoomCard({
       }}
       style={{ "--room-fill": `${Math.min(100, (100 * room.autos) / limit)}%` }}
     >
+      {tooltip}
       <div className="room-card-main">
         <button
           className="room-card-title topic-link"
@@ -300,6 +342,30 @@ function RoomCard({
   );
 }
 
+// A branch's level, on its own line under the branch's name, with a + that
+// buys the next level in Effort (once Effort is unlocked).
+function BranchLevel({ currency, purchasedItems, effort, showUpgrade, onBuy }) {
+  if (!currency) return null;
+  const card = nextLevelCard(currency, purchasedItems);
+  return (
+    <span className="rooms-branch-level">
+      Lvl {formatNumber(categoryLevel(currency.id, purchasedItems))}
+      {showUpgrade && (
+        <UpgradeButton
+          card={card}
+          canBuy={effort >= card.effort}
+          label={card.title}
+          onBuy={() => onBuy(currency.id)}
+          className="rooms-branch-level-button"
+          alignLeft
+        >
+          +
+        </UpgradeButton>
+      )}
+    </span>
+  );
+}
+
 function Rooms({
   autoRooms,
   categoryStates,
@@ -311,6 +377,10 @@ function Rooms({
   onAddRoom,
   showCapacityUpgrades = false,
   onBuyCapacity,
+  purchasedItems = {},
+  effort = 0,
+  showLevelUpgrades = false,
+  onBuyLevel,
   onEnterRoom,
   onPickRoomCategory,
   unassignedAutos = 0,
@@ -335,7 +405,7 @@ function Rooms({
         key={room.id}
         room={room}
         progress={progressFor(room)}
-        // Branch rooms and the General Room show their Auto count under
+        // Branch rooms and the Starting Room show their Auto count under
         // their name.
         stacked={room.id === 1 || Boolean(branchOf(room))}
         sameCategoryIndex={
@@ -347,6 +417,7 @@ function Rooms({
         unassignedAutos={unassignedAutos}
         capacityCard={showCapacityUpgrades ? nextRoomCapacityCard(room) : null}
         knowledge={knowledge}
+        purchasedItems={purchasedItems}
         onBuyCapacity={onBuyCapacity}
         onEnter={onEnterRoom}
         onPickCategory={onPickRoomCategory}
@@ -370,7 +441,14 @@ function Rooms({
       total: leaves.length,
       rooms: autoRooms.filter((room) => branchOf(room) === branch.label),
     };
-  }).filter((branch) => branch.rooms.length > 0);
+  });
+  // Every branch keeps its own column, in the tree's order, so a room shows
+  // where it would sit with all branches open: a STEM room is in the
+  // right-most column even while it is the only branch. Columns without
+  // rooms are blank spacers; the bar runs out to the last one with rooms.
+  const lastBranch = branches.findLastIndex(
+    (branch) => branch.rooms.length > 0,
+  );
   return (
     <div className="rooms-page">
       <div className="rooms-tree">
@@ -384,31 +462,55 @@ function Rooms({
             : "\u00a0"}
         </p>
         <div className="rooms-trunk">{trunkRooms.map(renderRoom)}</div>
-        {branches.length > 0 && (
+        {lastBranch >= 0 && (
           <div className="rooms-branches">
-            {branches.map((branch) => (
-              <div className="rooms-branch" key={branch.label}>
-                <h3
-                  className="rooms-branch-title"
-                  style={{ background: CURRENCY_BY_COLUMN[branch.label]?.color }}
+            {branches.map((branch, index) =>
+              branch.rooms.length === 0 ? (
+                <div
+                  className={
+                    "rooms-branch rooms-branch-empty" +
+                    (index > lastBranch ? " rooms-branch-after" : "")
+                  }
+                  key={branch.label}
+                  aria-hidden="true"
+                />
+              ) : (
+                <div
+                  className={
+                    "rooms-branch" +
+                    (index === lastBranch ? " rooms-branch-last" : "")
+                  }
+                  key={branch.label}
                 >
-                  {branch.label}{" "}
-                  <span
-                    className="rooms-branch-count"
-                    aria-label={`${branch.unlocked} of ${branch.total} categories unlocked`}
+                  <h3
+                    className="rooms-branch-title"
+                    style={{ background: CURRENCY_BY_COLUMN[branch.label]?.color }}
                   >
-                    ({formatNumber(branch.unlocked)}/{formatNumber(branch.total)})
-                  </span>
-                </h3>
-                <div className="rooms-branch-rooms">
-                  {branch.rooms.map((room) => (
-                    <div className="rooms-branch-node" key={room.id}>
-                      {renderRoom(room)}
-                    </div>
-                  ))}
+                    {branch.label}{" "}
+                    <span
+                      className="rooms-branch-count"
+                      aria-label={`${branch.unlocked} of ${branch.total} categories unlocked`}
+                    >
+                      ({formatNumber(branch.unlocked)}/{formatNumber(branch.total)})
+                    </span>
+                    <BranchLevel
+                      currency={CURRENCY_BY_COLUMN[branch.label]}
+                      purchasedItems={purchasedItems}
+                      effort={effort}
+                      showUpgrade={showLevelUpgrades}
+                      onBuy={onBuyLevel}
+                    />
+                  </h3>
+                  <div className="rooms-branch-rooms">
+                    {branch.rooms.map((room) => (
+                      <div className="rooms-branch-node" key={room.id}>
+                        {renderRoom(room)}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         )}
         <div className="rooms-actions">

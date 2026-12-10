@@ -35,8 +35,8 @@ describe("Wisdom shop entries", () => {
     expect(nextWisdomCards(allBought)).toEqual([]);
   });
 
-  it("raises the Inspiration cost with every entry", () => {
-    const costs = WISDOM_CARDS.map((card) => card.inspiration);
+  it("raises the Effort cost with every entry", () => {
+    const costs = WISDOM_CARDS.map((card) => card.effort);
     expect(costs[0]).toBe(500);
     for (let i = 1; i < costs.length; i += 1) {
       expect(costs[i]).toBeGreaterThan(costs[i - 1]);

@@ -56,7 +56,12 @@
     {
       "id": "quest-9",
       "desc": "Find an Olympic event.",
-      "category": "Summer Olympic sports"
+      "category": [
+        "Summer Olympic sports",
+        "Summer Olympic disciplines",
+        "Winter Olympic sports",
+        "Winter Olympic disciplines"
+      ]
     },
     {
       "id": "quest-10",

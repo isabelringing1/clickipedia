@@ -141,7 +141,7 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       articles: 0,
       knowledge: 1,
       wisdom: 0,
-      inspiration: 0,
+      effort: 0,
       currencies: emptyCurrencies(),
       autos: 0,
       quests: {},
@@ -222,7 +222,7 @@ export function encodeSave(state, now = Date.now()) {
       articles: state.game.articles,
       knowledge: state.game.knowledge,
       wisdom: state.game.wisdom,
-      inspiration: state.game.inspiration,
+      effort: state.game.effort,
       currencies: { ...state.game.currencies },
       autos: state.game.autos,
       quests: state.game.quests,
@@ -409,12 +409,12 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
     knowledge: value.knowledge,
     wisdom:
       Number.isFinite(value.wisdom) && value.wisdom >= 0 ? value.wisdom : 0,
-    // Saves from before Inspiration start empty. Its maximum and rate follow
-    // from the upgrades in purchasedItems, so are not saved.
-    inspiration:
-      Number.isFinite(value.inspiration) && value.inspiration >= 0
-        ? value.inspiration
-        : 0,
+    // Saves from before Effort start empty; saves from when it was called
+    // Inspiration keep that amount. Its maximum and rate follow from the
+    // upgrades in purchasedItems, so are not saved.
+    effort: [value.effort, value.inspiration].find(
+      (amount) => Number.isFinite(amount) && amount >= 0,
+    ) ?? 0,
     currencies: Object.fromEntries(
       CURRENCIES.map(({ id }) => {
         const amount = isPlainObject(value.currencies)
@@ -481,6 +481,7 @@ const CATEGORY_HISTORY_KINDS = new Set([
   "unlock",
   "capacity",
   "learn",
+  "level",
 ]);
 
 function decodeCategoryHistory(value) {
@@ -662,6 +663,11 @@ export function decodeSave(record) {
   });
   for (const id of Object.keys(purchased)) {
     if (id.startsWith("room-max-auto-")) delete purchased[id];
+    // Effort was called Inspiration; its upgrades keep their purchases.
+    if (id.startsWith("inspiration-")) {
+      purchased[`effort-${id.slice("inspiration-".length)}`] = purchased[id];
+      delete purchased[id];
+    }
   }
   applyCategoryAutos(rooms, game.autoRooms);
 

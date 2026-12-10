@@ -35,6 +35,7 @@ import {
 import QuestAnnouncement from "./QuestAnnouncement";
 import { RoomAutomationRunner, articlesPerSecond } from "./game/automation.js";
 import { currencyRates } from "./game/categoryChoices.js";
+import { categoryLevel, nextLevelCard } from "./game/categoryLevels.js";
 import {
   ROOMS_REVEAL_AUTOS,
   nextRoomCapacityCard,
@@ -44,10 +45,10 @@ import {
 import { BootError, bootGame } from "./game/boot.js";
 import { CURRENCIES, roundCurrency } from "./game/currencies.js";
 import {
-  advanceInspiration,
-  inspirationMax,
-  inspirationRate,
-} from "./game/inspiration.js";
+  advanceEffort,
+  effortMax,
+  effortRate,
+} from "./game/effort.js";
 import { TitleFeed } from "./game/titleFeed.js";
 import { Checkpointer } from "./save/checkpointer.js";
 import { SaveError } from "./save/saveFormat.js";
@@ -74,8 +75,8 @@ const PROGRESS_TABS_GAP_PX = 24;
 const MIN_INLINE_PROGRESS_PX = 300;
 // How much of each currency the debug menu's Give Currency button adds.
 const DEBUG_CURRENCY_GIFT = 10000;
-// How often Inspiration's growth is added and shown.
-const INSPIRATION_TICK_MS = 250;
+// How often Effort's growth is added and shown.
+const EFFORT_TICK_MS = 250;
 const MAX_PLAYER_TRAIL = 200;
 const AUTOMATION_UI_INTERVAL_MS = 250;
 // Title lookup is allowed one new metadata download per second, so matching
@@ -283,13 +284,13 @@ function Game({ session }) {
   const syncCurrencies = useCallback(() => {
     setCurrencies({ ...session.game.currencies });
   }, [session]);
-  // Inspiration fills by itself while the game is open, once unlocked (see
-  // inspirationUnlocked). The save is updated on each tick; the shown value
+  // Effort fills by itself while the game is open, once unlocked (see
+  // effortUnlocked). The save is updated on each tick; the shown value
   // follows it.
-  const [inspiration, , syncInspiration] = useGameField(
+  const [effort, , syncEffort] = useGameField(
     session,
     checkpointer,
-    "inspiration",
+    "effort",
   );
   const [wisdom, setWisdom] = useGameField(
     session,
@@ -325,27 +326,27 @@ function Game({ session }) {
   });
   const roomBought = session.autoRooms.length > 1;
   const reconstructionsUnlocked = roomBought || forceReconstructions;
-  // Inspiration unlocks with the Reconstructions tab, where it is spent.
-  const inspirationUnlocked = reconstructionsUnlocked;
+  // Effort unlocks with the Reconstructions tab, where it is spent.
+  const effortUnlocked = reconstructionsUnlocked;
   useEffect(() => {
-    if (!inspirationUnlocked) return undefined;
+    if (!effortUnlocked) return undefined;
     let last = performance.now();
     const timer = setInterval(() => {
       const now = performance.now();
       // Read on every tick, so an upgrade bought takes effect at once.
       const purchased = session.game.purchasedItems;
-      const changed = advanceInspiration(session.game, (now - last) / 1000, {
-        rate: inspirationRate(purchased),
-        max: inspirationMax(purchased),
+      const changed = advanceEffort(session.game, (now - last) / 1000, {
+        rate: effortRate(purchased),
+        max: effortMax(purchased),
       });
       last = now;
       if (changed) {
-        syncInspiration();
+        syncEffort();
         checkpointer.markDirty();
       }
-    }, INSPIRATION_TICK_MS);
+    }, EFFORT_TICK_MS);
     return () => clearInterval(timer);
-  }, [inspirationUnlocked, session, checkpointer, syncInspiration]);
+  }, [effortUnlocked, session, checkpointer, syncEffort]);
   const toggleReconstructions = useCallback(() => {
     setForceReconstructions((forced) => {
       try {
@@ -664,7 +665,8 @@ function Game({ session }) {
       return () => clearTimeout(timer);
     }
     if (!introQuestsComplete(quests, introQuestList)) return undefined;
-    nextRandomQuestAt.current ??= Date.now() + randomQuestDelayMs();
+    nextRandomQuestAt.current ??=
+      Date.now() + randomQuestDelayMs(Math.random, doorUnlocked);
     const timer = setTimeout(
       () => {
         nextRandomQuestAt.current = null;
@@ -683,7 +685,7 @@ function Game({ session }) {
       Math.max(0, nextRandomQuestAt.current - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [quests, session, setQuests]);
+  }, [quests, session, setQuests, doorUnlocked]);
 
   // A new random quest is announced full screen; its clock starts when the
   // player dismisses the announcement.
@@ -1110,6 +1112,23 @@ function Game({ session }) {
     },
     [session, setKnowledge, changeRooms],
   );
+  // Category levels, bought in Effort from the + beside each branch's level.
+  const buyCategoryLevel = useCallback(
+    (currencyId) => {
+      const currency = CURRENCIES.find((entry) => entry.id === currencyId);
+      if (!currency) return;
+      const card = nextLevelCard(currency, session.game.purchasedItems);
+      if (session.game.effort < card.effort) return;
+      session.game.effort -= card.effort;
+      syncEffort();
+      updateGlobalPurchases((current) => ({ ...current, [card.id]: true }));
+      session.addCategoryHistory("level", {
+        id: "general",
+        label: `${currency.name} Lvl ${categoryLevel(currencyId, session.game.purchasedItems)}`,
+      });
+    },
+    [session, syncEffort, updateGlobalPurchases],
+  );
   // + on a room moves an unassigned Auto into it; - moves one back out.
   const assignRoomAuto = useCallback(
     (roomId) => changeRooms(() => session.addRoomAuto(roomId)),
@@ -1293,13 +1312,13 @@ function Game({ session }) {
       const game = session.game;
       const balances = game.currencies;
       if (!canAffordCurrencies(card.cost, balances)) return false;
-      if (game.inspiration < (card.inspiration ?? 0)) return false;
+      if (game.effort < (card.effort ?? 0)) return false;
       for (const [currency, amount] of Object.entries(card.cost)) {
         balances[currency] = roundCurrency(balances[currency] - amount);
       }
-      game.inspiration -= card.inspiration ?? 0;
+      game.effort -= card.effort ?? 0;
       syncCurrencies();
-      syncInspiration();
+      syncEffort();
       recordCategoryEvent("learn", { id: "", label: card.skill });
       setWisdom(
         (current) => Math.round((current + WISDOM_PER_CARD) * 100) / 100,
@@ -1310,7 +1329,7 @@ function Game({ session }) {
     [
       session,
       syncCurrencies,
-      syncInspiration,
+      syncEffort,
       setWisdom,
       checkpointer,
       recordCategoryEvent,
@@ -1343,7 +1362,6 @@ function Game({ session }) {
   );
 
   const openedArticles = history.filter((entry) => entry.kind == "article");
-  const knowledgeUnlocked = Object.keys(quests).length > 0;
   // Wisdom used to be unlocked by the first "Unlock 8 categories" quest;
   // saves that finished it keep it.
   const wisdomUnlocked =
@@ -1463,6 +1481,7 @@ function Game({ session }) {
       />
       <RoomCategoryPicker
         room={session.autoRooms.find((entry) => entry.id === pickingRoomId)}
+        purchasedItems={session.game.purchasedItems}
         onPick={pickRoomCategory}
       />
       <Error message={error} setMessage={setError} />
@@ -1531,7 +1550,6 @@ function Game({ session }) {
               articles={articles}
               knowledge={knowledge}
               wisdom={wisdom}
-              showKnowledge={knowledgeUnlocked}
               showWisdom={wisdomUnlocked}
               autos={autos}
               setKnowledge={setKnowledge}
@@ -1542,22 +1560,27 @@ function Game({ session }) {
               purchasedItems={session.game.purchasedItems}
               setPurchasedItems={updateGlobalPurchases}
               currencies={currencies}
-              currencyRates={currencyRates(session.autoRooms, articlesPerSecond)}
+              currencyRates={currencyRates(session.autoRooms, articlesPerSecond, (id) =>
+                categoryLevel(id, session.game.purchasedItems),
+              )}
               unlockedCategories={Object.keys(session.rooms)}
               activeView={activeView}
               currentAutoRoomId={shownAutoRoom?.id ?? null}
+              onlyAutoRoomId={
+                session.autoRooms.length === 1 ? session.autoRooms[0].id : null
+              }
               roomTitle={
                 activeView === "articles" && shownAutoRoom?.id !== 1
                   ? activeRoomTitle
                   : null
               }
-              showInspirationUpgrades={inspirationUnlocked}
-              inspiration={
-                inspirationUnlocked
+              showEffortUpgrades={effortUnlocked}
+              effort={
+                effortUnlocked
                   ? {
-                      value: inspiration,
-                      max: inspirationMax(session.game.purchasedItems),
-                      rate: inspirationRate(session.game.purchasedItems),
+                      value: effort,
+                      max: effortMax(session.game.purchasedItems),
+                      rate: effortRate(session.game.purchasedItems),
                     }
                   : null
               }
@@ -1637,6 +1660,10 @@ function Game({ session }) {
                       session.autoRooms.some((room) => roomUpgrades(room) > 0)
                     }
                     onBuyCapacity={buyRoomCapacity}
+                    purchasedItems={session.game.purchasedItems}
+                    effort={effort}
+                    showLevelUpgrades={effortUnlocked}
+                    onBuyLevel={buyCategoryLevel}
                     onEnterRoom={enterAutoRoom}
                     onPickRoomCategory={showRoomCategoryPicker}
                     unassignedAutos={session.unassignedAutos}
@@ -1654,7 +1681,7 @@ function Game({ session }) {
                     <Reconstructions
                       purchasedItems={session.game.purchasedItems}
                       currencies={currencies}
-                      inspiration={inspiration}
+                      effort={effort}
                       onBuy={buyReconstruction}
                       active={activeView === "reconstructions"}
                     />

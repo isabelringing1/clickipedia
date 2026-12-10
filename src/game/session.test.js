@@ -349,6 +349,15 @@ describe("opening links", () => {
     }
     expect(session.game.currencies.culture).toBe(1);
 
+    // Each Culture level earns one more per hundred articles.
+    session.game.purchasedItems = { "level-culture-2": true };
+    for (let i = 0; i < 100; i += 1) {
+      session.recordAutomatedOpen("video-games", 1);
+    }
+    expect(session.game.currencies.culture).toBe(3);
+    session.game.purchasedItems = {};
+    session.game.currencies.culture = 1;
+
     // Everything earns no currency.
     for (let i = 0; i < 100; i += 1) {
       session.recordAutomatedOpen("general", 1);

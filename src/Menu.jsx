@@ -2,7 +2,7 @@ import Log from "./Log";
 import Progress, { CurrencyStats } from "./Progress";
 import { WISDOM_CARDS } from "./wisdomCards.js";
 import Quests from "./Quests";
-import Shop from "./Shop";
+import { shopOffers } from "./Shop";
 import ScrollRegion from "./ScrollRegion";
 import { categoryCurrency } from "./game/categoryChoices.js";
 import { categoryRoomName } from "./Rooms";
@@ -92,7 +92,7 @@ function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
                 className={`log-entry${
                   entry.kind === "unlock" ? " category-unlock-entry" : ""
                 }${
-                  entry.kind === "capacity"
+                  entry.kind === "capacity" || entry.kind === "level"
                     ? " room-change-entry"
                     : ""
                 }`}
@@ -109,6 +109,8 @@ function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
                       onOpenCategoryRoom={onOpenCategoryRoom}
                     />
                   </>
+                ) : entry.kind === "level" ? (
+                  <>{entry.label} Reached</>
                 ) : entry.kind === "learn" ? (
                   <>&gt; Learned {entry.label}</>
                 ) : (
@@ -156,7 +158,6 @@ export function GlobalMenu({
   articles,
   knowledge,
   wisdom,
-  showKnowledge,
   showWisdom,
   autos,
   setKnowledge,
@@ -173,18 +174,38 @@ export function GlobalMenu({
   // The Rooms-tab room the Article tab is showing; Autos bought there go
   // into it.
   currentAutoRoomId = null,
+  // The starting room's id while it is the only room, else null.
+  onlyAutoRoomId = null,
   // The current room's name, shown above the stats on the Article tab when
-  // the player is in a room other than the General Room.
+  // the player is in a room other than the Starting Room.
   roomTitle = null,
-  showInspirationUpgrades = false,
-  inspiration = null,
+  showEffortUpgrades = false,
+  effort = null,
 }) {
   // The Articles tab shows the current room's Autos out of its limit, once it
-  // has one; the Rooms tab shows every Auto bought, with no limit.
+  // has one; every other tab (Rooms, Reconstructions, Epiphanies) shows every
+  // Auto bought, with no limit.
   const onRooms = activeView === "topics";
-  const showAutoCount = onRooms
-    ? autos > 0
-    : roomAutos > 0 && activeView === "articles";
+  const showTotalAutos = activeView !== "articles";
+  const showAutoCount = showTotalAutos ? autos > 0 : roomAutos > 0;
+  const offers = shopOffers({
+    knowledge,
+    setKnowledge,
+    // Autos bought on the Rooms page wait unassigned for the player to put
+    // them in rooms, unless the starting room is the only one, when they go
+    // straight into it; bought in a room, they go into that room.
+    setAutos: (update) =>
+      onRooms
+        ? onlyAutoRoomId !== null
+          ? setAutos(update, { roomId: onlyAutoRoomId })
+          : setAutos(update, { assign: false })
+        : setAutos(update, { roomId: currentAutoRoomId }),
+    autos,
+    autoCapacity,
+    purchasedItems,
+    setPurchasedItems,
+    showEffortUpgrades,
+  });
   return (
     <>
       {/* Outside the scrolling sidebar so it can sit above "Articles". */}
@@ -196,7 +217,6 @@ export function GlobalMenu({
             knowledge={knowledge}
             wisdom={wisdom}
             autos={autos}
-            showKnowledge={showKnowledge}
             showWisdom={showWisdom}
           />
           <CurrencyStats
@@ -208,28 +228,13 @@ export function GlobalMenu({
               unlockedCategories,
             )}
             showAutoCount={showAutoCount}
-            roomAutos={onRooms ? autos : roomAutos}
-            roomAutoLimit={onRooms ? null : roomAutoLimit}
-            inspiration={inspiration}
+            roomAutos={showTotalAutos ? autos : roomAutos}
+            roomAutoLimit={showTotalAutos ? null : roomAutoLimit}
+            effort={effort}
+            autoOffer={offers.auto}
+            effortOffers={offers.effort}
           />
         </section>
-        <Shop
-          knowledge={knowledge}
-          setKnowledge={setKnowledge}
-          // Autos bought on the Rooms page wait unassigned for the player to
-          // put them in rooms; bought in a room, they go into that room.
-          setAutos={(update) =>
-            onRooms
-              ? setAutos(update, { assign: false })
-              : setAutos(update, { roomId: currentAutoRoomId })
-          }
-          autos={autos}
-          autoCapacity={autoCapacity}
-          purchasedItems={purchasedItems}
-          setPurchasedItems={setPurchasedItems}
-          currencies={currencies}
-          showInspirationUpgrades={showInspirationUpgrades}
-        />
       </aside>
     </>
   );

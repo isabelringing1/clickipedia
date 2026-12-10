@@ -5,6 +5,7 @@ import {
   ARTICLES_PER_CURRENCY,
   categoryCurrency,
 } from "./game/categoryChoices.js";
+import { categoryLevel } from "./game/categoryLevels.js";
 import { formatTopic } from "./util.js";
 
 const LABEL_BY_ID = new Map(
@@ -28,7 +29,7 @@ function LockIcon() {
 
 // Full-screen choice of which locked category a new room unlocks. It cannot
 // be dismissed: the room has no category until one is picked.
-function RoomCategoryPicker({ room, onPick }) {
+function RoomCategoryPicker({ room, purchasedItems, onPick }) {
   const [picking, setPicking] = useState(null);
   if (!room?.choices) return null;
   const pick = async (category) => {
@@ -72,7 +73,7 @@ function RoomCategoryPicker({ room, onPick }) {
                     className="room-picker-currency"
                     style={{ background: currency.color }}
                   >
-                    +1 {currency.name} every {ARTICLES_PER_CURRENCY} articles
+                    +{categoryLevel(currency.id, purchasedItems)} {currency.name} every {ARTICLES_PER_CURRENCY} articles
                   </span>
                 )}
               </button>

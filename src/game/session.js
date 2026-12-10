@@ -40,6 +40,7 @@ import {
   ARTICLES_PER_CURRENCY,
   rollCategoryChoices,
 } from "./categoryChoices.js";
+import { categoryLevel } from "./categoryLevels.js";
 
 const CATEGORY_HISTORY_LIMIT = 200;
 const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
@@ -477,8 +478,9 @@ export class Session {
     return globalNew;
   }
 
-  // Each article a category's rooms open earns 1/ARTICLES_PER_CURRENCY of
-  // its column's currency. Everything earns none.
+  // Each article a category's rooms open earns level/ARTICLES_PER_CURRENCY
+  // of its column's currency, `level` being the column's level. Everything
+  // earns none.
   countRoomOpen(room) {
     const currency =
       room.topicIndex === null ? null : CURRENCY_BY_TOPIC_INDEX[room.topicIndex];
@@ -488,7 +490,9 @@ export class Session {
     room.currencyProgress = 0;
     const balances = (this.game.currencies ??= {});
     balances[currency] = roundCurrency(
-      (balances[currency] ?? 0) + carried / ARTICLES_PER_CURRENCY,
+      (balances[currency] ?? 0) +
+        (carried * categoryLevel(currency, this.game.purchasedItems)) /
+          ARTICLES_PER_CURRENCY,
     );
   }
 

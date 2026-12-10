@@ -476,10 +476,6 @@ body {
   transition: background-color 120ms ease;
 }
 
-.inspiration-currency {
-  background: #fef6e7;
-}
-
 .timeline-buy-reward {
   display: block;
   font-weight: 400;
@@ -540,9 +536,9 @@ body {
   color: #202122;
 }
 
-/* The Inspiration part of a wisdom card's cost, "+ 1,100 Inspiration",
+/* The Effort part of a wisdom card's cost, "+ 1,100 Effort",
    always gets a line of its own. */
-.timeline-cost .cost-inspiration {
+.timeline-cost .cost-effort {
   display: block;
 }
 
@@ -2058,13 +2054,6 @@ body {
   flex: 0 0 auto;
 }
 
-.shop {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  width: 100%;
-}
-
 .shop-card {
   background-color: #f8f9fa;
   border: 1px solid #a2a9b1;
@@ -2084,6 +2073,76 @@ body {
   background-color: rgb(208, 208, 208);
   color: rgb(81, 81, 81);
   border: 1px solid rgb(151, 151, 151);
+}
+
+/* The first Auto pulses like the shop card it replaced. */
+.shop-button-attention:not(:disabled) {
+  animation: shop-card-attention 1.15s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-button-attention:not(:disabled) {
+    animation: none;
+    background-color: rgb(255, 245, 196);
+  }
+}
+
+/* A stat row as a buy button (Autos, + Speed, + Max): name and price on
+   the left, any count on the right, in the same type as the other stat
+   rows. */
+.stat-row-button {
+  /* Pulled out by its padding and border, so its text lines up with the
+     rows above and below. */
+  width: calc(100% + 14px);
+  margin: 0 -7px;
+  padding: 8px 10px;
+  border: 1px solid #a2a9b1;
+  border-radius: 2px;
+  background: #f8f9fa;
+  color: #202122;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stat-row-button:hover:not(:disabled) {
+  background: white;
+  border-color: #72777d;
+}
+
+.stat-row-button:active:not(:disabled) {
+  background: #eaecf0;
+}
+
+.stat-row-button:disabled {
+  background: #eaecf0;
+  border-color: #c8ccd1;
+  cursor: default;
+}
+
+.stat-row-button-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.stat-row-button:disabled .shop-button-cost {
+  color: #a2a9b1;
+}
+
+/* A stat's value with a subtitle (such as Effort's maximum) under
+   it, both right-aligned. */
+.stat-row-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.shop-button-cost {
+  color: #54595d;
+  font: 12px/1.2 "Helvetica", sans-serif;
+  white-space: nowrap;
 }
 
 .shop-card-currency {
@@ -2277,7 +2336,6 @@ body {
 }
 
 .quests-panel,
-.shop-panel,
 .history-panel {
   min-height: 0;
   display: flex;
@@ -2289,15 +2347,10 @@ body {
   grid-row: 1;
 }
 
-.shop-panel {
-  grid-row: 2;
-}
-
 .history-panel {
   grid-row: 2;
 }
 
-#menu .shop-panel,
 #menu .history-panel {
   flex: 1 1 0;
 }
@@ -2321,8 +2374,7 @@ body {
   min-height: 0;
 }
 
-.quests-panel .quests,
-.shop-panel .shop {
+.quests-panel .quests {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -2869,11 +2921,22 @@ body {
   left: var(--tree-x);
 }
 
-.rooms-branch:last-child::after {
+/* The bar ends at the last column with rooms; columns before it with no
+   rooms carry the bar but no drop, and those after it draw nothing. */
+.rooms-branch-last::after {
   right: calc(100% - var(--tree-x) - 3px);
 }
 
-.rooms-branch:only-child::after {
+/* Blank columns after the last one with rooms do not move it, so they may
+   shrink away rather than make the page scroll sideways. */
+.rooms-branch-after {
+  min-width: 0;
+  padding: 0;
+}
+
+.rooms-branch:first-child.rooms-branch-last::after,
+.rooms-branch-empty::before,
+.rooms-branch-after::after {
   display: none;
 }
 
@@ -2908,7 +2971,7 @@ body {
   border-left: var(--tree-line);
 }
 
-/* Branch columns are narrow, so their rooms (and the General Room, to
+/* Branch columns are narrow, so their rooms (and the Starting Room, to
    match) show the Auto count under the name. */
 .room-card.room-card-stacked {
   grid-template-columns: minmax(0, 1fr);
@@ -2974,8 +3037,38 @@ body {
   cursor: default;
 }
 
+/* The room's progress and rates, one per line, shown on hover in the
+   same box as .hover-tooltip. */
+.room-card-tooltip {
+  position: absolute;
+  z-index: 10000002;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 11px;
+  border: 1px solid #a2a9b1;
+  border-radius: 4px;
+  background: white;
+  color: #202122;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  font: 400 15px/1.35 "Helvetica", sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity 100ms ease-out,
+    transform 100ms ease-out;
+}
+
+.room-card:hover .room-card-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* Hovering the upgrade button shows its card instead of the room's rates. */
-.room-card.hover-tooltip:has(.room-upgrade-button:hover)::after {
+.room-card:has(.room-upgrade-button:hover) .room-card-tooltip {
   opacity: 0;
 }
 
@@ -2987,12 +3080,8 @@ body {
   pointer-events: none;
 }
 
-/* The room tooltip can run to two lines, split at "\n". */
-.room-card.hover-tooltip::after {
-  white-space: pre;
-}
-
 .room-card {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   border: 1px solid #202122;
@@ -3092,6 +3181,27 @@ body {
   color: #c8ccd1;
   box-shadow: none;
   cursor: default;
+}
+
+/* The branch's level, on its own line inside the colored band, with the +
+   that buys the next level beside it. */
+.rooms-branch-level {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: bold;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-upgrade-button.rooms-branch-level-button {
+  position: static;
+  font: bold 14px/1 "Helvetica", sans-serif;
+  padding-bottom: 2px;
+}
+
+.room-upgrade-tooltip.room-upgrade-tooltip-left {
+  transform: none;
 }
 
 .rooms-branch-count {

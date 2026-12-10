@@ -49,6 +49,8 @@ export function questMatches(quest, categories, title, articles = questArticles)
 export const RANDOM_QUEST_TIME_LIMIT_MS = 5 * 60 * 1000;
 export const RANDOM_QUEST_MIN_DELAY_MS = 30 * 1000;
 export const RANDOM_QUEST_MAX_DELAY_MS = 120 * 1000;
+// Until the Rooms tab is unlocked, quests follow one another quickly.
+export const EARLY_RANDOM_QUEST_DELAY_MS = 3 * 1000;
 
 // Whether every intro quest is done, so random quests may start.
 export function introQuestsComplete(quests, introQuests) {
@@ -60,7 +62,8 @@ export function activeQuest(quests) {
   return Object.entries(quests).find(([, entry]) => !entry.complete) ?? null;
 }
 
-export function randomQuestDelayMs(random = Math.random) {
+export function randomQuestDelayMs(random = Math.random, roomsUnlocked = true) {
+  if (!roomsUnlocked) return EARLY_RANDOM_QUEST_DELAY_MS;
   return (
     RANDOM_QUEST_MIN_DELAY_MS +
     Math.floor(random() * (RANDOM_QUEST_MAX_DELAY_MS - RANDOM_QUEST_MIN_DELAY_MS + 1))
@@ -68,9 +71,12 @@ export function randomQuestDelayMs(random = Math.random) {
 }
 
 // An eighth of the articles the player has opened, rounded down to the
-// nearest hundred.
+// nearest hundred. Early on, when that is under a hundred, it rounds down to
+// the nearest ten instead, and is never less than ten.
 export function randomQuestReward(openedCount) {
-  return Math.floor(Math.max(0, openedCount) / 8 / 100) * 100;
+  const eighth = Math.max(0, openedCount) / 8;
+  if (eighth >= 100) return Math.floor(eighth / 100) * 100;
+  return Math.max(10, Math.floor(eighth / 10) * 10);
 }
 
 // Draws a quest from the pool, avoiding the one just offered when it can.

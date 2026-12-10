@@ -1,6 +1,7 @@
 import { articlesPerSecond } from "./game/automation.js";
 import { CURRENCIES } from "./game/currencies.js";
 import { formatNumber } from "./format.js";
+import { ShopButton } from "./Shop";
 
 function formatResourceRate(rate, digits = 2) {
   const normalized = Math.abs(rate) < 0.5 / 10 ** digits ? 0 : rate;
@@ -14,7 +15,6 @@ function Progress(props) {
     knowledge,
     wisdom,
     autos = 0,
-    showKnowledge,
     showWisdom,
     knowledgeLabel = "Knowledge",
     knowledgeOffset = 1,
@@ -37,18 +37,16 @@ function Progress(props) {
           {formatNumber(articles)}
         </strong>
       </div>
-      {showKnowledge && (
-        <div className="progress-stat-row">
-          <span>{knowledgeLabel}</span>
-          <strong
-            className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-            data-tooltip={formatResourceRate(knowledgeRate)}
-            tabIndex="0"
-          >
-            {formatNumber(displayedKnowledge)}
-          </strong>
-        </div>
-      )}
+      <div className="progress-stat-row">
+        <span>{knowledgeLabel}</span>
+        <strong
+          className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
+          data-tooltip={formatResourceRate(knowledgeRate)}
+          tabIndex="0"
+        >
+          {formatNumber(displayedKnowledge)}
+        </strong>
+      </div>
       {showWisdom && (
         <div className="progress-stat-row">
           <span>Wisdom</span>
@@ -64,7 +62,7 @@ function Progress(props) {
 // Category currencies, each shown once the player has earned their first,
 // preceded by the current room's Autos/per-room limit (or just a count when
 // `roomAutoLimit` is null), in a section of its own, when `showAutoCount` is
-// set, and followed by Inspiration, once unlocked, in a section of its own.
+// set, and followed by Effort, once unlocked, in a section of its own.
 // Shown to the hundredth, rounded down so a balance never looks
 // affordable before it is.
 function formatHundredths(value) {
@@ -78,27 +76,49 @@ export function CurrencyStats({
   showAutoCount = false,
   roomAutos = 0,
   roomAutoLimit = 0,
-  // { value, max, rate } once Inspiration is unlocked, else null.
-  inspiration = null,
+  // { value, max, rate } once Effort is unlocked, else null.
+  effort = null,
+  // The next Auto on offer, shown as a button under Autos, or null.
+  autoOffer = null,
+  // { gain, max } Effort upgrades, shown as buttons under Effort.
+  effortOffers = null,
 }) {
   const shown = CURRENCIES.filter(
     ({ id }) => earnedCurrencies[id] || (currencies[id] ?? 0) > 0,
   );
-  if (shown.length === 0 && !showAutoCount && !inspiration) {
+  const showAutos = showAutoCount || autoOffer;
+  const autoCount = (
+    <strong>
+      {formatNumber(roomAutos)}
+      {roomAutoLimit !== null && `/${formatNumber(roomAutoLimit)}`}
+    </strong>
+  );
+  if (shown.length === 0 && !showAutos && !effort) {
     return null;
   }
   return (
     <>
       {/* Autos, in their own section above the currencies. */}
-      {showAutoCount && (
+      {showAutos && (
         <div className="progress-container currency-stats">
-          <div className="progress-stat-row">
-            <span>Autos</span>
-            <strong>
-              {formatNumber(roomAutos)}
-              {roomAutoLimit !== null && `/${formatNumber(roomAutoLimit)}`}
-            </strong>
-          </div>
+          {autoOffer ? (
+            // The whole row buys the next Auto, its price under the name.
+            <ShopButton
+              offer={autoOffer}
+              label="Autos"
+              // What one more Auto adds to the room's opening rate.
+              tooltip={`+${(
+                articlesPerSecond(roomAutos + 1) - articlesPerSecond(roomAutos)
+              ).toFixed(1)} Pages/sec`}
+            >
+              {autoCount}
+            </ShopButton>
+          ) : (
+            <div className="progress-stat-row">
+              <span>Autos</span>
+              {autoCount}
+            </div>
+          )}
         </div>
       )}
       {shown.length > 0 && (
@@ -123,26 +143,37 @@ export function CurrencyStats({
           ))}
         </div>
       )}
-      {/* Inspiration, in its own section under the currencies. */}
-      {inspiration && (
+      {/* Effort, in its own section under the currencies. */}
+      {effort && (
         <div className="progress-container currency-stats">
           <div className="progress-stat-row">
-            <span>Inspiration</span>
-            <strong
-              className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-              data-tooltip={
-                inspiration.value >= inspiration.max
-                  ? "Full"
-                  : formatResourceRate(inspiration.rate, 0)
-              }
-              tabIndex="0"
-            >
-              {/* Rounded down, so a balance never looks affordable before
-                  it is. */}
-              {formatNumber(Math.floor(inspiration.value))}/
-              {formatNumber(inspiration.max)}
-            </strong>
+            <span>Effort</span>
+            {/* The balance, with the maximum under it. */}
+            <span className="stat-row-value">
+              <strong
+                className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
+                data-tooltip={
+                  effort.value >= effort.max
+                    ? "Full"
+                    : formatResourceRate(effort.rate, 0)
+                }
+                tabIndex="0"
+              >
+                {/* Rounded down, so a balance never looks affordable before
+                    it is. */}
+                {formatNumber(Math.floor(effort.value))}
+              </strong>
+              <span className="shop-button-cost">
+                Max: {formatNumber(effort.max)}
+              </span>
+            </span>
           </div>
+          {effortOffers && (
+            <>
+              <ShopButton offer={effortOffers.gain} label="+ Speed" />
+              <ShopButton offer={effortOffers.max} label="+ Max" />
+            </>
+          )}
         </div>
       )}
     </>
