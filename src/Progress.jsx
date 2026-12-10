@@ -18,11 +18,12 @@ function Progress(props) {
     showWisdom,
     knowledgeLabel = "Knowledge",
     knowledgeOffset = 1,
+    rateMultiplier = 1,
   } = props;
   const displayedKnowledge = Math.max(0, knowledge - knowledgeOffset);
   // Every opened article also grants one Knowledge, so both grow at the
   // Autos' opening rate (an upper bound: re-opened articles grant nothing).
-  const articleRate = articlesPerSecond(autos);
+  const articleRate = articlesPerSecond(autos, rateMultiplier);
   const knowledgeRate = articleRate;
 
   return (
@@ -82,6 +83,7 @@ export function CurrencyStats({
   autoOffer = null,
   // { gain, max } Effort upgrades, shown as buttons under Effort.
   effortOffers = null,
+  rateMultiplier = 1,
 }) {
   const shown = CURRENCIES.filter(
     ({ id }) => earnedCurrencies[id] || (currencies[id] ?? 0) > 0,
@@ -108,7 +110,8 @@ export function CurrencyStats({
               label="Autos"
               // What one more Auto adds to the room's opening rate.
               tooltip={`+${(
-                articlesPerSecond(roomAutos + 1) - articlesPerSecond(roomAutos)
+                articlesPerSecond(roomAutos + 1, rateMultiplier) -
+                articlesPerSecond(roomAutos, rateMultiplier)
               ).toFixed(1)} Pages/sec`}
             >
               {autoCount}

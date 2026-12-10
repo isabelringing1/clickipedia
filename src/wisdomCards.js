@@ -1,4 +1,5 @@
-// Entries on the Reconstructions timeline that each grant 1 Wisdom, paid for in category currencies.
+// Entries on the Reconstructions timeline that each grant Wisdom (more for
+// each later entry; see wisdomReward), paid for in category currencies.
 // Each is [skill, cost, flavor text]; the flavor text is the Wikipedia short
 // description of the skill's article. Currencies:
 //   culture    Bitcoins (Culture)
@@ -12,7 +13,17 @@
 // its id forgets whether a save already bought it.
 
 export const WISDOM_CARDS_SHOWN = 2;
-export const WISDOM_PER_CARD = 1;
+
+// Wisdom granted by the entry at `index`: WISDOM_REWARD_START, growing
+// ×1.3 every five entries, the same ×1.3 as each Vital Article's price
+// (game/vitalArticles.js), so one comes within reach about every five
+// entries. 2 for the first entries, 26 for the last; 473 in all.
+export const WISDOM_REWARD_START = 2;
+const WISDOM_REWARD_GROWTH = 1.3 ** (1 / 5);
+
+export function wisdomReward(index) {
+  return Math.max(1, Math.round(WISDOM_REWARD_START * WISDOM_REWARD_GROWTH ** index));
+}
 
 const ENTRIES = [
   ["Fire", { history: 5 }, "Rapid and hot oxidation of a material."],
@@ -115,11 +126,12 @@ export const WISDOM_CARDS = ENTRIES.map(([skill, cost, desc], index) => ({
   id: `wisdom-${slug(skill)}`,
   skill,
   article: ARTICLES[skill] ?? skill.replace(/^The /, ""),
-  title: `${skill} (+${WISDOM_PER_CARD} Wisdom)`,
+  title: `${skill} (+${wisdomReward(index)} Wisdom)`,
   category: "wisdom",
   desc,
   cost,
   effort: effortCost(index),
+  wisdom: wisdomReward(index),
 }));
 
 // The next entries not yet bought, in list order.

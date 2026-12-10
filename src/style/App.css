@@ -571,6 +571,16 @@ body {
   color: #202122;
 }
 
+/* The Vital Articles' boost to every rate, once one is understood. */
+.vital-articles-boost {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  margin: 0;
+  font: italic 13px/1.3 sans-serif;
+  color: #54595d;
+}
+
 .vital-articles-diagram {
   display: block;
   width: min(100%, 800px);

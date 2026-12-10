@@ -30,13 +30,15 @@ export const MAX_TURN_MS = 5000;
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30000;
 
-export function articlesPerSecond(autos) {
-  return autos > 0 ? autos / SECONDS_PER_AUTO_ARTICLE : 0;
+// `multiplier` scales every Auto's rate (Vital Articles understood; see
+// game/vitalArticles.js).
+export function articlesPerSecond(autos, multiplier = 1) {
+  return autos > 0 ? (autos / SECONDS_PER_AUTO_ARTICLE) * multiplier : 0;
 }
 
 // Returns the credit after `elapsedMs` at the given number of auto-openers.
-export function accrueCredit(credit, elapsedMs, autos) {
-  const rate = articlesPerSecond(autos);
+export function accrueCredit(credit, elapsedMs, autos, multiplier = 1) {
+  const rate = articlesPerSecond(autos, multiplier);
   if (rate === 0) {
     return 0;
   }
@@ -75,6 +77,8 @@ export class AutomationRunner {
     crawler,
     automation,
     getAutos,
+    // What every Auto's rate is multiplied by, read each turn.
+    getMultiplier = () => 1,
     onOpened,
     onStatus = () => {},
     now = () => performance.now(),
@@ -84,6 +88,7 @@ export class AutomationRunner {
     this.crawler = crawler;
     this.automation = automation;
     this.getAutos = getAutos;
+    this.getMultiplier = getMultiplier;
     this.onOpened = onOpened;
     this.onStatus = onStatus;
     this.now = now;
@@ -164,7 +169,12 @@ export class AutomationRunner {
       this.lastTurnAt = startedAt;
 
       const { automation } = this;
-      automation.credit = accrueCredit(automation.credit, elapsed, this.getAutos());
+      automation.credit = accrueCredit(
+        automation.credit,
+        elapsed,
+        this.getAutos(),
+        this.getMultiplier(),
+      );
       if (startedAt < this.retryAt) {
         return opened;
       }
@@ -232,6 +242,7 @@ export class AutomationRunner {
 export class RoomAutomationRunner {
   constructor({
     getRooms,
+    getMultiplier = () => 1,
     onOpened,
     onStatus = () => {},
     now = () => performance.now(),
@@ -239,6 +250,7 @@ export class RoomAutomationRunner {
     pause = yieldToBrowser,
   }) {
     this.getRooms = getRooms;
+    this.getMultiplier = getMultiplier;
     this.onOpened = onOpened;
     this.onStatus = onStatus;
     this.now = now;
@@ -258,6 +270,7 @@ export class RoomAutomationRunner {
         crawler: entry.crawler,
         automation: entry.room.automation,
         getAutos: () => entry.room.autos,
+        getMultiplier: () => this.getMultiplier(),
         onOpened: (ordinals) => this.onOpened(entry.id, ordinals),
         onStatus: (status) => this.onStatus(entry.id, status),
         now: this.now,

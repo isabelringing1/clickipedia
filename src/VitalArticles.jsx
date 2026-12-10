@@ -10,6 +10,13 @@ import TechnologyIcon from "./assets/vital-technology.png";
 import PhilosophyIcon from "./assets/vital-philosophy.png";
 import CultureIcon from "./assets/vital-culture.png";
 import ScienceIcon from "./assets/vital-science.png";
+import {
+  VITAL_BOOST_PER_ARTICLE,
+  productionMultiplier,
+  understoodCount,
+  vitalArticleCost,
+} from "./game/vitalArticles.js";
+import { formatNumber } from "./format.js";
 
 const VITAL_ARTICLES = [
   { label: "Human", color: "#ff4f5c", icon: HumanIcon, iconFillsNode: true },
@@ -61,7 +68,6 @@ const VITAL_ARTICLES = [
 
 const CENTER = { x: 400, y: 330 };
 const RADIUS = 235;
-const UNDERSTAND_COST = 10;
 const ICON_SIZE = 76;
 const NODE_RADIUS = 34;
 const vertices = VITAL_ARTICLES.map(
@@ -90,9 +96,14 @@ function VitalArticleTooltip({ tooltip }) {
         {tooltip.understood ? "Understood" : "Understand"}
       </div>
       {!tooltip.understood && (
-        <div className="shop-card-cost shop-text">
-          Cost: {UNDERSTAND_COST} Wisdom
-        </div>
+        <>
+          <div className="shop-card-cost shop-text">
+            Cost: {formatNumber(tooltip.cost)} Wisdom
+          </div>
+          <div className="shop-card-desc shop-text">
+            +{Math.round(VITAL_BOOST_PER_ARTICLE * 100)}% to all production
+          </div>
+        </>
       )}
     </div>,
     document.body,
@@ -136,6 +147,10 @@ function VitalArticleLink({ label, x, y }) {
 
 function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
   const [tooltip, setTooltip] = useState(null);
+  // Each one understood makes the next dearer, and every rate faster.
+  const understood = understoodCount(understoodArticles);
+  const cost = vitalArticleCost(understood);
+  const multiplier = productionMultiplier(understoodArticles);
   const showTooltip = (event, understood) => {
     if (understood) {
       setTooltip(null);
@@ -145,6 +160,7 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
     const width = 200;
     setTooltip({
       understood,
+      cost,
       x: Math.max(
         8,
         Math.min(
@@ -177,7 +193,7 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
             <g
               className={`vital-node${
                 understoodArticles[label] ? " understood" : ""
-              }${icon ? " has-icon" : ""}${wisdom >= UNDERSTAND_COST ? " can-understand" : ""}`}
+              }${icon ? " has-icon" : ""}${wisdom >= cost ? " can-understand" : ""}`}
               key={label}
               style={{ "--vital-color": color }}
               onMouseEnter={(event) =>
@@ -196,16 +212,16 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
                 aria-label={
                   understoodArticles[label]
                     ? `${label} understood`
-                    : `Understand ${label} for ${UNDERSTAND_COST} Wisdom`
+                    : `Understand ${label} for ${cost} Wisdom`
                 }
                 aria-disabled={
-                  !understoodArticles[label] && wisdom < UNDERSTAND_COST
+                  !understoodArticles[label] && wisdom < cost
                 }
-                onClick={() => onUnderstand(label, UNDERSTAND_COST)}
+                onClick={() => onUnderstand(label)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    onUnderstand(label, UNDERSTAND_COST);
+                    onUnderstand(label);
                   }
                 }}
               />
@@ -230,6 +246,11 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
             </g>
           ))}
         </svg>
+        {understood > 0 && (
+          <p className="vital-articles-boost">
+            All production ×{formatNumber(multiplier, 2)}
+          </p>
+        )}
       </div>
       <VitalArticleTooltip tooltip={tooltip} />
     </>

@@ -181,6 +181,8 @@ export function GlobalMenu({
   roomTitle = null,
   showEffortUpgrades = false,
   effort = null,
+  // Vital Articles' multiplier on every production rate.
+  rateMultiplier = 1,
 }) {
   // The Articles tab shows the current room's Autos out of its limit, once it
   // has one; every other tab (Rooms, Reconstructions, Epiphanies) shows every
@@ -218,6 +220,7 @@ export function GlobalMenu({
             wisdom={wisdom}
             autos={autos}
             showWisdom={showWisdom}
+            rateMultiplier={rateMultiplier}
           />
           <CurrencyStats
             currencies={currencies}
@@ -233,6 +236,7 @@ export function GlobalMenu({
             effort={effort}
             autoOffer={offers.auto}
             effortOffers={offers.effort}
+            rateMultiplier={rateMultiplier}
           />
         </section>
       </aside>

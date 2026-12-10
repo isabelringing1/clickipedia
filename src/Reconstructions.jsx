@@ -3,7 +3,6 @@ import { CardCost } from "./ShopCard";
 import { fetchWikiPreview } from "./util.js";
 import {
   WISDOM_CARDS,
-  WISDOM_PER_CARD,
   canAffordCurrencies,
 } from "./wisdomCards.js";
 
@@ -176,7 +175,7 @@ function TimelineEntry({
               className="timeline-buy"
               disabled={!canBuy}
               onClick={() => onBuy(card)}
-              aria-label={`Reconstruct ${card.skill} for +${WISDOM_PER_CARD} Wisdom`}
+              aria-label={`Reconstruct ${card.skill} for +${card.wisdom} Wisdom`}
               title={
                 state === "locked"
                   ? "Reconstruct the earlier entries first"
@@ -187,7 +186,7 @@ function TimelineEntry({
             >
               Reconstruct
               <span className="timeline-buy-reward">
-                +{WISDOM_PER_CARD} Wisdom
+                +{card.wisdom} Wisdom
               </span>
             </button>
           </>

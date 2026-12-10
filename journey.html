@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player journey · Clickipedia</title>
+<meta name="claude:search" content="A game-balance tool for the Clickipedia idle game that simulates a hardcore, a regular and a casual player and lets you scrub through how every currency grows over their hours of play. It checks the runs against pacing goals, lists what held players back and suggests price changes, and lets you turn economy levers and rerun. Styled like a Wikipedia article with an infobox, small-multiple line charts and a timeline scrubber.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Linden+Hill&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: a Wikipedia article about a player's journey: calm, exact, encyclopedic.
+   IDEA: the page is the article itself, with an infobox for the verdict and sections below.
+   PICTURE: eight small-multiple charts sharing one scrubbable time cursor, with an event strip.
+   COLOUR and TYPE: Wikipedia white and #202122 ink, link blue, grey rules; Linden Hill titles, Inter text.
+   LAYOUT: title, controls, scrubber + infobox, charts, then the findings, milestones and levers. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#101418);--ink:light-dark(#202122,#e8eaed);--mute:light-dark(#54595d,#a2a9b1);
+ --rule:light-dark(#a2a9b1,#3a4048);--soft:light-dark(#f8f9fa,#171c22);--zone:light-dark(#eaecf0,#232a32);
+ --link:light-dark(#3366cc,#88a3e8);--grid:light-dark(#eaecf0,#252b33);
+ --p-hardcore:light-dark(#f47230,#e76624);--p-regular:light-dark(#257de0,#338ced);--p-casual:light-dark(#00b894,#00a888);
+ --pass:light-dark(#14866d,#3ec3a0);--warn:light-dark(#a66200,#f0b34a);--fail:light-dark(#d33,#ff7a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+.page{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h1,h2{font-family:"Linden Hill","Linux Libertine",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,44px);border-bottom:1px solid var(--rule);padding-bottom:6px;text-wrap:balance}
+h2{font-size:28px;border-bottom:1px solid var(--rule);padding-bottom:4px;margin:34px 0 12px}
+.lede{color:var(--mute);margin:8px 0 14px;max-width:80ch}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding:12px;background:var(--soft);border:1px solid var(--zone);border-radius:4px}
+.controls label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+select,input[type=number],button{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--rule);border-radius:3px;background:var(--bg);color:var(--ink);padding:6px 10px}
+button{cursor:pointer;background:var(--link);color:#fff;border-color:var(--link);font-weight:600}
+button.ghost{background:var(--bg);color:var(--link)}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+#status{font-size:13px;color:var(--mute);align-self:center}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;margin-top:16px;align-items:start}
+.scrub{display:flex;gap:10px;align-items:center;margin:4px 0 10px}
+.scrub input{flex:1;accent-color:var(--link);height:32px}
+.scrub output{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;min-width:9ch;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+.modes{display:inline-flex;border:1px solid var(--rule);border-radius:3px;overflow:hidden;margin-left:auto}
+.modes button{background:var(--bg);color:var(--ink);border:0;border-left:1px solid var(--rule);border-radius:0;font-weight:400;font-size:13px;min-height:32px;padding:4px 10px}
+.modes button:first-child{border-left:0}.modes button[aria-pressed=true]{background:var(--zone);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.panel h3{font:600 13px/1.3 Inter,sans-serif;margin:0 0 2px;display:flex;justify-content:space-between;gap:8px}
+.panel h3 small{font-weight:400;color:var(--mute)}
+.fig{position:relative;height:150px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.strip{position:relative;height:96px;margin-top:8px}.strip>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:3px;padding:4px 7px;font-size:12px;white-space:nowrap;box-shadow:0 2px 6px #0002;display:none;z-index:2}
+.infobox{border:1px solid var(--rule);background:var(--soft);font-size:13px}
+.infobox caption,.infobox .cap{font:600 15px/1.3 Inter,sans-serif;padding:8px;text-align:center;background:var(--zone)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:4px 7px;border-top:1px solid var(--zone);text-align:left;vertical-align:top}
+th{font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.verdict{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.verdict li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--zone)}
+.badge{font:600 12px/1 Inter,sans-serif;padding:5px 0;border-radius:3px;text-align:center;color:#fff;height:fit-content}
+.badge.pass{background:var(--pass)}.badge.warn{background:var(--warn)}.badge.fail{background:var(--fail)}
+.recs{display:grid;gap:12px;padding:0;margin:0;list-style:none}
+.recs li{border-left:3px solid var(--rule);padding:2px 0 2px 12px}
+.recs li.high{border-color:var(--fail)}.recs li.medium{border-color:var(--warn)}
+.recs b{display:block}.recs p{margin:4px 0;max-width:90ch}
+.recs code{font-size:12px;background:var(--soft);padding:1px 4px;border-radius:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.bar{height:10px;border-radius:0 4px 4px 0;display:inline-block;vertical-align:middle;margin-right:6px}
+details.levers{margin-top:10px}details.levers summary{cursor:pointer;color:var(--link);font-weight:600;padding:6px 0}
+.lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 14px;margin-top:8px}
+.lv label{display:grid;gap:2px;font-size:13px}.lv label span{color:var(--mute);font-size:12px}
+.lv input,.lv select{width:100%}.lv .changed input,.lv .changed select{border-color:var(--link);box-shadow:inset 3px 0 0 var(--link)}
+.note{font-size:13px;color:var(--mute);max-width:90ch}
+.profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;font-size:13px}
+.profiles p{margin:4px 0 0}
+pre{overflow-x:auto;background:var(--soft);padding:8px;border:1px solid var(--zone);font-size:12px;white-space:pre-wrap}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.top,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grid,.profiles{grid-template-columns:minmax(0,1fr)}.fig{height:130px}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Clickipedia player journey</h1>
+<p class="lede">Three modelled players (Hardcore, Regular, Casual) play the economy second by second, using the game's own prices. Drag the timeline to see what each one holds, then read what held them back. Time is <b>played time</b>, meaning time with the game open; nothing grows while the tab is closed.</p>
+
+<div class="controls" role="group" aria-label="Scenario">
+ <label>Scenario<select id="scenario"></select></label>
+ <label>Players per profile<input id="players" type="number" min="1" max="25" value="5"></label>
+ <label>Hours to play<input id="hours" type="number" min="1" max="30" value="12"></label>
+ <button id="run" type="button">Run</button>
+ <button id="copy" class="ghost" type="button">Copy command</button>
+ <span id="status" aria-live="polite">Loading…</span>
+</div>
+<details class="levers"><summary>Levers (economy numbers)</summary><div class="lv" id="levers"></div>
+<p class="note">Highlighted levers differ from the shipped game. Change any lever and press Run. Copy command gives the same run for <code>npm run journey</code>.</p></details>
+
+<div class="top">
+ <div>
+  <div class="scrub"><button id="play" class="ghost" type="button" aria-label="Play timeline">▶</button>
+   <input id="t" type="range" min="0" max="43200" step="30" value="7200" aria-label="Played time">
+   <output id="tout" for="t">2h00</output></div>
+  <div class="legend" id="legend"></div>
+  <div style="display:flex;align-items:center;gap:10px;margin:2px 0 8px;flex-wrap:wrap"><span class="note">Each chart: one line per player (the median of its runs). Log scale.</span>
+   <div class="modes" role="group" aria-label="Show"><button type="button" data-mode="balance" aria-pressed="true">Balance</button><button type="button" data-mode="rate" aria-pressed="false">Per second</button><button type="button" data-mode="earned" aria-pressed="false">Earned</button></div></div>
+  <div class="grid" id="charts"></div>
+  <div class="panel" style="margin-top:12px"><h3>Events <small>│ Wisdom card ◆ Vital Article ★ Max Effort ▒ 5+ active min without buying</small></h3><div class="strip" id="strip"></div></div>
+ </div>
+ <table class="infobox" id="now"><caption>At 2h00</caption></table>
+</div>
+
+<h2>Against the guidelines</h2>
+<ul class="verdict" id="checks"></ul>
+
+<h2>What to change</h2>
+<ul class="recs" id="recs"></ul>
+
+<h2>Milestones</h2>
+<p class="note">Median played time, with the fastest and slowest tenth of runs.</p>
+<div class="scroll"><table id="miles"></table></div>
+
+<div class="cols">
+ <div><h2>Wisdom cards: what held each back</h2><p class="note">Each card in the Regular player's median run: when it was bought, the requirement met last, and how long that requirement kept the card waiting after the others were ready.</p><div class="scroll"><table id="cards"></table></div></div>
+ <div><h2>The players</h2><div id="profiles"></div>
+  <h2>How the model works</h2>
+  <p class="note">Autos open 1 article every 5 s (× the Vital Article boost). An article is new with chance 1 − opened/7,000,000. A category never runs dry. Clicking by hand is a steady rate while the player is active, 85% new. Quests are found after a random search time. Planning players weigh each purchase by how much sooner it brings their next Wisdom card(s). Casual buys the first thing it can afford. Sessions alternate between active, away with the tab open (Autos and Effort run, nothing is bought), and closed (nothing runs). Source: <code>tools/journey/</code>.</p>
+ </div>
+</div>
+</div>
+<div class="tip" id="tip"></div>
+<!-- Dev-only tool: served by `npm run dev` at /clickipedia/journey.html, never
+     part of `npm run build`. `npm run journey:page` inlines the script below
+     to make a self-contained copy. -->
+<script type="module" src="/tools/journey/page/app.js"></script>
+</body>
+</html>

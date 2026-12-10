@@ -11,7 +11,11 @@ import VitalArticles from "./VitalArticles";
 import VitalArticleSequence from "./VitalArticleSequence";
 import { getVitalArticleSequence } from "./vitalArticleSequences.js";
 import {
-  WISDOM_PER_CARD,
+  productionMultiplier,
+  understoodCount,
+  vitalArticleCost,
+} from "./game/vitalArticles.js";
+import {
   canAffordCurrencies,
 } from "./wisdomCards.js";
 import Reconstructions from "./Reconstructions";
@@ -324,6 +328,8 @@ function Game({ session }) {
       return false;
     }
   });
+  // Every production rate's multiplier from the Vital Articles understood.
+  const rateMultiplier = productionMultiplier(understoodVitalArticles);
   const roomBought = session.autoRooms.length > 1;
   const reconstructionsUnlocked = roomBought || forceReconstructions;
   // Effort unlocks with the Reconstructions tab, where it is spent.
@@ -336,7 +342,9 @@ function Game({ session }) {
       // Read on every tick, so an upgrade bought takes effect at once.
       const purchased = session.game.purchasedItems;
       const changed = advanceEffort(session.game, (now - last) / 1000, {
-        rate: effortRate(purchased),
+        rate:
+          effortRate(purchased) *
+          productionMultiplier(session.game.understoodVitalArticles),
         max: effortMax(purchased),
       });
       last = now;
@@ -565,7 +573,7 @@ function Game({ session }) {
   );
 
   const understandVitalArticle = useCallback(
-    (label, cost) => {
+    (label) => {
       const items = getVitalArticleSequence(label);
       const startSequence = () => {
         if (!items) return;
@@ -582,6 +590,10 @@ function Game({ session }) {
         startSequence();
         return;
       }
+      // Each one understood makes the next dearer.
+      const cost = vitalArticleCost(
+        understoodCount(session.game.understoodVitalArticles),
+      );
       if (session.game.wisdom < cost) {
         return;
       }
@@ -754,6 +766,9 @@ function Game({ session }) {
       }
     };
     const runner = new RoomAutomationRunner({
+      // Read each turn, so a Vital Article understood takes effect at once.
+      getMultiplier: () =>
+        productionMultiplier(session.game.understoodVitalArticles),
       getRooms: () =>
         Object.values(session.rooms).map((room) => ({
           id: room.id,
@@ -1321,7 +1336,7 @@ function Game({ session }) {
       syncEffort();
       recordCategoryEvent("learn", { id: "", label: card.skill });
       setWisdom(
-        (current) => Math.round((current + WISDOM_PER_CARD) * 100) / 100,
+        (current) => Math.round((current + card.wisdom) * 100) / 100,
       );
       checkpointer.markDirty();
       return true;
@@ -1560,9 +1575,12 @@ function Game({ session }) {
               purchasedItems={session.game.purchasedItems}
               setPurchasedItems={updateGlobalPurchases}
               currencies={currencies}
-              currencyRates={currencyRates(session.autoRooms, articlesPerSecond, (id) =>
-                categoryLevel(id, session.game.purchasedItems),
+              currencyRates={currencyRates(
+                session.autoRooms,
+                (autos) => articlesPerSecond(autos, rateMultiplier),
+                (id) => categoryLevel(id, session.game.purchasedItems),
               )}
+              rateMultiplier={rateMultiplier}
               unlockedCategories={Object.keys(session.rooms)}
               activeView={activeView}
               currentAutoRoomId={shownAutoRoom?.id ?? null}
@@ -1580,7 +1598,7 @@ function Game({ session }) {
                   ? {
                       value: effort,
                       max: effortMax(session.game.purchasedItems),
-                      rate: effortRate(session.game.purchasedItems),
+                      rate: effortRate(session.game.purchasedItems) * rateMultiplier,
                     }
                   : null
               }
@@ -1669,6 +1687,7 @@ function Game({ session }) {
                     unassignedAutos={session.unassignedAutos}
                     onAssignAuto={assignRoomAuto}
                     onUnassignAuto={unassignRoomAuto}
+                    rateMultiplier={rateMultiplier}
                   />
                 </section>
                 {reconstructionsUnlocked && (

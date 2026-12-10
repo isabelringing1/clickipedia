@@ -48,6 +48,14 @@ async function setup({ autos = 5, extra } = {}) {
   return { session, runner, clock, events, state, advance };
 }
 
+describe("rate multiplier", () => {
+  it("scales the opening rate and the credit earned", () => {
+    expect(articlesPerSecond(5, 1.1)).toBeCloseTo(1.1);
+    expect(accrueCredit(0, 5000, 5, 1.21)).toBeCloseTo(5 * 1.21);
+    expect(accrueCredit(0, 5000, 5)).toBe(5);
+  });
+});
+
 describe("accrueCredit", () => {
   it("earns one article per auto-opener every five seconds", () => {
     expect(articlesPerSecond(1)).toBeCloseTo(0.2);

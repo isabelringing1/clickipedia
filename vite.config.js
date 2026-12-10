@@ -38,6 +38,7 @@ export default defineConfig(({ command, mode }) => {
         "src/**/*.test.js",
         "tools/wiki-graph/scripts/**/*.test.mjs",
         "tools/sequence-editor/**/*.test.mjs",
+        "tools/journey/**/*.test.js",
       ],
     },
   };

@@ -209,6 +209,7 @@ function RoomCard({
   onPickCategory,
   onAssignAuto,
   onUnassignAuto,
+  rateMultiplier = 1,
 }) {
   const limit = roomAutoLimit(room);
   const state = categoryStates[room.category];
@@ -217,7 +218,7 @@ function RoomCard({
   const opening = useOpeningTitle(state, room.autos, sameCategoryIndex);
   // Each new article earns 1 Knowledge; a category room also earns its
   // currency's level once per ARTICLES_PER_CURRENCY articles.
-  const pagesPerSecond = articlesPerSecond(room.autos);
+  const pagesPerSecond = articlesPerSecond(room.autos, rateMultiplier);
   const currency = room.category ? categoryCurrency(room.category) : null;
   const level = currency ? categoryLevel(currency.id, purchasedItems) : 1;
   // Articles of the room's category opened so far, out of all of them.
@@ -386,6 +387,7 @@ function Rooms({
   unassignedAutos = 0,
   onAssignAuto,
   onUnassignAuto,
+  rateMultiplier = 1,
 }) {
   const canAffordRoom = knowledge >= nextRoomCost;
   // Articles opened out of the room's category, or out of all of Wikipedia
@@ -418,6 +420,7 @@ function Rooms({
         capacityCard={showCapacityUpgrades ? nextRoomCapacityCard(room) : null}
         knowledge={knowledge}
         purchasedItems={purchasedItems}
+        rateMultiplier={rateMultiplier}
         onBuyCapacity={onBuyCapacity}
         onEnter={onEnterRoom}
         onPickCategory={onPickRoomCategory}
