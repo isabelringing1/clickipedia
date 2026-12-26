@@ -60,7 +60,7 @@ describe("a fresh save", () => {
     expect(session.visitedCount).toBe(1);
     expect(session.hasVisited(expected.startArticle.ordinal)).toBe(true);
     expect(session.startArticle).toEqual(expected.startArticle);
-    expect(session.game).toMatchObject({ knowledge: 1, autos: 0, history: [] });
+    expect(session.game).toMatchObject({ knowledge: 0, autos: 0, history: [] });
   });
 
   it("is written before the game starts", async () => {
@@ -78,9 +78,9 @@ describe("a fresh save", () => {
     expect(session.room("general").hasAutoActivity).toBe(true);
     expect(session.game.articles).toBe(1);
     // One Knowledge per newly opened article, on top of the starter one.
-    expect(session.game.knowledge).toBe(2);
+    expect(session.game.knowledge).toBe(1);
     session.recordAutomatedOpen("general", 1);
-    expect(session.game.knowledge).toBe(2);
+    expect(session.game.knowledge).toBe(1);
     expect((await reload(session)).room("general").hasAutoActivity).toBe(true);
   });
 
@@ -322,14 +322,14 @@ describe("opening links", () => {
     );
 
     await session.openLink("general", "Cookie Clicker", 0);
-    expect(session.game.knowledge).toBe(2);
+    expect(session.game.knowledge).toBe(1);
     await session.openLink("video-games", "Café", 1);
-    expect(session.game.knowledge).toBe(3);
+    expect(session.game.knowledge).toBe(2);
 
     // An Auto earns the same way, once per new article.
     session.recordAutomatedOpen("video-games", 5);
     session.recordAutomatedOpen("video-games", 5);
-    expect(session.game.knowledge).toBe(4);
+    expect(session.game.knowledge).toBe(3);
   });
 
   it("earns a hundredth of a category's currency per article its rooms open", async () => {
@@ -372,6 +372,27 @@ describe("opening links", () => {
     session.recordAutomatedOpen("video-games", 1);
     const restored = await reload(session);
     expect(restored.game.currencies.culture).toBe(1.01);
+  });
+
+  it("earns category currency for articles the player opens by hand", async () => {
+    const session = await load();
+    session.unlockRoom(
+      topicCatalog.topics
+        .map((topic, topicIndex) => ({ ...topic, topicIndex }))
+        .find((topic) => topic.id === "video-games"),
+      session.rooms.general.root,
+    );
+    // Already opened in another room: new to this one, so it still counts.
+    await session.openLink("general", "Cookie Clicker", 0);
+    const result = await session.openLink("video-games", "Cookie Clicker", 0);
+    expect(result.globalNew).toBe(false);
+    expect(session.game.currencies.culture).toBe(0.01);
+    // Opening it again in the same room earns nothing more.
+    await session.openLink("video-games", "Cookie Clicker", 0);
+    expect(session.game.currencies.culture).toBe(0.01);
+    // Everything rooms earn none.
+    await session.openLink("general", "Café", 1);
+    expect(session.game.currencies.culture).toBe(0.01);
   });
 
   it("gives a room's first Auto an article to open at once", async () => {
@@ -432,11 +453,11 @@ describe("opening links", () => {
     session.setAutos(3, { roomId: 2 });
     expect(session.autoRooms.map((room) => room.autos)).toEqual([2, 1]);
     expect(session.unassignedAutos).toBe(0);
-    session.setAutos(11, { roomId: 1 });
-    expect(session.autoRooms.map((room) => room.autos)).toEqual([10, 1]);
+    session.setAutos(6, { roomId: 1 });
+    expect(session.autoRooms.map((room) => room.autos)).toEqual([5, 1]);
     // A full room sends the rest to the unassigned pool.
-    session.setAutos(12, { roomId: 1 });
-    expect(session.autoRooms.map((room) => room.autos)).toEqual([10, 1]);
+    session.setAutos(7, { roomId: 1 });
+    expect(session.autoRooms.map((room) => room.autos)).toEqual([5, 1]);
     expect(session.unassignedAutos).toBe(1);
   });
 
@@ -447,30 +468,30 @@ describe("opening links", () => {
     expect(session.upgradeRoomCapacity(2)).toBe(true);
     expect(session.autoRooms[0]).not.toHaveProperty("upgrades");
     expect(session.autoRooms[1].upgrades).toBe(2);
-    expect(session.autoCapacity).toBe(22);
+    expect(session.autoCapacity).toBe(12);
     // Filling stops at each room's own limit.
-    session.setAutos(22);
-    expect(session.autoRooms.map((room) => room.autos)).toEqual([10, 12]);
+    session.setAutos(12);
+    expect(session.autoRooms.map((room) => room.autos)).toEqual([5, 7]);
     expect(session.addRoomAuto(1)).toBe(false);
 
     const restored = await reload(session);
     expect(restored.autoRooms[1].upgrades).toBe(2);
-    expect(restored.autoCapacity).toBe(22);
+    expect(restored.autoCapacity).toBe(12);
   });
 
   it("puts Autos into rooms and drives each category from its rooms", async () => {
     const session = await load();
-    expect(session.autoCapacity).toBe(10);
-    session.setAutos(10);
-    expect(session.autoRooms).toEqual([{ id: 1, category: "general", autos: 10 }]);
+    expect(session.autoCapacity).toBe(5);
+    session.setAutos(5);
+    expect(session.autoRooms).toEqual([{ id: 1, category: "general", autos: 5 }]);
 
     const second = session.addAutoRoom(() => 0);
-    expect(session.autoCapacity).toBe(20);
+    expect(session.autoCapacity).toBe(10);
     const topicId = second.choices[0].category;
     await session.chooseRoomCategory(2, topicId);
-    session.setAutos(12);
+    session.setAutos(7);
     expect(session.autoRooms[1]).toEqual({ id: 2, category: topicId, autos: 2 });
-    expect(session.rooms.general.autos).toBe(10);
+    expect(session.rooms.general.autos).toBe(5);
     expect(session.rooms[topicId].autos).toBe(2);
 
     session.setAutos(2);
@@ -495,7 +516,7 @@ describe("opening links", () => {
     });
     expect(session.visitedCount).toBe(2);
     expect(session.game.articles).toBe(1);
-    expect(session.game.knowledge).toBe(2);
+    expect(session.game.knowledge).toBe(1);
   });
 
   it("follows redirects to the article and shows its real title", async () => {
@@ -696,12 +717,12 @@ describe("export and import", () => {
 describe("bought rooms", () => {
   it("wait for a category to be picked, even with Autos in them", async () => {
     const session = await load();
-    session.setAutos(10);
+    session.setAutos(5);
 
     const second = session.addAutoRoom(() => 0);
     expect(second.category).toBe(null);
     expect(second.autos).toBe(0);
-    expect(session.rooms.general.autos).toBe(10);
+    expect(session.rooms.general.autos).toBe(5);
 
     // An Auto put into a room still choosing does not make it open
     // Everything.
@@ -709,7 +730,7 @@ describe("bought rooms", () => {
     session.addRoomAuto(2);
     expect(second.category).toBe(null);
     expect(second.autos).toBe(1);
-    expect(session.rooms.general.autos).toBe(9);
+    expect(session.rooms.general.autos).toBe(4);
 
     await session.chooseRoomCategory(2, second.choices[0].category);
     expect(session.rooms[second.category].autos).toBe(1);

@@ -1,7 +1,9 @@
 import { articlesPerSecond } from "./game/automation.js";
 import { CURRENCIES } from "./game/currencies.js";
-import { formatNumber } from "./format.js";
+import { formatCurrency, formatNumber } from "./format.js";
 import { ShopButton } from "./Shop";
+import SmoothNumber from "./SmoothNumber.jsx";
+import MouseTooltip from "./MouseTooltip.jsx";
 
 function formatResourceRate(rate, digits = 2) {
   const normalized = Math.abs(rate) < 0.5 / 10 ** digits ? 0 : rate;
@@ -17,57 +19,67 @@ function Progress(props) {
     autos = 0,
     showWisdom,
     knowledgeLabel = "Knowledge",
-    knowledgeOffset = 1,
     rateMultiplier = 1,
   } = props;
-  const displayedKnowledge = Math.max(0, knowledge - knowledgeOffset);
-  // Every opened article also grants one Knowledge, so both grow at the
-  // Autos' opening rate (an upper bound: re-opened articles grant nothing).
+  // Autos open articles faster with each Vital Article; every new article
+  // grants one Knowledge, so Knowledge grows with the opening rate (an upper
+  // bound: articles already opened elsewhere grant nothing).
   const articleRate = articlesPerSecond(autos, rateMultiplier);
   const knowledgeRate = articleRate;
 
   return (
     <div className="progress-container">
-      <div className="progress-stat-row">
+      <MouseTooltip
+        className="progress-stat-row"
+        text={formatResourceRate(articleRate)}
+      >
         <span>Articles</span>
-        <strong
-          className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-          data-tooltip={formatResourceRate(articleRate)}
-          tabIndex="0"
-        >
-          {formatNumber(articles)}
+        <strong tabIndex="0">
+          <SmoothNumber value={articles} />
         </strong>
-      </div>
-      <div className="progress-stat-row">
+      </MouseTooltip>
+      <MouseTooltip
+        className="progress-stat-row"
+        text={formatResourceRate(knowledgeRate)}
+      >
         <span>{knowledgeLabel}</span>
-        <strong
-          className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-          data-tooltip={formatResourceRate(knowledgeRate)}
-          tabIndex="0"
-        >
-          {formatNumber(displayedKnowledge)}
+        <strong tabIndex="0">
+          <SmoothNumber value={knowledge} />
         </strong>
-      </div>
+      </MouseTooltip>
       {showWisdom && (
         <div className="progress-stat-row">
           <span>Wisdom</span>
           <strong>
-            {formatNumber(wisdom, 2)}
+            <SmoothNumber value={wisdom} format={formatWhole} />
           </strong>
         </div>
+      )}
+      {/* How much the understood Epiphanies speed Autos up, as a percent
+          over base, once there is one. */}
+      {rateMultiplier > 1 && (
+        <MouseTooltip
+          className="progress-stat-row"
+          text={`Auto Openers and Thinkers sped up ${formatNumber(
+            Math.round((rateMultiplier - 1) * 100),
+          )}%`}
+        >
+          <span>Auto boost</span>
+          <strong tabIndex="0">
+            {formatNumber(Math.round((rateMultiplier - 1) * 100))}%
+          </strong>
+        </MouseTooltip>
       )}
     </div>
   );
 }
 
 // Category currencies, each shown once the player has earned their first,
-// preceded by the current room's Autos/per-room limit (or just a count when
-// `roomAutoLimit` is null), in a section of its own, when `showAutoCount` is
-// set, and followed by Effort, once unlocked, in a section of its own.
-// Shown to the hundredth, rounded down so a balance never looks
-// affordable before it is.
-function formatHundredths(value) {
-  return formatNumber(Math.floor(value * 100 + 1e-9) / 100, 2);
+// preceded by the current room's Autos with its per-room limit under them
+// (or just a count when `roomAutoLimit` is null), in a section of its own, when `showAutoCount` is
+// set, and followed by Reasoning, once unlocked, in a section of its own.
+function formatWhole(value) {
+  return formatNumber(Math.floor(value));
 }
 
 export function CurrencyStats({
@@ -77,25 +89,37 @@ export function CurrencyStats({
   showAutoCount = false,
   roomAutos = 0,
   roomAutoLimit = 0,
-  // { value, max, rate } once Effort is unlocked, else null.
-  effort = null,
+  // { value, max, thinkers, rate } once Reasoning is unlocked, else null.
+  reasoning = null,
   // The next Auto on offer, shown as a button under Autos, or null.
   autoOffer = null,
-  // { gain, max } Effort upgrades, shown as buttons under Effort.
-  effortOffers = null,
+  // { thinker, expand } Reasoning upgrades, shown as buttons under Reasoning.
+  reasoningOffers = null,
+  // The Think button's handler, shown under Reasoning.
+  onThink = null,
+  // The Geneses upgrades on offer (Mastery), shown in a section
+  // of their own under Reasoning, or null.
+  genesisOffers = null,
+  // Vital Articles' multiplier on how fast Autos open articles.
   rateMultiplier = 1,
 }) {
   const shown = CURRENCIES.filter(
     ({ id }) => earnedCurrencies[id] || (currencies[id] ?? 0) > 0,
   );
   const showAutos = showAutoCount || autoOffer;
-  const autoCount = (
-    <strong>
-      {formatNumber(roomAutos)}
-      {roomAutoLimit !== null && `/${formatNumber(roomAutoLimit)}`}
-    </strong>
-  );
-  if (shown.length === 0 && !showAutos && !effort) {
+  // The count, with the room's limit under it, like Reasoning's maximum.
+  const autoCount =
+    roomAutoLimit === null ? (
+      <strong>{formatNumber(roomAutos)}</strong>
+    ) : (
+      <span className="stat-row-value">
+        <strong>{formatNumber(roomAutos)}</strong>
+        <span className="shop-button-cost">
+          Max: {formatNumber(roomAutoLimit)}
+        </span>
+      </span>
+    );
+  if (shown.length === 0 && !showAutos && !reasoning && !genesisOffers?.length) {
     return null;
   }
   return (
@@ -107,12 +131,17 @@ export function CurrencyStats({
             // The whole row buys the next Auto, its price under the name.
             <ShopButton
               offer={autoOffer}
-              label="Autos"
-              // What one more Auto adds to the room's opening rate.
-              tooltip={`+${(
-                articlesPerSecond(roomAutos + 1, rateMultiplier) -
-                articlesPerSecond(roomAutos, rateMultiplier)
-              ).toFixed(1)} Pages/sec`}
+              label="Auto Opener"
+              // What one more Auto adds to the room's opening rate, or
+              // "Full" when the room has no space for another.
+              tooltip={
+                roomAutoLimit !== null && roomAutos >= roomAutoLimit
+                  ? "Full"
+                  : `+${(
+                      articlesPerSecond(roomAutos + 1, rateMultiplier) -
+                      articlesPerSecond(roomAutos, rateMultiplier)
+                    ).toFixed(1)} Pages/sec`
+              }
             >
               {autoCount}
             </ShopButton>
@@ -127,7 +156,11 @@ export function CurrencyStats({
       {shown.length > 0 && (
         <div className="progress-container currency-stats">
           {shown.map((currency) => (
-            <div className="progress-stat-row" key={currency.id}>
+            <MouseTooltip
+              className="progress-stat-row"
+              key={currency.id}
+              text={formatResourceRate(currencyRates[currency.id] ?? 0, 3)}
+            >
               <span
                 className="currency-underline"
                 // The same color as the currency's column in the room tree.
@@ -135,48 +168,91 @@ export function CurrencyStats({
               >
                 {currency.name}
               </span>
-              <strong
-                className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-                data-tooltip={formatResourceRate(currencyRates[currency.id] ?? 0, 3)}
-                tabIndex="0"
-              >
-                {formatHundredths(currencies[currency.id] ?? 0)}
+              <strong tabIndex="0">
+                <SmoothNumber
+                  value={currencies[currency.id] ?? 0}
+                  format={formatCurrency}
+                />
               </strong>
-            </div>
+            </MouseTooltip>
           ))}
         </div>
       )}
-      {/* Effort, in its own section under the currencies. */}
-      {effort && (
+      {/* Reasoning, in its own section under the currencies. */}
+      {reasoning && (
         <div className="progress-container currency-stats">
-          <div className="progress-stat-row">
-            <span>Effort</span>
+          <MouseTooltip
+            className="progress-stat-row"
+            ignore=".think-button"
+            text={
+              reasoning.value > reasoning.max
+                ? "Over max: from an Event"
+                : reasoning.value >= reasoning.max
+                ? "Full"
+                : formatResourceRate(reasoning.rate, 1)
+            }
+          >
+            {/* The name, with the small Think button under it. */}
+            <span className="reasoning-label">
+              Reasoning
+              {onThink && (
+                <button
+                  type="button"
+                  className="topic-auto-buy think-button"
+                  disabled={reasoning.value >= reasoning.max}
+                  onClick={onThink}
+                >
+                  Think
+                </button>
+              )}
+            </span>
             {/* The balance, with the maximum under it. */}
             <span className="stat-row-value">
               <strong
-                className="hover-tooltip resource-rate-tooltip number-rate-tooltip"
-                data-tooltip={
-                  effort.value >= effort.max
-                    ? "Full"
-                    : formatResourceRate(effort.rate, 0)
+                className={
+                  reasoning.value > reasoning.max ? "reasoning-over-max" : undefined
                 }
                 tabIndex="0"
               >
                 {/* Rounded down, so a balance never looks affordable before
-                    it is. */}
-                {formatNumber(Math.floor(effort.value))}
+                    it is. Rolls only once an Auto Thinker earns it over
+                    time: clicks on Think alone show at once. */}
+                <SmoothNumber
+                  value={reasoning.value}
+                  format={formatWhole}
+                  animate={(reasoning.thinkers ?? 0) > 0}
+                />
               </strong>
               <span className="shop-button-cost">
-                Max: {formatNumber(effort.max)}
+                Max: {formatNumber(reasoning.max)}
               </span>
             </span>
-          </div>
-          {effortOffers && (
+          </MouseTooltip>
+          {reasoningOffers && (
             <>
-              <ShopButton offer={effortOffers.gain} label="+ Speed" />
-              <ShopButton offer={effortOffers.max} label="+ Max" />
+              {reasoningOffers.thinker && (
+                <ShopButton offer={reasoningOffers.thinker} label="Auto Thinker">
+                  {/* How many are bought, like Auto Opener's count. */}
+                  <strong>{formatNumber(reasoning.thinkers ?? 0)}</strong>
+                </ShopButton>
+              )}
+              {reasoningOffers.expand && (
+                <ShopButton offer={reasoningOffers.expand} label="Expand" />
+              )}
             </>
           )}
+        </div>
+      )}
+      {/* The Geneses upgrades, in their own section under Reasoning. */}
+      {genesisOffers?.length > 0 && (
+        <div className="progress-container currency-stats">
+          {genesisOffers.map((offer) => (
+            <ShopButton
+              key={offer.card.id}
+              offer={offer}
+              label={offer.card.title}
+            />
+          ))}
         </div>
       )}
     </>

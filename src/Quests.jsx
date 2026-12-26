@@ -1,8 +1,17 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { formatNumber } from "./format.js";
+import { memo, useEffect, useMemo, useState } from "react";
+import { cooldownText, formatNumber } from "./format.js";
+import {
+  isUnclaimedQuest,
+  MAX_QUEST_DIFFICULTY,
+} from "./game/quests.js";
+
+// A quest whose card is done: completed and claimed.
+function isFinished(entry) {
+  return entry.complete && !isUnclaimedQuest(entry);
+}
 
 // Time left on a timed quest, ticking down each second.
-function QuestTimer({ expiresAt }) {
+export function QuestTimer({ expiresAt }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);
@@ -17,104 +26,159 @@ function QuestTimer({ expiresAt }) {
   );
 }
 
-function Quests(props) {
-  const { quests } = props;
+// The gray bar behind a cooling-down Start button: it starts at the share of
+// the cooldown still to go and shrinks to nothing by `readyAt`, as one CSS
+// animation. Its start is fixed when it mounts, so ticks don't disturb it.
+function CooldownBar({ readyAt, cooldownMs }) {
+  const [style] = useState(() => {
+    const left = Math.max(0, readyAt - Date.now());
+    const share = cooldownMs > 0 ? Math.min(1, left / cooldownMs) : 1;
+    return { "--cooldown-from": `${share * 100}%`, animationDuration: `${left}ms` };
+  });
+  return <span className="quest-start-cooldown" aria-hidden="true" style={style} />;
+}
 
-  const openQuests = Object.keys(quests).filter((id) => !quests[id].complete);
-  const [visibleQuests, setVisibleQuests] = useState(openQuests);
-  const previousCompletion = useRef(
-    Object.fromEntries(
-      Object.entries(quests).map(([id, entry]) => [id, entry.complete]),
-    ),
-  );
-  const removalTimers = useRef(new Map());
-
+// "Quest Ready" / "Event Ready" (click to start). Until `readyAt` it counts
+// down, with a gray bar behind the text draining away over the `cooldownMs`
+// cooldown; dimmed with `lockedText` while `locked`.
+export function StartButton({
+  kind,
+  readyAt,
+  cooldownMs = 0,
+  onStart,
+  locked = false,
+  lockedText,
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const waiting = readyAt > now;
   useEffect(() => {
-    const newlyCompleted = Object.entries(quests)
-      .filter(
-        ([id, entry]) =>
-          entry.complete && previousCompletion.current[id] === false,
-      )
-      .map(([id]) => id);
-    previousCompletion.current = Object.fromEntries(
-      Object.entries(quests).map(([id, entry]) => [id, entry.complete]),
-    );
-    setVisibleQuests((current) => {
-      const next = current.filter((id) => quests[id]);
-      const currentlyOpen = Object.keys(quests).filter(
-        (id) => !quests[id].complete,
-      );
-      for (const id of [...currentlyOpen, ...newlyCompleted]) {
-        if (!next.includes(id)) next.push(id);
-      }
-      return next;
-    });
-    for (const id of newlyCompleted) {
-      if (removalTimers.current.has(id)) continue;
-      const timer = setTimeout(() => {
-        removalTimers.current.delete(id);
-        setVisibleQuests((current) =>
-          current.filter((questId) => questId !== id),
-        );
-      }, 1000);
-      removalTimers.current.set(id, timer);
-    }
-  }, [quests]);
+    if (!(readyAt > Date.now())) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [readyAt]);
+  const label = waiting
+    ? `Next ${kind} in ${cooldownText(readyAt - now)}`
+    : locked
+      ? lockedText
+      : `${kind} Ready`;
+  const ready = !waiting && !locked;
+  const bar = waiting && (
+    <CooldownBar key={readyAt} readyAt={readyAt} cooldownMs={cooldownMs} />
+  );
+  return (
+    <button
+      type="button"
+      className={`quest-start ${kind.toLowerCase()}-start${waiting ? " cooling-down" : ""}`}
+      disabled={waiting || locked}
+      onClick={onStart}
+    >
+      {bar}
+      <span className="quest-start-title">{label}</span>
+      {ready && <span className="quest-start-subtitle">Click to start</span>}
+    </button>
+  );
+}
 
-  useEffect(
-    () => () => {
-      for (const timer of removalTimers.current.values()) {
-        clearTimeout(timer);
-      }
-    },
-    [],
+const DIFFICULTY_NAMES = { 1: "Easy", 2: "Medium", 3: "Hard" };
+
+// A quest's difficulty as filled stars in the card's top right corner: none
+// for an easy quest, one for medium, two for hard.
+export function QuestDifficulty({ difficulty }) {
+  const level = Math.max(1, Math.min(MAX_QUEST_DIFFICULTY, difficulty));
+  const stars = level - 1;
+  if (stars === 0) return null;
+  const label = `Difficulty: ${DIFFICULTY_NAMES[level] ?? level}`;
+  return (
+    <div
+      className="quest-difficulty"
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      {"★".repeat(stars)}
+    </div>
+  );
+}
+
+function Quests({ start = null, onClaim, ...props }) {
+  // An intro quest that lapsed stays in the save (so it is not offered again)
+  // but is gone from the panel, like any other lapsed quest.
+  const quests = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(props.quests).filter(([, entry]) => !entry.expired),
+      ),
+    [props.quests],
   );
 
-  // visibleQuests is pruned in an effect, which runs after render, so it can
-  // still hold ids of quests that were just removed (e.g. expired timed quests).
-  const renderedQuests = visibleQuests.filter((id) => quests[id]);
-  for (const id of openQuests) {
-    if (!renderedQuests.includes(id)) renderedQuests.push(id);
-  }
+  // A claimed quest's card is gone at once.
+  const renderedQuests = Object.keys(quests).filter(
+    (id) => !isFinished(quests[id]),
+  );
   const displayedQuests = renderedQuests.slice(0, 2);
-  if (renderedQuests.length === 0) {
+  // The button takes the quest card's place once the last card is gone.
+  const showStart = start && renderedQuests.length === 0;
+  if (renderedQuests.length === 0 && !showStart) {
     return null;
   }
 
   return (
     <section className="menu-panel quests-panel">
-      <h2>Quests</h2>
       <div className="quests">
         {displayedQuests.map((id) => {
           const entry = quests[id];
+          const reward =
+            entry.quest.rewardLabel ??
+            `${formatNumber(entry.reward ?? entry.quest.reward)} Knowledge`;
           return (
             <div
-              className={`quest${entry.complete ? " completing" : ""}`}
+              className={`quest${entry.complete ? " claimable" : ""}`}
               key={id}
             >
               <div className="quest-text">
-                <div className="quest-highlight quest-text">New Quest!</div>{" "}
-                <div className="quest-text">
+                <div className="quest-highlight quest-text">
+                  {entry.complete ? "Quest Complete!" : "New Quest!"}
+                </div>{" "}
+                <div
+                  className={`quest-text${entry.complete ? " quest-done-desc" : ""}`}
+                >
                   {entry.quest.desc}
                 </div>
+                {entry.quest.difficulty && (
+                  <QuestDifficulty difficulty={entry.quest.difficulty} />
+                )}
               </div>
-              <div className="quest-text">
-                Reward:{" "}
-                {entry.quest.rewardLabel ??
-                  `${formatNumber(entry.reward ?? entry.quest.reward)} Knowledge`}
-              </div>
-              {typeof entry.expiresAt === "number" && !entry.complete && (
-                <QuestTimer expiresAt={entry.expiresAt} />
-              )}
-              {entry.complete && (
-                <div className="quest-complete-check" aria-hidden="true">
-                  <span className="quest-complete-mark"></span>
-                </div>
+              {entry.complete ? (
+                <button
+                  type="button"
+                  className="timeline-buy quest-claim"
+                  onClick={() => onClaim?.(id)}
+                >
+                  Claim ({reward})
+                </button>
+              ) : (
+                <>
+                  <div className="quest-text">Reward: {reward}</div>
+                  {typeof entry.expiresAt === "number" && (
+                    <QuestTimer expiresAt={entry.expiresAt} />
+                  )}
+                </>
               )}
             </div>
           );
         })}
       </div>
+      {showStart && (
+        <StartButton
+          kind="Quest"
+          readyAt={start.readyAt}
+          cooldownMs={start.cooldownMs}
+          onStart={start.onStart}
+          locked={start.locked}
+          lockedText="Open more articles for new quests"
+        />
+      )}
     </section>
   );
 }

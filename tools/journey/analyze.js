@@ -3,16 +3,37 @@
 // visual tool.
 
 export const GUIDELINES = {
-  // Hours of open play for the regular player to finish (every Wisdom card
-  // and Vital Article).
+  // Hours of open play for the regular player to finish (win on the Geneses
+  // tab; before Geneses, every Wisdom card and Epiphany).
   targetHours: 5,
   targetSlack: 0.2,
   // Active minutes without buying anything before a player is stuck.
   dryWarnMinutes: 10,
   dryFailMinutes: 20,
-  // Max Effort upgrades: few, and far apart.
-  maxBoostsAtMost: 8,
-  maxBoostGapMinutes: 15,
+  // Expands matter without walling: the share of the regular player's card
+  // waiting time spent with the next card over the capacity (waiting on an
+  // Expand) should sit between these, and pass the warn mark at most.
+  capacityBlockedLow: 0.03,
+  capacityBlockedPass: 0.3,
+  capacityBlockedWarn: 0.45,
+  // Articles opened by the end, as a share of the snapshot: the game should
+  // carry the player most of the way through Wikipedia. At least this much
+  // passes, at least the warn mark warns.
+  openedPass: 0.6,
+  openedWarn: 0.3,
+  // The regular player's later Epiphanies come no slower than this many
+  // times its early ones (median gap of the last four against the first
+  // four after the second): pass and warn.
+  epiphanyGapPass: 1.5,
+  epiphanyGapWarn: 2.5,
+  // The regular player's Geneses record against the win, as a share:
+  // pass and warn.
+  recordPass: 1,
+  recordWarn: 0.25,
+  // Think is a start, not the engine: the share of the regular player's
+  // Reasoning that came from pressing Think, pass and warn.
+  clickedSharePass: 0.35,
+  clickedShareWarn: 0.6,
 };
 
 const quantile = (values, q) => {
@@ -56,15 +77,25 @@ export function milestones(run, rules) {
   const m = {
     "First Auto": firstAt(run, (e) => e.kind === "auto"),
     "Rooms tab": firstAt(run, (e) => e.kind === "milestone" && e.label.startsWith("Rooms")),
-    "Effort + Reconstructions": firstAt(run, (e) => e.kind === "milestone" && e.label.startsWith("Reconstructions")),
-    "First Wisdom card": firstAt(run, (e) => e.kind === "card"),
-    "First Vital Article": firstAt(run, (e) => e.kind === "vital"),
+    "Reconstructions tab": firstAt(run, (e) => e.kind === "milestone" && e.label.startsWith("Reconstructions")),
+    "Reasoning": firstAt(run, (e) => e.kind === "milestone" && e.label === "Reasoning unlocked"),
+    "First Auto Thinker": firstAt(run, (e) => e.kind === "thinker"),
+    "First Expand": firstAt(run, (e) => e.kind === "expand"),
+    "First Reconstruction": firstAt(run, (e) => e.kind === "card"),
   };
-  for (const n of [10, 20, 30, 40, rules.wisdomCards.length]) {
-    m[`Wisdom card ${n}`] = firstAt(run, (e) => e.kind === "card" && e.index === n);
+  if (rules.geneses.enabled) {
+    m["Geneses tab"] = firstAt(run, (e) => e.kind === "milestone" && e.label === "Geneses tab");
+    m["First civilization"] = firstAt(run, (e) => e.kind === "civ");
+    m["Mastery 1"] = firstAt(run, (e) => e.kind === "genesisUpgrade" && e.label === "Mastery 1");
+    m["Civilization of 100 years"] = firstAt(run, (e) => e.kind === "civEnd" && e.years >= 100);
+    m["Civilization of 1,000 years"] = firstAt(run, (e) => e.kind === "civEnd" && e.years >= 1000);
   }
-  for (let n = 2; n <= rules.vital.count; n += 1) {
-    m[`Vital Article ${n}`] = firstAt(run, (e) => e.kind === "vital" && e.label.endsWith(` ${n}`));
+  if (rules.epiphany.count > 0) m["First Epiphany"] = firstAt(run, (e) => e.kind === "epiphany");
+  for (const n of [...new Set([10, 20, rules.wisdomCards.length])]) {
+    m[`Reconstruction ${n}`] = firstAt(run, (e) => e.kind === "card" && e.index === n);
+  }
+  for (let n = 2; n <= rules.epiphany.count; n += 1) {
+    m[`Epiphany ${n}`] = firstAt(run, (e) => e.kind === "epiphany" && e.label.endsWith(` ${n}`));
   }
   m.Finished = run.finishedAt;
   return m;
@@ -127,11 +158,22 @@ export function summarize(runs, rules) {
     }),
   );
   const at5 = runs.map((r) => snapshotAt(r, GUIDELINES.targetHours * 3600));
-  const effortMaxTimes = rep.events.filter((e) => e.kind === "effortMax").map((e) => e.t);
-  const maxGaps = effortMaxTimes.slice(1).map((t, i) => t - effortMaxTimes[i]);
+  const expandTimes = rep.events.filter((e) => e.kind === "expand").map((e) => e.t);
+  const expandGaps = expandTimes.slice(1).map((t, i) => t - expandTimes[i]);
   const purchases = rep.events.filter((e) =>
-    ["auto", "room", "capacity", "effortGain", "effortMax", "level", "card", "vital"].includes(e.kind),
+    ["auto", "room", "capacity", "thinker", "expand", "level", "card", "epiphany", "civ", "genesisUpgrade"].includes(e.kind),
   );
+  // What held the representative run's cards back: cards per binding
+  // resource, overall and for the first ten.
+  const bindingCounts = {};
+  const earlyBindingCounts = {};
+  for (const card of rep.cardLog) {
+    const key = card.binding ?? "none";
+    bindingCounts[key] = (bindingCounts[key] ?? 0) + 1;
+    if (card.index <= 10) earlyBindingCounts[key] = (earlyBindingCounts[key] ?? 0) + 1;
+  }
+  const waited = rep.cardLog.reduce((sum, c) => sum + c.took, 0);
+  const blocked = rep.cardLog.reduce((sum, c) => sum + c.blockedByMax, 0);
   // Distinct kinds of purchase per half hour of play.
   const windows = [];
   for (let t = 0; t < end(rep); t += 1800) {
@@ -142,7 +184,7 @@ export function summarize(runs, rules) {
   const growthEnd = end(rep);
   const growth = {
     knowledge: growthPerHour(rep, (s) => s.rates.autoKnowledge, growthEnd),
-    effort: growthPerHour(rep, (s) => s.rates.effort, growthEnd),
+    reasoning: growthPerHour(rep, (s) => s.rates.reasoning, growthEnd),
     currencies: growthPerHour(
       rep,
       (s) => rules.currencies.reduce((sum, c) => sum + (s.rates[c.id] ?? 0), 0),
@@ -150,32 +192,72 @@ export function summarize(runs, rules) {
     ),
   };
   const earnedK = rep.final.earned.knowledge;
+  // Epiphanies: the gaps between them, early and late.
+  const epiphanyTimes = rep.events.filter((e) => e.kind === "epiphany").map((e) => e.t);
+  const epiphanyGaps = epiphanyTimes.slice(1).map((t, i) => t - epiphanyTimes[i]);
+  // Geneses: how long civilizations last, and the events' share.
+  const civYears = runs.flatMap((r) => r.final.civYears ?? []);
+  const sumOf = (pick) => runs.reduce((sum, r) => sum + (pick(r) ?? 0), 0);
+  const catastrophesPaid = (kind) => sumOf((r) => r.final.catastrophes?.[kind]);
+  const catastrophesTotal = catastrophesPaid("population") + catastrophesPaid("skills") + catastrophesPaid("miracles");
+  const reconAnswered = sumOf((r) => r.final.reconEvents?.yes) + sumOf((r) => r.final.reconEvents?.no);
+  // Share of every category currency spent that went to the Geneses tab.
+  const currencySpent = rules.currencies.reduce((sum, c) => sum + rep.final.spent[c.id], 0);
+  const genesisSpent = rules.currencies.reduce((sum, c) => sum + (rep.final.genesisSpent?.[c.id] ?? 0), 0);
+  const currencyEarned = rules.currencies.reduce((sum, c) => sum + rep.final.earned[c.id], 0);
   return {
     rep,
     runs: runs.length,
     finished: runs.filter((r) => r.finishedAt !== null).length / runs.length,
     finishMedian: median(runs.map((r) => r.finishedAt ?? Infinity)),
     cardsAt5: median(at5.map((s) => s.cards)),
-    vitalsAt5: median(at5.map((s) => s.vitals)),
+    epiphaniesAt5: median(at5.map((s) => s.epiphanies)),
     cardsAtEnd: median(runs.map((r) => r.final.cards)),
-    vitalsAtEnd: median(runs.map((r) => r.final.vitals)),
+    epiphaniesAtEnd: median(runs.map((r) => r.final.epiphanies)),
+    recordAtEnd: median(runs.map((r) => r.final.record)),
+    civsAtEnd: median(runs.map((r) => r.final.civs)),
+    epiphanyTimes,
+    epiphanyGaps,
+    civYearsMedian: median(civYears),
+    civYearsP90: civYears.length ? quantile(civYears, 0.9) : null,
+    genesisWisdomAtEnd: median(runs.map((r) => r.final.genesisWisdom)),
+    upgradesAtEnd: Object.fromEntries(
+      Object.keys(rules.geneses.upgrades ?? {}).map((kind) => [kind, median(runs.map((r) => r.final.genesisUpgrades?.[kind] ?? 0))]),
+    ),
+    bestEraAtEnd: median(runs.map((r) => r.final.bestEra ?? 0)),
+    catastrophesMedian: median(runs.map((r) => (r.final.catastrophes?.population ?? 0) + (r.final.catastrophes?.skills ?? 0) + (r.final.catastrophes?.miracles ?? 0))),
+    catastropheSkillShare: catastrophesTotal > 0 ? catastrophesPaid("skills") / catastrophesTotal : 0,
+    catastrophePopulationShare: catastrophesTotal > 0 ? catastrophesPaid("population") / catastrophesTotal : 0,
+    reconEventYesShare: reconAnswered > 0 ? sumOf((r) => r.final.reconEvents?.yes) / reconAnswered : 0,
+    genesisShareOfSpent: currencySpent > 0 ? genesisSpent / currencySpent : 0,
+    currencySpentShare: currencyEarned > 0 ? currencySpent / currencyEarned : 0,
     calendarDays: median(runs.map((r) => r.calendarSeconds / 86400)),
     sessions: median(runs.map((r) => r.sessions)),
     milestones: milestoneSummary,
     longestDry: median(runs.map((r) => r.stats.longestDry)),
     longestDryWorst: Math.max(...runs.map((r) => r.stats.longestDry)),
-    effortMaxCount: median(runs.map((r) => r.final.effortMaxBought)),
-    effortMaxGapMedian: median(maxGaps),
-    effortMaxGapMin: maxGaps.length ? Math.min(...maxGaps) : null,
-    effortMaxTimes,
+    expandCount: median(runs.map((r) => r.final.expandsBought)),
+    thinkerCount: median(runs.map((r) => r.final.thinkersBought)),
+    expandGapMedian: median(expandGaps),
+    expandGapMin: expandGaps.length ? Math.min(...expandGaps) : null,
+    expandTimes,
+    bindingCounts,
+    earlyBindingCounts,
+    // Share of the time cards waited with the next card over the capacity.
+    capacityBlockedShare: waited > 0 ? blocked / waited : 0,
+    // Share of the Reasoning earned that came from pressing Think.
+    clickedShare: median(
+      runs.map((r) => (r.final.earned.reasoning > 0 ? r.final.reasoningClicked / r.final.earned.reasoning : 0)),
+    ),
     closeCallsPerActiveHour: activeH > 0 ? rep.stats.closeCalls / activeH : 0,
     kindsPerHalfHour: windows.length ? windows.reduce((a, b) => a + b, 0) / windows.length : 0,
     questShare: earnedK > 0 ? rep.final.questKnowledge / earnedK : 0,
+    cardKnowledgeShare: earnedK > 0 ? (rep.final.cardKnowledge ?? 0) / earnedK : 0,
     questsDone: rep.stats.questsDone,
     questsMissed: rep.stats.questsMissed,
-    effortWasteShare:
-      rep.final.earned.effort + rep.final.effortWasted > 0
-        ? rep.final.effortWasted / (rep.final.earned.effort + rep.final.effortWasted)
+    reasoningWasteShare:
+      rep.final.earned.reasoning + rep.final.reasoningWasted > 0
+        ? rep.final.reasoningWasted / (rep.final.earned.reasoning + rep.final.reasoningWasted)
         : 0,
     growth,
     cardLog: rep.cardLog,
@@ -202,7 +284,7 @@ export function checks(summaries, rules) {
     const parts = Object.entries(summaries).map(([id, s]) =>
       Number.isFinite(s.finishMedian)
         ? `${id} finishes in ${fmtH(s.finishMedian)}`
-        : `${id} never finishes (${s.cardsAtEnd}/${rules.wisdomCards.length} cards, ${s.vitalsAtEnd}/${rules.vital.count} Vital Articles at the end)`,
+        : `${id} never finishes (${s.cardsAtEnd}/${rules.wisdomCards.length} cards${rules.epiphany.count > 0 ? `, ${s.epiphaniesAtEnd}/${rules.epiphany.count} Epiphanies` : ""}${rules.geneses.enabled ? `, record ${Math.round(s.recordAtEnd)} years` : ""} at the end)`,
     );
     out.push({
       id: "length",
@@ -225,7 +307,7 @@ export function checks(summaries, rules) {
     }
     const reg = summaries.regular?.growth;
     const regText = reg
-      ? `Regular's rates grow per hour: Knowledge from Autos ×${reg.knowledge?.perHour.toFixed(2) ?? "–"}, Effort ×${reg.effort?.perHour.toFixed(2) ?? "–"}, currencies ×${reg.currencies?.perHour.toFixed(2) ?? "–"}.`
+      ? `Regular's rates grow per hour: Knowledge from Autos ×${reg.knowledge?.perHour.toFixed(2) ?? "–"}, Auto Thinkers' Reasoning ×${reg.reasoning?.perHour.toFixed(2) ?? "–"}, currencies ×${reg.currencies?.perHour.toFixed(2) ?? "–"}.`
       : "";
     out.push({
       id: "exponential",
@@ -264,32 +346,109 @@ export function checks(summaries, rules) {
   {
     const parts = Object.entries(summaries).map(
       ([id, s]) =>
-        `${id} ${s.effortMaxCount} upgrades${s.effortMaxGapMin !== null ? `, closest two ${fmtH(s.effortMaxGapMin)} apart` : ""}`,
+        `${id} ${s.expandCount} Expands${s.expandGapMin !== null ? ` (closest two ${fmtH(s.expandGapMin)} apart)` : ""} and ${s.thinkerCount} Auto Thinkers, cards over capacity ${Math.round(s.capacityBlockedShare * 100)}% of their wait`,
     );
-    const counts = Object.values(summaries).map((s) => s.effortMaxCount);
-    const gaps = Object.values(summaries).map((s) => s.effortMaxGapMedian ?? Infinity);
-    const ok = Math.max(...counts) <= GUIDELINES.maxBoostsAtMost && Math.min(...gaps) >= GUIDELINES.maxBoostGapMinutes * 60;
+    const share = reg?.capacityBlockedShare ?? 0;
     out.push({
-      id: "maxEffort",
-      guideline: "Max Effort boosts are rare and exciting",
-      status: status(ok, Math.max(...counts) <= GUIDELINES.maxBoostsAtMost * 1.5),
-      detail: `${parts.join("; ")}.`,
+      id: "capacity",
+      guideline: "Expands matter after each Epiphany without walling the cards",
+      status: status(
+        share >= GUIDELINES.capacityBlockedLow && share <= GUIDELINES.capacityBlockedPass,
+        share <= GUIDELINES.capacityBlockedWarn,
+      ),
+      detail: `${parts.join("; ")}. Aim: ${Math.round(GUIDELINES.capacityBlockedLow * 100)}–${Math.round(GUIDELINES.capacityBlockedPass * 100)}% of the regular player's wait.`,
+    });
+  }
+
+  {
+    const parts = Object.entries(summaries).map(
+      ([id, s]) => `${id} ${Math.round(s.clickedShare * 100)}% of its Reasoning from Think`,
+    );
+    const share = reg?.clickedShare ?? 0;
+    out.push({
+      id: "think",
+      guideline: "Think starts the Reasoning economy, Auto Thinkers carry it",
+      status: status(share <= GUIDELINES.clickedSharePass, share <= GUIDELINES.clickedShareWarn),
+      detail: `${parts.join("; ")} (presses: ${rules.reasoning.clicksPerSecond}/s for ${Math.round(rules.reasoning.clickShare * 100)}% of active time, while Reasoning is what the player waits on).`,
     });
   }
 
   if (cas && hard) {
-    const c = cas.milestones["First Wisdom card"];
+    const c = cas.milestones["First Reconstruction"];
     out.push({
       id: "onboarding",
       guideline: "Early game lands for every player",
       status: status((c.p90 ?? Infinity) <= 3600, (c.p90 ?? Infinity) <= 2 * 3600),
-      detail: `First Wisdom card: Hardcore ${fmtH(hard.milestones["First Wisdom card"].median)}, Regular ${fmtH(reg?.milestones["First Wisdom card"].median)}, Casual ${fmtH(c.median)} (slowest tenth of Casual runs ${fmtH(c.p90)}).`,
+      detail: `First Reconstruction: Hardcore ${fmtH(hard.milestones["First Reconstruction"].median)}, Regular ${fmtH(reg?.milestones["First Reconstruction"].median)}, Casual ${fmtH(c.median)} (slowest tenth of Casual runs ${fmtH(c.p90)}).`,
+    });
+  }
+
+  {
+    const share = reg?.openedShare ?? 0;
+    out.push({
+      id: "articles",
+      guideline: `Articles opened approach the ${(rules.totalArticles / 1e6).toFixed(0)}M snapshot`,
+      status: status(share >= GUIDELINES.openedPass, share >= GUIDELINES.openedWarn),
+      detail: Object.entries(summaries)
+        .map(([id, s]) => `${id} ${(s.openedShare * 100).toFixed(1)}% (${Math.round((s.openedShare * rules.totalArticles) / 1000).toLocaleString("en")}k)`)
+        .join(", ") + ` by the end; Epiphanies speed Autos ×${rules.epiphany.speed} each and multiply yield ×${rules.epiphany.yield}.`,
+    });
+  }
+
+  if (rules.epiphany.count > 0) {
+    const gaps = reg?.epiphanyGaps ?? [];
+    // Leave out the first gap (the first two often come together).
+    const early = median(gaps.slice(1, 5));
+    const late = median(gaps.slice(-4));
+    const ratio = early && late ? late / early : null;
+    const parts = Object.entries(summaries).map(
+      ([id, s]) => `${id}: ${s.epiphanyTimes.map((t) => fmtH(t)).join(", ") || "none"}`,
+    );
+    out.push({
+      id: "epiphanies",
+      guideline: "Each Epiphany lands about as soon as the last",
+      status: ratio === null ? "warn" : status(ratio <= GUIDELINES.epiphanyGapPass, ratio <= GUIDELINES.epiphanyGapWarn),
+      detail: `Regular's last gaps are ×${ratio?.toFixed(2) ?? "–"} its early ones. Epiphanies at ${parts.join("; ")}.`,
+    });
+  }
+
+  if (rules.geneses.enabled) {
+    const share = (reg?.recordAtEnd ?? 0) / rules.geneses.winYears;
+    const parts = Object.entries(summaries).map(
+      ([id, s]) =>
+        `${id} ${s.civsAtEnd} civilizations lasting ${Math.round(s.civYearsMedian ?? 0)} years (p90 ${Math.round(s.civYearsP90 ?? 0)}), record ${Math.round(s.recordAtEnd).toLocaleString("en")}, ${Math.round(s.genesisWisdomAtEnd).toLocaleString("en")} Wisdom, upgrades ${Object.entries(s.upgradesAtEnd).map(([k, n]) => `${k} ${n}`).join(", ")}`,
+    );
+    out.push({
+      id: "geneses",
+      guideline: `A civilization can reach the ${rules.geneses.winYears.toLocaleString("en")}-year win`,
+      status: status(share >= GUIDELINES.recordPass, share >= GUIDELINES.recordWarn),
+      detail: `By the end (medians): ${parts.join("; ")}.`,
+    });
+    const events = Object.entries(summaries).map(
+      ([id, s]) =>
+        `${id} met ${s.catastrophesMedian} catastrophes, paid ${Math.round(s.catastropheSkillShare * 100)}% in skills and ${Math.round(s.catastrophePopulationShare * 100)}% in Population; Yes to ${Math.round(s.reconEventYesShare * 100)}% of Reconstruction events`,
+    );
+    const skillShare = reg?.catastropheSkillShare ?? 0;
+    out.push({
+      id: "catastrophes",
+      guideline: "Catastrophes are a real choice between skills and Population",
+      status: status(skillShare >= 0.25 && skillShare <= 0.85, skillShare >= 0.1 && skillShare <= 0.95),
+      detail: `Catastrophes (medians per run): ${events.join("; ")}.`,
+    });
+    const sink = Object.entries(summaries).map(
+      ([id, s]) => `${id} ${Math.round(s.genesisShareOfSpent * 100)}% of category currency spent went to Geneses (spent ${Math.round(s.currencySpentShare * 100)}% of all earned)`,
+    );
+    out.push({
+      id: "sink",
+      guideline: "Geneses gives category currencies a second use",
+      status: status((reg?.genesisShareOfSpent ?? 0) >= 0.15, (reg?.genesisShareOfSpent ?? 0) >= 0.05),
+      detail: `${sink.join("; ")}.`,
     });
   }
   return out;
 }
 
-const CURRENCY_NAMES = { knowledge: "Knowledge", effort: "Effort" };
+const CURRENCY_NAMES = { knowledge: "Knowledge", reasoning: "Reasoning" };
 const nameOf = (rules, id) => CURRENCY_NAMES[id] ?? rules.currencies.find((c) => c.id === id)?.name ?? id;
 
 // Suggestions, each with the evidence that led to it and, where one lever
@@ -312,14 +471,20 @@ export function recommendations(summaries, rules) {
   }
   const stalledOn = rules.wisdomCards[reg.cardLog.length];
   if (heldTotal > 0) {
-    const effortShare = (held.effort ?? 0) / heldTotal;
-    if (effortShare > 0.4) {
+    const reasoningShare = (held.reasoning ?? 0) / heldTotal;
+    if (reasoningShare > 0.4) {
+      const r = rules.reasoning;
+      const overCap = maxBlocked > 0.3 * (held.reasoning ?? 0);
       recs.push({
         severity: "high",
-        title: "Effort, not currencies, paces the Wisdom track",
-        why: `For the regular player Effort was the last requirement met on ${reg.cardLog.filter((c) => c.binding === "effort").length} of ${reg.cardLog.length} cards and held them back ${Math.round(effortShare * 100)}% of the waiting time; the Max Effort cap alone blocked cards for ${fmtH(maxBlocked)}. Card Effort grows ×${(1.17).toFixed(2)} a card, but Max Effort grows by a flat ${rules.effort.maxStep.toLocaleString("en")} while its price grows ×${rules.effort.max.mult}, so the cap falls behind for good${stalledOn ? `: the run stalls at card ${reg.cardLog.length + 1}, ${stalledOn.skill}` : ""}.`,
-        fix: "Make each Max Effort upgrade multiply the cap (×2) at a steeper price, so it is bought a handful of times and each one opens up the next stretch of cards.",
-        overrides: { "effort.maxMode": "multiply", "effort.maxMult": 2, "effort.max.start": 1000, "effort.max.mult": 4 },
+        title: "Reasoning, not currencies, paces the Wisdom track",
+        why: `For the regular player Reasoning was the last requirement met on ${reg.cardLog.filter((c) => c.binding === "reasoning").length} of ${reg.cardLog.length} cards and held them back ${Math.round(reasoningShare * 100)}% of the waiting time; cards sat over the capacity for ${fmtH(maxBlocked)}. It ended with ${reg.thinkerCount} Auto Thinkers (${r.thinkerRate}/s each, price ×${r.thinker.mult}) and ${reg.expandCount} Expands, and ${Math.round(reg.clickedShare * 100)}% of its Reasoning came from Think${stalledOn ? `; the run stalls at card ${reg.cardLog.length + 1}, ${stalledOn.skill}` : ""}.`,
+        fix: overCap
+          ? "The capacity is what holds the cards: shorten the Expand cooldown or raise the step, so a card's price fits soon after it comes up."
+          : "The fill rate is what holds the cards: make Auto Thinkers earn more (or cost less as they go), so Reasoning keeps pace with the cards' +step a card.",
+        overrides: overCap
+          ? { "reasoning.expandCooldown": 30, "reasoning.expandStep": 150 }
+          : { "reasoning.thinkerRate": 0.4, "reasoning.thinker.mult": 1.35 },
       });
     }
     // Cards that waited on one resource while another sat far above its price.
@@ -328,10 +493,10 @@ export function recommendations(summaries, rules) {
       if (!card.binding || card.heldBack < 600) continue;
       // The currency with the most left over after paying for the card.
       const slack = Object.entries(card.balances)
-        .filter(([id]) => id !== card.binding && id !== "effort")
+        .filter(([id]) => id !== card.binding && id !== "reasoning")
         .map(([id, bal]) => [id, bal - (card.cost[id] ?? 0)])
         .sort((a, b) => b[1] - a[1])[0];
-      const binding = card.binding === "effort" ? card.effort : card.cost[card.binding] ?? 0;
+      const binding = card.binding === "reasoning" ? card.reasoning : card.cost[card.binding] ?? 0;
       if (slack && slack[1] >= 50) {
         shifts.push(
           `${card.skill} (card ${card.index}) waited ${fmtH(card.heldBack)} on ${nameOf(rules, card.binding)} (${Math.round(binding).toLocaleString("en")}) with ${Math.round(slack[1]).toLocaleString("en")} ${nameOf(rules, slack[0])} to spare`,
@@ -359,8 +524,10 @@ export function recommendations(summaries, rules) {
     recs.push({
       severity: "medium",
       title: "Currencies pile up unspent",
-      why: `Regular player by the end: ${idle.join(", ")}. Category currencies have only one use (Wisdom cards), so once Effort binds they pile up and stop being a decision.`,
-      fix: "Give category currencies a second sink: e.g. category levels priced partly in their own currency, or let each column's currency buy Effort for its own cards.",
+      why: `Regular player by the end: ${idle.join(", ")}. Category currencies buy only Reconstructions${rules.geneses.enabled ? " and civilizations" : ""}, so once Reasoning binds they pile up and stop being a decision.`,
+      fix: rules.geneses.enabled
+        ? "Raise the skills' price (geneses.skillPrice) or the cards' currency prices, so currency stays a decision."
+        : "Give category currencies a second sink: e.g. category levels priced partly in their own currency, or let each column's currency buy Reasoning for its own cards.",
     });
   }
 
@@ -370,7 +537,7 @@ export function recommendations(summaries, rules) {
       severity: "medium",
       title: "Knowledge overflows for active players",
       why: `The hardcore player ends holding ${Math.round(hard.unspentKnowledge).toLocaleString("en")} Knowledge, and ${Math.round(hard.questShare * 100)}% of all its Knowledge came from quests.`,
-      fix: "Knowledge has no late use worth buying. Give it a sink that matters late (Max Effort, room capacity), or slow the quest faucet (below).",
+      fix: "Knowledge has no late use worth buying. Give it a sink that matters late (room capacity), or slow the quest faucet (below).",
     });
   }
 
@@ -383,18 +550,32 @@ export function recommendations(summaries, rules) {
     });
   }
 
-  if (reg.effortWasteShare > 0.3) {
+  if (reg.reasoningWasteShare > 0.3) {
     recs.push({
       severity: "medium",
-      title: "Effort sits at its cap",
-      why: `${Math.round(reg.effortWasteShare * 100)}% of the regular player's Effort was lost to a full bar (hardcore ${Math.round((hard?.effortWasteShare ?? 0) * 100)}%). A full bar with nothing to spend on is the stuck feeling the guidelines warn about.`,
-      fix: "Give Effort something to do while a card waits on currencies (category levels already do; make them worth buying more often), or let the bar fill more slowly but cap higher.",
+      title: "Reasoning sits at its cap",
+      why: `${Math.round(reg.reasoningWasteShare * 100)}% of the regular player's Auto Thinker Reasoning was lost to a full bar (hardcore ${Math.round((hard?.reasoningWasteShare ?? 0) * 100)}%), with ${reg.expandCount} Expands bought. A full bar with nothing to spend on is the stuck feeling the guidelines warn about.`,
+      fix: "Let the capacity grow sooner (shorter Expand cooldown, or Expands priced a smaller share of the capacity), or give Reasoning something to do while a card waits on currencies (category levels).",
+      overrides: { "reasoning.expandCooldown": 30 },
+    });
+  }
+
+  if (reg.clickedShare > GUIDELINES.clickedShareWarn) {
+    const early = Object.entries(reg.earlyBindingCounts)
+      .map(([id, n]) => `${nameOf(rules, id)} ${n}`)
+      .join(", ");
+    recs.push({
+      severity: "medium",
+      title: "Pressing Think does most of the work",
+      why: `${Math.round(reg.clickedShare * 100)}% of the regular player's Reasoning came from Think (hardcore ${Math.round((hard?.clickedShare ?? 0) * 100)}%); it bought ${reg.thinkerCount} Auto Thinkers. What held its first ten cards: ${early || "–"}.`,
+      fix: "Make Auto Thinkers take over sooner: a cheaper first one, a gentler price multiplier, or a higher rate.",
+      overrides: { "reasoning.thinker.mult": 1.3, "reasoning.thinkerRate": 0.3 },
     });
   }
 
   // Features players skip.
   const capacityBought = (summaries.hardcore?.rep ?? reg.rep).snapshots.slice(-1)[0].capacityBought;
-  if (capacityBought === 0) {
+  if (capacityBought === 0 && rules.roomCapacity.maxUpgrades > 0) {
     recs.push({
       severity: "low",
       title: "Room Capacity is never worth buying",
@@ -414,22 +595,22 @@ export function recommendations(summaries, rules) {
   }
 
   const cas = summaries.casual;
-  if (cas && (cas.milestones["First Wisdom card"].p90 ?? Infinity) > 3600) {
+  if (cas && (cas.milestones["First Reconstruction"].p90 ?? Infinity) > 3600) {
     recs.push({
       severity: "medium",
-      title: "The first Wisdom card can hide behind a missing category",
-      why: `Fire asks only for ${nameOf(rules, Object.keys(rules.wisdomCards[0].cost)[0])}. A player who doesn't pick that column's category for their first room can't buy any card: the slowest tenth of casual runs wait ${fmtH(cas.milestones["First Wisdom card"].p90)} for it.`,
+      title: "The first Reconstruction can hide behind a missing category",
+      why: `Fire asks only for ${nameOf(rules, Object.keys(rules.wisdomCards[0].cost)[0])}. A player who doesn't pick that column's category for their first room can't buy any card: the slowest tenth of casual runs wait ${fmtH(cas.milestones["First Reconstruction"].p90)} for it.`,
       fix: "Make the first card cost any currency, or always offer a category of the first card's currency in the first room's choices.",
     });
   }
 
-  const firstVital = reg.milestones["First Vital Article"].median;
-  if (firstVital !== null && firstVital > 1.5 * 3600) {
+  const firstEpiphany = reg.milestones["First Epiphany"]?.median ?? null;
+  if (firstEpiphany !== null && firstEpiphany > 1.5 * 3600) {
     recs.push({
       severity: "low",
-      title: "The first Vital Article comes late",
-      why: `Regular player understands the first one at ${fmtH(firstVital)} of play.`,
-      fix: "Cheapen the first few Vital Articles so the Epiphanies screen pays off within the first hour or so.",
+      title: "The first Epiphany comes late",
+      why: `Regular player has its first at ${fmtH(firstEpiphany)} of play.`,
+      fix: "Cheapen the first Epiphanies, or open the Geneses tab sooner, so the Epiphanies tab pays off within the first hour or so.",
     });
   }
   return recs;

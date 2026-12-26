@@ -30,8 +30,7 @@ export const MAX_TURN_MS = 5000;
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30000;
 
-// `multiplier` scales every Auto's rate (Vital Articles understood; see
-// game/vitalArticles.js).
+// `multiplier` scales every Auto's rate: the Vital Articles' multiplier.
 export function articlesPerSecond(autos, multiplier = 1) {
   return autos > 0 ? (autos / SECONDS_PER_AUTO_ARTICLE) * multiplier : 0;
 }

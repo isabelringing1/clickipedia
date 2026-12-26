@@ -15,11 +15,17 @@ import {
   categoryCurrency,
 } from "./game/categoryChoices.js";
 import { CURRENCY_BY_COLUMN } from "./game/currencies.js";
-import { categoryLevel, nextLevelCard } from "./game/categoryLevels.js";
+import { categoryLevel, categoryOutput, nextLevelCard } from "./game/categoryLevels.js";
 import ShopCard from "./ShopCard";
 import { TopicProgress, topicStats } from "./TopicTaxonomy";
 import { formatTopic } from "./util.js";
 import { formatNumber } from "./format.js";
+import SmoothNumber from "./SmoothNumber.jsx";
+import MouseTooltip from "./MouseTooltip.jsx";
+
+function formatPercent(value) {
+  return formatNumber(value, 2);
+}
 
 const TOPIC_BY_LABEL = new Map(
   topicCatalog.topics.map((topic) => [topic.label, topic]),
@@ -34,11 +40,6 @@ function leafLabels(topic) {
   if (typeof topic === "string") return [topic];
   return topic.children.flatMap(leafLabels);
 }
-
-// Every category a room can be assigned to (the leaves of the tree).
-const CATEGORY_LEAVES = TOPICS.flatMap(leafLabels)
-  .map((label) => TOPIC_BY_LABEL.get(label))
-  .filter(Boolean);
 
 // The top-level branch (Culture, Geography, ...) each category belongs to.
 const BRANCH_BY_CATEGORY = new Map(
@@ -118,6 +119,36 @@ function useOpeningTitle(state, autos, offset) {
   return title ?? state?.root?.title ?? null;
 }
 
+// How much of its currency a room earns per second: each article its Autos
+// open counts toward one payout of its level's output per
+// ARTICLES_PER_CURRENCY articles.
+function roomCurrencyRate(room, purchasedItems, rateMultiplier) {
+  const currency = room.category ? categoryCurrency(room.category) : null;
+  if (!currency) return 0;
+  const pagesPerSecond = articlesPerSecond(room.autos) * rateMultiplier;
+  return (
+    (pagesPerSecond * categoryOutput(currency.id, purchasedItems)) /
+    ARTICLES_PER_CURRENCY
+  );
+}
+
+// A branch's title. Hovering it shows, under the mouse, how much of the
+// branch's currency its rooms earn per second together (but not over its
+// level upgrade button, which shows its own card).
+function BranchTitle({ currency, rate, children }) {
+  return (
+    <MouseTooltip
+      as="h3"
+      className="rooms-branch-title"
+      style={{ background: currency?.color }}
+      ignore=".room-upgrade-button"
+      text={`${formatNumber(rate, 2)}/s`}
+    >
+      {children}
+    </MouseTooltip>
+  );
+}
+
 // A small buy button whose card shows on hover, like a shop tooltip.
 // The card hangs from the button's right edge, or its left with `alignLeft`.
 function UpgradeButton({
@@ -127,6 +158,7 @@ function UpgradeButton({
   onBuy,
   className = "",
   alignLeft = false,
+  bold = true,
   children,
 }) {
   const [anchor, setAnchor] = useState(null);
@@ -162,7 +194,7 @@ function UpgradeButton({
             role="tooltip"
             style={{ left: `${anchor.x}px`, top: `${anchor.y}px` }}
           >
-            <ShopCard card={card} canBuy={canBuy} onBuy={() => {}} />
+            <ShopCard card={card} canBuy={canBuy} bold={bold} onBuy={() => {}} />
           </div>,
           document.body,
         )}
@@ -194,6 +226,20 @@ function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
   );
 }
 
+// The article the player last had open in a room: the one they last
+// clicked, or the one shown when they entered it. Saves from before that was
+// tracked fall back to the last article they opened by hand. Null if they
+// haven't opened any there yet.
+function lastPlayerOpenedTitle(state) {
+  if (state?.lastOpenedTitle) return state.lastOpenedTitle;
+  const history = state?.history ?? [];
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const entry = history[i];
+    if (entry.kind === "article" && entry.source !== "auto") return entry.title;
+  }
+  return null;
+}
+
 function RoomCard({
   room,
   stacked,
@@ -209,18 +255,23 @@ function RoomCard({
   onPickCategory,
   onAssignAuto,
   onUnassignAuto,
+  // Vital Articles' multiplier on how fast Autos open articles.
   rateMultiplier = 1,
 }) {
   const limit = roomAutoLimit(room);
+  const canUnassign = room.autos > 0;
+  const canAssign = room.autos < limit && unassignedAutos > 0;
   const state = categoryStates[room.category];
   const name = roomDisplayName(room, state);
   const enterable = room.category !== null;
   const opening = useOpeningTitle(state, room.autos, sameCategoryIndex);
-  // Each new article earns 1 Knowledge; a category room also earns its
-  // currency's level once per ARTICLES_PER_CURRENCY articles.
-  const pagesPerSecond = articlesPerSecond(room.autos, rateMultiplier);
+  const lastOpened = lastPlayerOpenedTitle(state);
+  // Autos open articles faster with each Vital Article. Each new article
+  // earns 1 Knowledge; a category room also earns its level's output once
+  // per ARTICLES_PER_CURRENCY articles.
+  const pagesPerSecond = articlesPerSecond(room.autos) * rateMultiplier;
   const currency = room.category ? categoryCurrency(room.category) : null;
-  const level = currency ? categoryLevel(currency.id, purchasedItems) : 1;
+  const output = currency ? categoryOutput(currency.id, purchasedItems) : 1;
   // Articles of the room's category opened so far, out of all of them.
   const stats = progress && topicStats(progress.room, progress.total);
   // An element rather than a data-tooltip, so the currency can be
@@ -229,14 +280,14 @@ function RoomCard({
     <span className="room-card-tooltip" role="tooltip">
       {stats && (
         <span>
-          {formatNumber(stats.opened)}/{formatNumber(progress.total)} (
-          {formatNumber(stats.percent, 2)}%)
+          <SmoothNumber value={stats.opened} />/{formatNumber(progress.total)} (
+          <SmoothNumber value={stats.percent} format={formatPercent} />%)
         </span>
       )}
       <span>{formatNumber(pagesPerSecond, 2)} Knowledge/s</span>
       {currency && (
         <span>
-          {formatNumber((pagesPerSecond * level) / ARTICLES_PER_CURRENCY, 3)}{" "}
+          {formatNumber((pagesPerSecond * output) / ARTICLES_PER_CURRENCY, 3)}{" "}
           <span
             className="currency-underline"
             style={{ "--currency-color": currency.color }}
@@ -246,6 +297,7 @@ function RoomCard({
           /s
         </span>
       )}
+      {lastOpened && <span>Last Opened: {formatTopic(lastOpened)}</span>}
     </span>
   );
   return (
@@ -313,18 +365,20 @@ function RoomCard({
           {formatNumber(room.autos)}/{formatNumber(limit)}
         </span>
         <button
-          className="topic-auto-buy room-auto-button"
+          className="topic-auto-buy room-auto-button hover-tooltip"
           type="button"
-          disabled={room.autos <= 0}
+          disabled={!canUnassign}
+          data-tooltip={canUnassign ? "Unassign Auto" : undefined}
           aria-label={`Remove an Auto from ${name}`}
           onClick={() => onUnassignAuto(room.id)}
         >
           −
         </button>
         <button
-          className="topic-auto-buy room-auto-button"
+          className="topic-auto-buy room-auto-button hover-tooltip"
           type="button"
-          disabled={room.autos >= limit || unassignedAutos <= 0}
+          disabled={!canAssign}
+          data-tooltip={canAssign ? "Assign Auto" : undefined}
           aria-label={`Add an unassigned Auto to ${name}`}
           onClick={() => onAssignAuto(room.id)}
         >
@@ -344,21 +398,41 @@ function RoomCard({
 }
 
 // A branch's level, on its own line under the branch's name, with a + that
-// buys the next level in Effort (once Effort is unlocked).
-function BranchLevel({ currency, purchasedItems, effort, showUpgrade, onBuy }) {
+// buys the next level in Reasoning (once Reasoning is unlocked).
+function BranchLevel({ currency, purchasedItems, reasoning, showUpgrade, onBuy }) {
   if (!currency) return null;
-  const card = nextLevelCard(currency, purchasedItems);
+  const levelCard = nextLevelCard(currency, purchasedItems);
+  // The currency's name in the description is underlined in its color.
+  const [before, ...after] = levelCard.desc.split(currency.name);
+  const card = {
+    ...levelCard,
+    desc: after.length ? (
+      <>
+        {before}
+        <span
+          className="currency-underline"
+          style={{ "--currency-color": currency.color }}
+        >
+          {currency.name}
+        </span>
+        {after.join(currency.name)}
+      </>
+    ) : (
+      levelCard.desc
+    ),
+  };
   return (
     <span className="rooms-branch-level">
       Lvl {formatNumber(categoryLevel(currency.id, purchasedItems))}
       {showUpgrade && (
         <UpgradeButton
           card={card}
-          canBuy={effort >= card.effort}
+          canBuy={reasoning >= card.reasoning}
           label={card.title}
           onBuy={() => onBuy(currency.id)}
           className="rooms-branch-level-button"
           alignLeft
+          bold={false}
         >
           +
         </UpgradeButton>
@@ -379,7 +453,7 @@ function Rooms({
   showCapacityUpgrades = false,
   onBuyCapacity,
   purchasedItems = {},
-  effort = 0,
+  reasoning = 0,
   showLevelUpgrades = false,
   onBuyLevel,
   onEnterRoom,
@@ -387,6 +461,7 @@ function Rooms({
   unassignedAutos = 0,
   onAssignAuto,
   onUnassignAuto,
+  // Vital Articles' multiplier on what every article earns.
   rateMultiplier = 1,
 }) {
   const canAffordRoom = knowledge >= nextRoomCost;
@@ -418,9 +493,9 @@ function Rooms({
         categoryStates={categoryStates}
         unassignedAutos={unassignedAutos}
         capacityCard={showCapacityUpgrades ? nextRoomCapacityCard(room) : null}
+        rateMultiplier={rateMultiplier}
         knowledge={knowledge}
         purchasedItems={purchasedItems}
-        rateMultiplier={rateMultiplier}
         onBuyCapacity={onBuyCapacity}
         onEnter={onEnterRoom}
         onPickCategory={onPickRoomCategory}
@@ -429,22 +504,18 @@ function Rooms({
       />
     );
   };
-  // Rooms on a category hang from the tree under their branch; the rest
-  // (Everything, or still picking) stay in the trunk with Room 1.
+  // Rooms on a category hang from the tree under their branch; Everything
+  // rooms stay in the trunk with Room 1. A room still picking its category
+  // is not shown until it has one.
   const branchOf = (room) =>
     room.category === null ? null : BRANCH_BY_CATEGORY.get(room.category);
-  const trunkRooms = autoRooms.filter((room) => !branchOf(room));
-  const branches = TOPICS.map((branch) => {
-    const leaves = CATEGORY_LEAVES.filter(
-      (topic) => BRANCH_BY_CATEGORY.get(topic.id) === branch.label,
-    );
-    return {
-      label: branch.label,
-      unlocked: leaves.filter((topic) => categoryStates[topic.id]).length,
-      total: leaves.length,
-      rooms: autoRooms.filter((room) => branchOf(room) === branch.label),
-    };
-  });
+  const trunkRooms = autoRooms.filter(
+    (room) => room.category !== null && !branchOf(room),
+  );
+  const branches = TOPICS.map((branch) => ({
+    label: branch.label,
+    rooms: autoRooms.filter((room) => branchOf(room) === branch.label),
+  }));
   // Every branch keeps its own column, in the tree's order, so a room shows
   // where it would sit with all branches open: a STEM room is in the
   // right-most column even while it is the only branch. Columns without
@@ -464,7 +535,21 @@ function Rooms({
             ? `Unassigned Autos: ${formatNumber(unassignedAutos)}`
             : "\u00a0"}
         </p>
-        <div className="rooms-trunk">{trunkRooms.map(renderRoom)}</div>
+        {/* The trunk, with +1 Room at the right of its first row. */}
+        <div className="rooms-top">
+          <div className="rooms-trunk">{trunkRooms.map(renderRoom)}</div>
+          <div className="rooms-actions">
+            <ShopCard
+              card={{
+                id: "add-room",
+                title: "+1 Room",
+                cost: nextRoomCost,
+              }}
+              canBuy={canAffordRoom}
+              onBuy={onAddRoom}
+            />
+          </div>
+        </div>
         {lastBranch >= 0 && (
           <div className="rooms-branches">
             {branches.map((branch, index) =>
@@ -485,25 +570,24 @@ function Rooms({
                   }
                   key={branch.label}
                 >
-                  <h3
-                    className="rooms-branch-title"
-                    style={{ background: CURRENCY_BY_COLUMN[branch.label]?.color }}
+                  <BranchTitle
+                    currency={CURRENCY_BY_COLUMN[branch.label]}
+                    rate={branch.rooms.reduce(
+                      (sum, room) =>
+                        sum +
+                        roomCurrencyRate(room, purchasedItems, rateMultiplier),
+                      0,
+                    )}
                   >
-                    {branch.label}{" "}
-                    <span
-                      className="rooms-branch-count"
-                      aria-label={`${branch.unlocked} of ${branch.total} categories unlocked`}
-                    >
-                      ({formatNumber(branch.unlocked)}/{formatNumber(branch.total)})
-                    </span>
+                    {branch.label}
                     <BranchLevel
                       currency={CURRENCY_BY_COLUMN[branch.label]}
                       purchasedItems={purchasedItems}
-                      effort={effort}
+                      reasoning={reasoning}
                       showUpgrade={showLevelUpgrades}
                       onBuy={onBuyLevel}
                     />
-                  </h3>
+                  </BranchTitle>
                   <div className="rooms-branch-rooms">
                     {branch.rooms.map((room) => (
                       <div className="rooms-branch-node" key={room.id}>
@@ -516,17 +600,6 @@ function Rooms({
             )}
           </div>
         )}
-        <div className="rooms-actions">
-          <ShopCard
-            card={{
-              id: "add-room",
-              title: "+1 Room",
-              cost: nextRoomCost,
-            }}
-            canBuy={canAffordRoom}
-            onBuy={onAddRoom}
-          />
-        </div>
       </div>
     </div>
   );

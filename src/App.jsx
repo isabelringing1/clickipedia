@@ -1,24 +1,38 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { SpinnerCircularFixed } from "spinners-react";
 import questsJson from "./quests.json";
+import eventsJson from "./events.json";
 
 import Article from "./Article";
 import { GlobalMenu, SharedMenu } from "./Menu";
 import Rooms from "./Rooms";
 import RoomCategoryPicker from "./RoomCategoryPicker";
 import { categoryRoomName, roomDisplayName } from "./Rooms";
+import {
+  REASONING_FREE_CARDS,
+  WISDOM_CARDS,
+  canAffordCurrencies,
+  timelineName,
+} from "./wisdomCards.js";
+import Reconstructions from "./Reconstructions";
 import VitalArticles from "./VitalArticles";
 import VitalArticleSequence from "./VitalArticleSequence";
-import { getVitalArticleSequence } from "./vitalArticleSequences.js";
 import {
+  getTempVitalArticleSequence,
+  getVitalArticleSequence,
+} from "./vitalArticleSequences.js";
+import {
+  VITAL_ARTICLE_COUNT,
   productionMultiplier,
   understoodCount,
   vitalArticleCost,
 } from "./game/vitalArticles.js";
-import {
-  canAffordCurrencies,
-} from "./wisdomCards.js";
-import Reconstructions from "./Reconstructions";
 import Logo from "/Logo.png";
 import Debug from "./Debug";
 import Error from "./Error";
@@ -28,19 +42,33 @@ import DonationBanner from "./DonationBanner";
 import { evictWikiPage } from "./util.js";
 import {
   activeQuest,
+  claimQuest,
+  isUnclaimedQuest,
   canCompleteQuest,
-  drawRandomQuest,
+  expireQuest,
   introQuestsComplete,
+  nextIntroQuest,
+  offerQuest,
+  questCooldownMs,
   questMatches,
   offerRandomQuest,
-  randomQuestDelayMs,
-  startQuestTimer,
+  nextRandomQuest,
+  timeOpenQuest,
 } from "./game/quests.js";
-import QuestAnnouncement from "./QuestAnnouncement";
 import { RoomAutomationRunner, articlesPerSecond } from "./game/automation.js";
-import { currencyRates } from "./game/categoryChoices.js";
-import { categoryLevel, nextLevelCard } from "./game/categoryLevels.js";
+import { categoryCurrency, currencyRates } from "./game/categoryChoices.js";
 import {
+  GENESES_SKIP,
+  genesesSkipPurchases,
+  pickSkipCategory,
+} from "./game/skipToGeneses.js";
+import {
+  categoryLevel,
+  categoryOutput,
+  nextLevelCard,
+} from "./game/categoryLevels.js";
+import {
+  ROOM_CAPACITY_UPGRADES,
   ROOMS_REVEAL_AUTOS,
   nextRoomCapacityCard,
   nextRoomCost,
@@ -49,20 +77,55 @@ import {
 import { BootError, bootGame } from "./game/boot.js";
 import { CURRENCIES, roundCurrency } from "./game/currencies.js";
 import {
-  advanceEffort,
-  effortMax,
-  effortRate,
-} from "./game/effort.js";
+  EVENT_CHANCE,
+  genesisWisdom,
+  bestEra,
+} from "./game/civilization.js";
+import {
+  GENESIS_UPGRADE_KINDS,
+  nextGenesisUpgrade,
+  skillBudget,
+  startPopulation,
+} from "./game/genesisUpgrades.js";
+import {
+  advanceReasoning,
+  autoThinkers,
+  expandCooldownEnds,
+  expandRevealable,
+  nextReasoningCards,
+  reasoningMax,
+  reasoningRate,
+  thinkerRevealable,
+  think,
+} from "./game/reasoning.js";
+import {
+  EVENT_OVERFLOW_DRAIN_MS,
+  EVENT_OVERFLOW_GRACE_MS,
+  EVENT_COOLDOWN_MS,
+  claimEvent,
+  drawEvent,
+  eventsUnlocked as eventsUnlockedFor,
+  EVENTS_ENABLED,
+  startEvent,
+} from "./game/events.js";
 import { TitleFeed } from "./game/titleFeed.js";
 import { Checkpointer } from "./save/checkpointer.js";
-import { SaveError } from "./save/saveFormat.js";
+import { GENESIS_HISTORY_LIMIT, SaveError } from "./save/saveFormat.js";
 import { GraphError } from "./wikiGraph/client.js";
+import { BalancesContext } from "./balancesContext.js";
+import Geneses from "./Geneses.jsx";
 import "./style/App.css";
 import "./style/Wikipedia.css";
 import "./style/ReactResizable.css";
 
-// The intro quests come in order, untimed; after them quests are drawn at
-// random from the pool (see src/game/quests.js).
+// How a room is named in the Rooms History when entered: the General room is
+// the Starting Room, as on its card.
+function historyRoomLabel(room) {
+  return room.id === "general" ? "Starting Room" : room.label;
+}
+
+// The intro quests come in order; after them quests are drawn at random from
+// the pool. All of them are timed (see src/game/quests.js).
 const introQuestList = questsJson["intro"];
 const randomQuestList = questsJson["random"];
 const questList = [...introQuestList, ...randomQuestList];
@@ -73,14 +136,25 @@ const LEGACY_SAVE_KEY = "clickipedia";
 const MAX_POPUPS = 16;
 // localStorage key of the debug flag that shows the Reconstructions tab.
 const RECONSTRUCTIONS_FLAG = "clickipedia.debug.reconstructions";
+// Completed Reconstructions needed before the Geneses tab appears.
+const GENESES_UNLOCK_RECONSTRUCTIONS = 5;
+// localStorage key of the debug Geneses speed, in years a second, which
+// overrides the eras' own (see yearsPerSecond).
+const GENESIS_SPEED_FLAG = "clickipedia.debug.genesisYearsPerSecond";
+// localStorage key of the debug chance, in percent, that a Reconstruction's
+// event happens on its year; EVENT_CHANCE when unset.
+const GENESIS_EVENT_CHANCE_FLAG = "clickipedia.debug.genesisEventChance";
+// The key the old board speed used. Any value left there would otherwise
+// make civilizations advance by themselves, so it is cleared.
+const OLD_GENESIS_SPEED_FLAG = "clickipedia.debug.genesisSpeed";
 // Space kept between the progress bar and the tabs (see .wiki-progress), and
 // the narrowest the bar may be beside the tabs before it moves above them.
 const PROGRESS_TABS_GAP_PX = 24;
 const MIN_INLINE_PROGRESS_PX = 300;
 // How much of each currency the debug menu's Give Currency button adds.
 const DEBUG_CURRENCY_GIFT = 10000;
-// How often Effort's growth is added and shown.
-const EFFORT_TICK_MS = 250;
+// How often Auto Thinkers' Reasoning is added and shown.
+const REASONING_TICK_MS = 250;
 const MAX_PLAYER_TRAIL = 200;
 const AUTOMATION_UI_INTERVAL_MS = 250;
 // Title lookup is allowed one new metadata download per second, so matching
@@ -236,6 +310,9 @@ function App() {
 // the source of truth: updates apply to it synchronously, so rapid updates
 // from automation and clicks never work from a stale value, and a checkpoint
 // always sees current data.
+const isCooldown = (value) =>
+  value === null || (Number.isFinite(value?.readyAt) && Number.isFinite(value?.ms));
+
 function useGameField(session, checkpointer, field, isValid = isAnything) {
   const [value, setValue] = useState(session.game[field]);
   const set = useCallback(
@@ -264,6 +341,24 @@ function useGameField(session, checkpointer, field, isValid = isAnything) {
   return [value, set, sync];
 }
 
+// A page tab glows once its first item can be bought, and stops when the
+// player opens that tab or buys something there. The glow stays even if the
+// balance drops below the cost again.
+function useFirstPurchaseGlow(view, activeView, noneBought, canAfford) {
+  const [state, setState] = useState("waiting");
+  const glowing = state === "glowing";
+  useEffect(() => {
+    if (!noneBought) {
+      if (state !== "done") setState("done");
+    } else if (state === "waiting" && canAfford) {
+      setState(activeView === view ? "done" : "glowing");
+    } else if (state === "glowing" && activeView === view) {
+      setState("done");
+    }
+  }, [state, noneBought, canAfford, activeView, view]);
+  return glowing && noneBought && activeView !== view;
+}
+
 function Game({ session }) {
   const [checkpointer] = useState(
     () => new Checkpointer({ save: () => session.save() }),
@@ -288,13 +383,13 @@ function Game({ session }) {
   const syncCurrencies = useCallback(() => {
     setCurrencies({ ...session.game.currencies });
   }, [session]);
-  // Effort fills by itself while the game is open, once unlocked (see
-  // effortUnlocked). The save is updated on each tick; the shown value
-  // follows it.
-  const [effort, , syncEffort] = useGameField(
+  // Reasoning, once unlocked (see reasoningUnlocked), comes from the Think
+  // button and fills by itself, while the game is open, with Auto Thinkers.
+  // The save is updated on each tick; the shown value follows it.
+  const [reasoning, , syncReasoning] = useGameField(
     session,
     checkpointer,
-    "effort",
+    "reasoning",
   );
   const [wisdom, setWisdom] = useGameField(
     session,
@@ -315,6 +410,9 @@ function Game({ session }) {
       "viewedVitalArticleSequences",
       (value) => value !== null && typeof value === "object",
     );
+  // The Vital Articles' multiplier on how fast Autos open articles and on
+  // Auto Thinkers' Reasoning; what each article earns does not change.
+  const rateMultiplier = productionMultiplier(understoodVitalArticles);
   const [debugWisdomUnlocked, setDebugWisdomUnlocked] = useState(false);
   // Off by default for now; the debug menu toggles it.
   const [showDonationBanner, setShowDonationBanner] = useState(false);
@@ -328,33 +426,374 @@ function Game({ session }) {
       return false;
     }
   });
-  // Every production rate's multiplier from the Vital Articles understood.
-  const rateMultiplier = productionMultiplier(understoodVitalArticles);
   const roomBought = session.autoRooms.length > 1;
   const reconstructionsUnlocked = roomBought || forceReconstructions;
-  // Effort unlocks with the Reconstructions tab, where it is spent.
-  const effortUnlocked = reconstructionsUnlocked;
+  // Whether the Reconstructions tab has been opened.
+  const [, setHasOpenedReconstructions] = useGameField(
+    session,
+    checkpointer,
+    "hasOpenedReconstructions",
+    (value) => typeof value === "boolean",
+  );
+  // Reconstructions until the last Modern Era entry is bought, then
+  // Extrapolations.
+  const timelineLabel = timelineName(session.game.purchasedItems);
+  const reconstructionsOwned = WISDOM_CARDS.filter(
+    (card) => session.game.purchasedItems[card.id],
+  ).length;
+  // The first Reconstructions cost only category currency, so Reasoning (and
+  // Think, its upgrades and category levels) stays hidden until they are
+  // bought.
+  const reasoningUnlocked =
+    reconstructionsUnlocked && reconstructionsOwned >= REASONING_FREE_CARDS;
+  const [genesisCount, setGenesisCount] = useGameField(
+    session,
+    checkpointer,
+    "genesisCount",
+    (value) => Number.isInteger(value) && value >= 0,
+  );
+  const [genesisHistory, setGenesisHistory] = useGameField(
+    session,
+    checkpointer,
+    "genesisHistory",
+    Array.isArray,
+  );
+  const [, setGenesisRecord] = useGameField(
+    session,
+    checkpointer,
+    "genesisRecord",
+    (value) => Number.isInteger(value) && value >= 0,
+  );
+  const [genesisSkills, setGenesisSkills] = useGameField(
+    session,
+    checkpointer,
+    "genesisSkills",
+    (value) => value !== null && typeof value === "object",
+  );
+  const [, setGenesisPending] = useGameField(
+    session,
+    checkpointer,
+    "genesisPending",
+    (value) => value === null || Number.isInteger(value?.years),
+  );
+  // How fast civilizations advance, in years a second, when Debug sets it
+  // (null: each era's own speed, see yearsPerSecond).
+  const [genesisDebugSpeed, setGenesisDebugSpeedState] = useState(() => {
+    try {
+      localStorage.removeItem(OLD_GENESIS_SPEED_FLAG);
+      const stored = Number(localStorage.getItem(GENESIS_SPEED_FLAG));
+      return stored > 0 ? stored : null;
+    } catch {
+      return null;
+    }
+  });
+  const setGenesisDebugSpeed = useCallback((speed) => {
+    const next = speed > 0 ? speed : null;
+    setGenesisDebugSpeedState(next);
+    try {
+      if (next === null) localStorage.removeItem(GENESIS_SPEED_FLAG);
+      else localStorage.setItem(GENESIS_SPEED_FLAG, String(next));
+    } catch {
+      // Not remembered where storage is blocked.
+    }
+  }, []);
+  // The chance, in percent, that a Reconstruction's event happens on its
+  // year, when Debug changes it (null: EVENT_CHANCE).
+  const [genesisDebugEventChance, setGenesisDebugEventChanceState] = useState(
+    () => {
+      try {
+        const stored = localStorage.getItem(GENESIS_EVENT_CHANCE_FLAG);
+        const value = stored === null ? NaN : Number(stored);
+        return value >= 0 && value <= 100 ? value : null;
+      } catch {
+        return null;
+      }
+    },
+  );
+  const setGenesisDebugEventChance = useCallback((percent) => {
+    const next =
+      Number.isFinite(percent) && percent >= 0 && percent <= 100
+        ? percent
+        : null;
+    setGenesisDebugEventChanceState(next);
+    try {
+      if (next === null) localStorage.removeItem(GENESIS_EVENT_CHANCE_FLAG);
+      else localStorage.setItem(GENESIS_EVENT_CHANCE_FLAG, String(next));
+    } catch {
+      // Not remembered where storage is blocked.
+    }
+  }, []);
+  // The civilization playing on the Geneses tab: its number, the year it
+  // has reached and its harvests so far, for its history; null when none is
+  // playing.
+  const [genesisLive, setGenesisLive] = useState(null);
+  // A civilization is paid for as it starts, with its skills' currency
+  // (false if the player lacks it), and gives its Wisdom once it ends (see
+  // endGenesis).
+  const startGenesis = useCallback(
+    ({ number, cost, skills, name = null }) => {
+      const balances = session.game.currencies;
+      if (!canAffordCurrencies(cost, balances)) return false;
+      for (const [currency, amount] of Object.entries(cost)) {
+        balances[currency] = roundCurrency(balances[currency] - amount);
+      }
+      syncCurrencies();
+      if (skills) setGenesisSkills({ ...skills });
+      setGenesisPending({ years: 0 });
+      setGenesisCount((count) => count + 1);
+      setGenesisHistory((history) =>
+        [...history, { number, years: 0, harvests: "", ...(name ? { name } : {}) }].slice(
+          -GENESIS_HISTORY_LIMIT,
+        ),
+      );
+      setGenesisLive({ number, year: 0, harvests: "" });
+      return true;
+    },
+    [
+      session,
+      syncCurrencies,
+      setGenesisSkills,
+      setGenesisPending,
+      setGenesisCount,
+      setGenesisHistory,
+    ],
+  );
+  // Each year of the civilization playing out: kept in the save (without a
+  // re-render), so a reload still pays the years reached, and shown in its
+  // history.
+  const showGenesisYear = useCallback(
+    (civ, number) => {
+      if (civ.ended) return;
+      if (session.game.genesisPending) {
+        session.game.genesisPending = { years: civ.year };
+        checkpointer.markDirty();
+      }
+      setGenesisLive({ number, year: civ.year, harvests: civ.harvests });
+    },
+    [session, checkpointer],
+  );
+  // Debug: each press of Force Catastrophe bumps this, bringing a
+  // catastrophe to the civilization playing on the Geneses tab.
+  const [catastropheRequest, setCatastropheRequest] = useState(0);
+  // Debug: each change previews every written Reconstruction event on the
+  // Geneses tab.
+  const [eventPreviewRequest, setEventPreviewRequest] = useState(0);
+  // The civilization playing out has ended (`civ`, or after a reload,
+  // nothing but the years it reached): a Wisdom for each year it lasted.
+  // Read from the save, so a second call does nothing.
+  const endGenesis = useCallback(
+    (civ = null, number = null) => {
+      const pending = session.game.genesisPending;
+      if (!pending) return;
+      const years = civ ? civ.year : pending.years;
+      const record = session.game.genesisRecord ?? 0;
+      // Paid at the level this civilization leaves the player at.
+      const earned = genesisWisdom(years, bestEra(Math.max(record, years)));
+      setGenesisPending(null);
+      if (years > record) setGenesisRecord(years);
+      if (earned > 0) setWisdom((current) => current + earned);
+      setGenesisHistory((history) =>
+        history.map((entry, index) =>
+          (number === null ? index === history.length - 1 : entry.number === number)
+            ? {
+                number: entry.number,
+                ...(entry.name ? { name: entry.name } : {}),
+                years,
+                harvests: civ ? civ.harvests : entry.harvests,
+                ...(civ?.won ? { won: true } : {}),
+              }
+            : entry,
+        ),
+      );
+      setGenesisLive(null);
+    },
+    [session, setGenesisPending, setGenesisRecord, setWisdom, setGenesisHistory],
+  );
+  // A civilization a reload cut short is given its Wisdom on load.
   useEffect(() => {
-    if (!effortUnlocked) return undefined;
+    endGenesis();
+    // Only on load: later ones end through the Geneses tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Auto Thinker is offered once the player first holds 30 Reasoning (see
+  // thinkerRevealable), and stays offered from then on. Each Expand is offered once Knowledge
+  // reaches 60% of its price, but not until EXPAND_COOLDOWN_MS after the last
+  // one was bought (nor, for the first, until a Reconstruction is bought);
+  // once offered, it stays until bought.
+  const [reasoningThinkerRevealed, setReasoningThinkerRevealed] = useGameField(
+    session,
+    checkpointer,
+    "reasoningThinkerRevealed",
+    (value) => typeof value === "boolean",
+  );
+  // The highest Expand number offered so far.
+  const [reasoningExpandRevealed, setReasoningExpandRevealed] = useGameField(
+    session,
+    checkpointer,
+    "reasoningExpandRevealed",
+    (value) => Number.isInteger(value) && value >= 0,
+  );
+  // When the last Expand was bought (Date.now()), or null.
+  const [reasoningExpandBoughtAt, setReasoningExpandBoughtAt] = useGameField(
+    session,
+    checkpointer,
+    "reasoningExpandBoughtAt",
+    (value) => value === null || Number.isFinite(value),
+  );
+  const nextReasoning = nextReasoningCards(session.game.purchasedItems);
+  // The first Expand waits for the player's first Reconstruction.
+  const expandAllowed = (expand) =>
+    expand.number > 1 ||
+    WISDOM_CARDS.some((card) => session.game.purchasedItems[card.id]);
+  const revealedReasoning = {
+    thinker:
+      reasoningThinkerRevealed ||
+      autoThinkers(session.game.purchasedItems) > 0,
+    expand:
+      reasoningExpandRevealed >= nextReasoning.expand.number &&
+      expandAllowed(nextReasoning.expand),
+  };
+  // Re-renders once the Expand cooldown is over, so the reveal below runs
+  // even if Reasoning is not changing.
+  const [, setExpandCooldownOver] = useState(0);
+  useEffect(() => {
+    const wait = expandCooldownEnds(reasoningExpandBoughtAt) - Date.now();
+    if (!(wait > 0)) return undefined;
+    const timer = setTimeout(
+      () => setExpandCooldownOver((count) => count + 1),
+      wait + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [reasoningExpandBoughtAt]);
+  useEffect(() => {
+    if (!reasoningUnlocked) return;
+    const { expand } = nextReasoningCards(session.game.purchasedItems);
+    if (!reasoningThinkerRevealed && thinkerRevealable(reasoning)) {
+      setReasoningThinkerRevealed(true);
+    }
+    if (
+      reasoningExpandRevealed < expand.number &&
+      expandAllowed(expand) &&
+      expandRevealable(expand, {
+        knowledge,
+        reasoning,
+        lastBoughtAt: reasoningExpandBoughtAt,
+      })
+    ) {
+      setReasoningExpandRevealed(expand.number);
+    }
+  });
+  useEffect(() => {
+    if (!reasoningUnlocked) return undefined;
     let last = performance.now();
     const timer = setInterval(() => {
       const now = performance.now();
       // Read on every tick, so an upgrade bought takes effect at once.
       const purchased = session.game.purchasedItems;
-      const changed = advanceEffort(session.game, (now - last) / 1000, {
+      const changed = advanceReasoning(session.game, (now - last) / 1000, {
         rate:
-          effortRate(purchased) *
+          reasoningRate(purchased) *
           productionMultiplier(session.game.understoodVitalArticles),
-        max: effortMax(purchased),
+        max: reasoningMax(purchased),
       });
       last = now;
       if (changed) {
-        syncEffort();
+        syncReasoning();
         checkpointer.markDirty();
       }
-    }, EFFORT_TICK_MS);
+    }, REASONING_TICK_MS);
     return () => clearInterval(timer);
-  }, [effortUnlocked, session, checkpointer, syncEffort]);
+  }, [reasoningUnlocked, session, checkpointer, syncReasoning]);
+  // Events: one at a time, once the player has bought their 4th
+  // Reconstruction card (see events.js). While one runs, every
+  // article of its subject the player reads pays Reasoning, even past the
+  // maximum; the excess drains away a little after the event ends. Events
+  // are not saved: one running when the game closes is simply over.
+  const [runningEvent, setRunningEvent] = useState(null);
+  const runningEventRef = useRef(null);
+  const updateRunningEvent = useCallback((next) => {
+    runningEventRef.current = next;
+    setRunningEvent(next);
+  }, []);
+  const lastEventId = useRef(null);
+  const eventsUnlocked =
+    EVENTS_ENABLED &&
+    reasoningUnlocked &&
+    eventsUnlockedFor(session.game.purchasedItems);
+  // The player starts each event with Start Event, which is ready at once
+  // when events unlock (or the game loads) and then EVENT_COOLDOWN_MS after
+  // each event ends.
+  // Saved, so a reload doesn't skip it; it is set when an event starts, so
+  // reloading mid-event (which ends it) doesn't skip it either.
+  const [eventCooldown, setEventCooldown] = useGameField(
+    session,
+    checkpointer,
+    "eventCooldown",
+    isCooldown,
+  );
+  // A drawn event starts at once (its two minutes begin) and shows in the
+  // Events panel, like a quest.
+  const beginEvent = useCallback(() => {
+    const event = drawEvent(eventsJson, lastEventId.current);
+    if (!event) return;
+    lastEventId.current = event.id;
+    const running = startEvent(event, reasoningMax(session.game.purchasedItems));
+    updateRunningEvent(running);
+    setEventCooldown({
+      readyAt: running.expiresAt + EVENT_COOLDOWN_MS,
+      ms: EVENT_COOLDOWN_MS,
+    });
+  }, [session, updateRunningEvent, setEventCooldown]);
+  useEffect(() => {
+    if (!runningEvent) return undefined;
+    const timer = setTimeout(
+      () => updateRunningEvent(null),
+      Math.max(0, runningEvent.expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [runningEvent, updateRunningEvent]);
+  const eventStart =
+    eventsUnlocked && !runningEvent
+      ? {
+          readyAt: eventCooldown?.readyAt ?? 0,
+          cooldownMs: eventCooldown?.ms ?? 0,
+          onStart: beginEvent,
+        }
+      : null;
+  // Reasoning over the maximum, from an event, drains back down to it once no
+  // event has run for EVENT_OVERFLOW_GRACE_MS (including just after the game
+  // loads).
+  useEffect(() => {
+    if (runningEvent) return undefined;
+    let frame = null;
+    const timer = setTimeout(() => {
+      const max = reasoningMax(session.game.purchasedItems);
+      const start = session.game.reasoning;
+      if (!(start > max)) return;
+      const began = performance.now();
+      const step = (now) => {
+        const progress = Math.min(1, (now - began) / EVENT_OVERFLOW_DRAIN_MS);
+        const eased = 1 - (1 - progress) ** 3;
+        // Never above what is left, in case Reasoning was spent meanwhile.
+        session.game.reasoning = Math.min(
+          session.game.reasoning,
+          start - (start - max) * eased,
+        );
+        syncReasoning();
+        if (progress < 1) {
+          frame = requestAnimationFrame(step);
+        } else {
+          frame = null;
+          checkpointer.markDirty();
+        }
+      };
+      frame = requestAnimationFrame(step);
+    }, EVENT_OVERFLOW_GRACE_MS);
+    return () => {
+      clearTimeout(timer);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [runningEvent, session, syncReasoning, checkpointer]);
   const toggleReconstructions = useCallback(() => {
     setForceReconstructions((forced) => {
       try {
@@ -380,16 +819,24 @@ function Game({ session }) {
     (value) => Number.isInteger(value) && value >= 0,
   );
   const [quests, setQuests] = useGameField(session, checkpointer, "quests");
-  const [hasLeftGeneralRoom, setHasLeftGeneralRoom] = useGameField(
+  const [, setHasLeftGeneralRoom] = useGameField(
     session,
     checkpointer,
     "hasLeftGeneralRoom",
     (value) => typeof value === "boolean",
   );
-  const [hasOpenedVitalArticles, setHasOpenedVitalArticles] = useGameField(
+  const [, setHasOpenedVitalArticles] = useGameField(
     session,
     checkpointer,
     "hasOpenedVitalArticles",
+    (value) => typeof value === "boolean",
+  );
+  // Whether the Epiphanies tab has opened: once the player first holds
+  // enough Wisdom for a Vital Article. It stays open after spending it.
+  const [epiphaniesUnlocked, setEpiphaniesUnlocked] = useGameField(
+    session,
+    checkpointer,
+    "epiphaniesUnlocked",
     (value) => typeof value === "boolean",
   );
   const [hasEarnedWisdom, setHasEarnedWisdom] = useGameField(
@@ -398,11 +845,24 @@ function Game({ session }) {
     "hasEarnedWisdom",
     (value) => typeof value === "boolean",
   );
-  // Once the player has had any Wisdom, Epiphanies stays open even after
+  // Wisdom shows once the player first earns some, and stays even after
   // spending it all.
   useEffect(() => {
-    if (wisdom > 0 && !hasEarnedWisdom) setHasEarnedWisdom(true);
+    if (wisdom > 0 && !hasEarnedWisdom) {
+      setHasEarnedWisdom(true);
+    }
   }, [wisdom, hasEarnedWisdom, setHasEarnedWisdom]);
+  useEffect(() => {
+    if (epiphaniesUnlocked) return;
+    const understood = understoodCount(understoodVitalArticles);
+    if (
+      understood > 0 ||
+      (understood < VITAL_ARTICLE_COUNT &&
+        wisdom >= vitalArticleCost(understood))
+    ) {
+      setEpiphaniesUnlocked(true);
+    }
+  }, [wisdom, understoodVitalArticles, epiphaniesUnlocked, setEpiphaniesUnlocked]);
   const [doorUnlocked, , syncDoorUnlocked] = useGameField(
     session,
     checkpointer,
@@ -426,13 +886,31 @@ function Game({ session }) {
   const categoryHistory = [...(session.game.categoryHistory ?? [])];
   const recordCategoryEvent = useCallback(
     (kind, room) => {
-      // Re-entering the room last entered (e.g. back from the Rooms tab)
-      // adds nothing to the History.
+      // The room the player is in: the last one entered and not yet left.
+      const lastMove = [...(session.game.categoryHistory ?? [])]
+        .reverse()
+        .find((entry) => entry.kind === "enter" || entry.kind === "leave");
+      // A new game starts in a room (the Starting Room) without entering it,
+      // so with no move recorded yet the player is in the active room.
+      const startRoom = lastMove
+        ? null
+        : session.room(activeRoomIdRef.current);
+      const current =
+        lastMove?.kind === "enter"
+          ? { id: lastMove.roomId, label: lastMove.label }
+          : startRoom
+            ? { id: startRoom.id, label: historyRoomLabel(startRoom) }
+            : null;
       if (kind === "enter") {
-        const lastEnter = [...(session.game.categoryHistory ?? [])]
-          .reverse()
-          .find((entry) => entry.kind === "enter");
-        if (lastEnter?.roomId === room.id) return;
+        // Entering the room the player is already in adds nothing.
+        if (current?.id === room.id) return;
+        // Going straight to another room leaves the current one first.
+        if (current) session.addCategoryHistory("leave", current);
+      } else if (kind === "leave") {
+        // Leaving names the room as it was entered; with no room entered
+        // there is nothing to leave.
+        if (!current) return;
+        room = current;
       }
       session.addCategoryHistory(kind, room);
       setRoomRevision((value) => value + 1);
@@ -466,6 +944,10 @@ function Game({ session }) {
       ? "topics"
       : "articles",
   );
+  // Opening the Reconstructions tab, however it is reached, starts Reasoning.
+  useEffect(() => {
+    if (activeView === "reconstructions") setHasOpenedReconstructions(true);
+  }, [activeView, setHasOpenedReconstructions]);
   // Articles are identified by their history sequence number; 0 is the
   // starting article, which is always present.
   const [currentArticle, setCurrentArticle] = useState(() =>
@@ -530,10 +1012,34 @@ function Game({ session }) {
     setAnchor(`${offset.x}px`, `${offset.y}px`);
   }, []);
 
-  const selectArticle = useCallback((seq) => {
-    currentArticleRef.current = seq;
-    setCurrentArticle(seq);
-  }, []);
+  // Remembers, for the Rooms page, the article the player last had in front
+  // of them in the active room.
+  const noteOpenedArticle = useCallback(
+    (seq) => {
+      const room = session.rooms[activeRoomIdRef.current];
+      if (!room) return;
+      const title =
+        seq === 0
+          ? room.root?.title
+          : room.history.find(
+              (entry) => entry.kind === "article" && entry.seq === seq,
+            )?.title;
+      if (title && room.lastOpenedTitle !== title) {
+        room.lastOpenedTitle = title;
+        checkpointer.markDirty();
+      }
+    },
+    [session, checkpointer],
+  );
+
+  const selectArticle = useCallback(
+    (seq) => {
+      currentArticleRef.current = seq;
+      setCurrentArticle(seq);
+      noteOpenedArticle(seq);
+    },
+    [noteOpenedArticle],
+  );
 
   // Adds entries to the bounded history, keeping the article being read.
   const pushHistory = useCallback(
@@ -576,7 +1082,15 @@ function Game({ session }) {
     (label) => {
       const items = getVitalArticleSequence(label);
       const startSequence = () => {
-        if (!items) return;
+        if (!items) {
+          // No sequence written yet: play a placeholder, and leave it
+          // unmarked so the real one still counts as unseen once it lands.
+          setActiveVitalSequence({
+            label,
+            items: getTempVitalArticleSequence(label),
+          });
+          return;
+        }
         if (!viewedVitalArticleSequences[label]) {
           setViewedVitalArticleSequences((current) => ({
             ...current,
@@ -620,15 +1134,10 @@ function Game({ session }) {
   useEffect(() => {
     setQuests((current) => {
       // Older saves may hold unfinished quests that no longer exist (the
-      // "find a way out" quest and the "Unlock N categories" quests), or
-      // random quests offered before they had a time limit.
+      // "find a way out" quest and the "Unlock N categories" quests).
       const retired = Object.keys(current).filter(
         (id) =>
-          !current[id].complete &&
-          (!questList.some((quest) => quest.id === id) ||
-            (randomQuestList.some((quest) => quest.id === id) &&
-              typeof current[id].expiresAt !== "number" &&
-              current[id].awaitingStart !== true)),
+          !current[id].complete && !questList.some((quest) => quest.id === id),
       );
       // They may also hold several open intro quests at once; only one
       // quest is open at a time, so keep the earliest and let the rest
@@ -637,83 +1146,118 @@ function Game({ session }) {
         (quest) => current[quest.id] && !current[quest.id].complete,
       );
       for (const quest of openIntro.slice(1)) retired.push(quest.id);
-      if (retired.length > 0) {
-        return Object.fromEntries(
-          Object.entries(current).filter(([id]) => !retired.includes(id)),
-        );
-      }
-      if (activeQuest(current)) return current;
-      for (const quest of introQuestList) {
-        const eligible = quest.trigger <= Math.max(0, visitedCount - 1);
-        if (eligible && !current[quest.id]) {
-          return { ...current, [quest.id]: { complete: false, quest: quest } };
-        }
-      }
-      return current;
+      // And quests whose clock doesn't match their latest definition: from
+      // before every quest was timed, or now untimed (the first two).
+      const latest = (id) =>
+        questList.find((quest) => quest.id === id) ?? current[id].quest;
+      const untimed = Object.keys(current).filter(
+        (id) => timeOpenQuest(current[id], Date.now(), latest(id)) !== current[id],
+      );
+      if (retired.length === 0 && untimed.length === 0) return current;
+      const now = Date.now();
+      return Object.fromEntries(
+        Object.entries(current)
+          .filter(([id]) => !retired.includes(id))
+          .map(([id, entry]) => [id, timeOpenQuest(entry, now, latest(id))]),
+      );
     });
-  }, [visitedCount, setQuests]);
+  }, [setQuests]);
 
-  // Random quests: once the intro quests are done, one is offered after a
-  // random pause, and it lapses if not completed in time. Only one quest is
-  // open at a time.
-  const nextRandomQuestAt = useRef(null);
-  const lastRandomQuestId = useRef(null);
-  useEffect(() => {
-    const open = activeQuest(quests);
-    if (open) {
-      nextRandomQuestAt.current = null;
-      const [id, entry] = open;
-      if (typeof entry.expiresAt !== "number") return undefined;
-      const timer = setTimeout(
-        () => {
-          setQuests((current) => {
-            if (!current[id] || current[id].complete) return current;
-            const { [id]: _expired, ...rest } = current;
-            return rest;
-          });
-        },
-        Math.max(0, entry.expiresAt - Date.now()),
-      );
-      return () => clearTimeout(timer);
+  // Quests come one at a time when the player presses Start Quest: the intro
+  // quests in order, then random ones. Each timed one lapses if not completed
+  // in time. After a quest ends the button cools down, briefly until the
+  // player buys their first room. The button appears once the first Auto
+  // Opener is bought. Once every quest has been offered, no more come.
+  const firstAutoBought = Boolean(session.game.purchasedItems["auto-opener-1"]);
+  const openQuest = activeQuest(quests);
+  const openQuestId = openQuest?.[0] ?? null;
+  // When Start Quest is ready, and the length of the cooldown before it.
+  // Saved, so a reload doesn't skip it.
+  const [questCooldown, setQuestCooldown] = useGameField(
+    session,
+    checkpointer,
+    "questCooldown",
+    isCooldown,
+  );
+  const lastOpenQuestId = useRef(openQuestId);
+  // Before paint, so the panel goes straight from the quest to "Next Quest
+  // in ..." without a frame of "Quest Ready" between.
+  useLayoutEffect(() => {
+    const ended = lastOpenQuestId.current;
+    if (ended && !openQuestId) {
+      const ms = questCooldownMs(roomBought);
+      setQuestCooldown({ readyAt: Date.now() + ms, ms });
     }
-    if (!introQuestsComplete(quests, introQuestList)) return undefined;
-    nextRandomQuestAt.current ??=
-      Date.now() + randomQuestDelayMs(Math.random, doorUnlocked);
-    const timer = setTimeout(
-      () => {
-        nextRandomQuestAt.current = null;
-        const quest = drawRandomQuest(randomQuestList, lastRandomQuestId.current);
-        if (!quest) return;
-        lastRandomQuestId.current = quest.id;
-        setQuests((current) =>
-          activeQuest(current)
-            ? current
-            : {
-                ...current,
-                [quest.id]: offerRandomQuest(quest, session.visitedCount),
-              },
-        );
-      },
-      Math.max(0, nextRandomQuestAt.current - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [quests, session, setQuests, doorUnlocked]);
-
-  // A new random quest is announced full screen; its clock starts when the
-  // player dismisses the announcement.
-  const announcedQuest = Object.entries(quests).find(
-    ([, entry]) => !entry.complete && entry.awaitingStart,
-  );
-  const startAnnouncedQuest = useCallback(
+    lastOpenQuestId.current = openQuestId;
+  }, [openQuestId, roomBought, setQuestCooldown]);
+  const openQuestExpiresAt = openQuest?.[1].complete
+    ? undefined
+    : openQuest?.[1].expiresAt;
+  // A timed quest lapses as its clock reaches 0:00, and its card goes. The
+  // clock is checked often rather than with one long timeout, which stalls
+  // while the computer sleeps or the tab is in the background and would
+  // leave the card at 0:00.
+  useEffect(() => {
+    if (!openQuestId || typeof openQuestExpiresAt !== "number") return undefined;
+    const check = () => {
+      if (Date.now() >= openQuestExpiresAt) {
+        setQuests((current) => expireQuest(current, openQuestId));
+      }
+    };
+    check();
+    const timer = setInterval(check, 250);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [openQuestId, openQuestExpiresAt, setQuests]);
+  // Pays a completed quest's reward, into the room the player is in; its
+  // card goes at once.
+  const claimQuestReward = useCallback(
     (id) => {
-      setQuests((current) =>
-        current[id]?.awaitingStart
-          ? { ...current, [id]: startQuestTimer(current[id]) }
-          : current,
-      );
+      const entry = session.game.quests[id];
+      if (!isUnclaimedQuest(entry)) return;
+      const reward = entry.reward ?? entry.quest.reward ?? 0;
+      setQuests(claimQuest(session.game.quests, id));
+      setKnowledge((value) => value + reward);
+      session.room(activeRoomIdRef.current).knowledge += reward;
+      setRoomRevision((value) => value + 1);
     },
-    [setQuests],
+    [session, setQuests, setKnowledge],
   );
+  const startQuest = useCallback(() => {
+    setQuests((current) => {
+      if (activeQuest(current)) return current;
+      const intro = nextIntroQuest(current, introQuestList);
+      if (intro) {
+        return { ...current, [intro.id]: offerQuest(intro, intro.reward) };
+      }
+      if (!introQuestsComplete(current, introQuestList)) return current;
+      const quest = nextRandomQuest(randomQuestList, current, session.visitedCount);
+      if (typeof quest === "string") return current;
+      return {
+        ...current,
+        [quest.id]: offerRandomQuest(quest, session.visitedCount),
+      };
+    });
+  }, [session, setQuests]);
+  // What Start Quest shows: nothing while a quest is open or once every quest
+  // has been offered; dimmed while the only quests left need more articles.
+  let questStart = null;
+  if (firstAutoBought && !openQuest) {
+    const next = introQuestsComplete(quests, introQuestList)
+      ? nextRandomQuest(randomQuestList, quests, session.visitedCount, () => 0)
+      : "intro";
+    if (next !== "done") {
+      questStart = {
+        readyAt: questCooldown?.readyAt ?? 0,
+        cooldownMs: questCooldown?.ms ?? 0,
+        onStart: startQuest,
+        locked: next === "wait",
+      };
+    }
+  }
 
   // Automation: open articles by following links in the stored graph.
   useEffect(() => {
@@ -766,7 +1310,7 @@ function Game({ session }) {
       }
     };
     const runner = new RoomAutomationRunner({
-      // Read each turn, so a Vital Article understood takes effect at once.
+      // Read each turn, so an Epiphany speeds Autos up at once.
       getMultiplier: () =>
         productionMultiplier(session.game.understoodVitalArticles),
       getRooms: () =>
@@ -848,6 +1392,11 @@ function Game({ session }) {
     await checkpointer.dispose();
     await session.store.clear();
     localStorage.removeItem(LEGACY_SAVE_KEY);
+    // A new game starts without the debug Reconstructions override, so the
+    // tab waits for the first room bought, as it would for a player.
+    localStorage.removeItem(RECONSTRUCTIONS_FLAG);
+    // Nor the debug Geneses speed: civilizations start advancing by hand.
+    localStorage.removeItem(GENESIS_SPEED_FLAG);
     location.reload();
   };
 
@@ -980,32 +1529,45 @@ function Game({ session }) {
       session.game.lastRoomId = roomId;
       session.game.lastView = "articles";
       anchorArticlesOnRoom(roomId);
-      recordCategoryEvent("enter", { id: room.id, label: label ?? room.label });
+      recordCategoryEvent("enter", {
+        id: room.id,
+        label: label ?? historyRoomLabel(room),
+      });
       setActiveRoomId(roomId);
       setHistory(room.history);
       const nextCurrent = articleToFocus(room);
       currentArticleRef.current = nextCurrent;
       setCurrentArticle(nextCurrent);
+      noteOpenedArticle(nextCurrent);
       closedArticlesRef.current = new Set();
       setClosedArticles(new Set());
       playerArticleHistory.current = [0, nextCurrent];
       setActiveView("articles");
     },
-    [session, checkpointer, recordCategoryEvent, anchorArticlesOnRoom],
+    [
+      session,
+      checkpointer,
+      recordCategoryEvent,
+      anchorArticlesOnRoom,
+      noteOpenedArticle,
+    ],
   );
 
   const showView = useCallback(
     (view) => {
-      // Switching from the Rooms tab back to the Article tab re-enters the
-      // current room, under the label it was last entered with.
-      if (activeView === "topics" && view === "articles") {
+      // Leaving the Article tab leaves the current room; coming back to it
+      // re-enters the room, under the label it was last entered with.
+      if (activeView === "articles" && view !== "articles") {
+        recordCategoryEvent("leave");
+      }
+      if (activeView !== "articles" && view === "articles") {
         const room = session.room(activeRoomIdRef.current);
         const lastEnter = [...(session.game.categoryHistory ?? [])]
           .reverse()
           .find((entry) => entry.kind === "enter" && entry.roomId === room.id);
         recordCategoryEvent("enter", {
           id: room.id,
-          label: lastEnter?.label ?? room.label,
+          label: lastEnter?.label ?? historyRoomLabel(room),
         });
       }
       if (
@@ -1054,7 +1616,8 @@ function Game({ session }) {
       // after which setAutos would see no change and skip the render.
       setAutos(next);
       // New Autos go into the room they were bought in (`roomId`), into
-      // rooms with space (the debug control), or, bought on the Rooms page,
+      // rooms with space (the debug control), or, bought outside a room (the
+      // Rooms, Reconstructions or Geneses tab),
       // into the unassigned pool. The debug control may also lower the
       // count, which empties the pool and then the last rooms.
       session.setAutos(next, { assign, roomId, previous: current });
@@ -1112,6 +1675,81 @@ function Game({ session }) {
     },
     [session, changeRooms],
   );
+  // Debug: puts the save where a regular player is when Geneses unlocks
+  // (see skipToGeneses.js): its rooms bought and given categories, its
+  // Autos, upgrades, levels and first Reconstructions bought, the intro
+  // quests done, and its balances set. Never takes away rooms, Autos or
+  // purchases already held.
+  const skipToGeneses = useCallback(async () => {
+    const skip = GENESES_SKIP;
+    const have = {};
+    for (const room of session.autoRooms) {
+      const currency = room.category ? categoryCurrency(room.category)?.id : null;
+      if (currency) have[currency] = (have[currency] ?? 0) + 1;
+    }
+    while (session.autoRooms.length < skip.rooms) session.addAutoRoom();
+    for (const room of [...session.autoRooms]) {
+      if (room.category !== null) continue;
+      session.ensureRoomChoices(room.id);
+      if (!room.choices) continue;
+      const choice = pickSkipCategory(room.choices, have);
+      try {
+        await session.chooseRoomCategory(room.id, choice.category);
+      } catch (pickError) {
+        if (!(pickError instanceof GraphError)) throw pickError;
+        console.error("Could not unlock the category:", pickError);
+      }
+      const currency = categoryCurrency(choice.category)?.id;
+      if (currency) have[currency] = (have[currency] ?? 0) + 1;
+    }
+    setPickingRoomId(null);
+    changeRooms(() => {});
+    updateGlobalPurchases((current) => genesesSkipPurchases(current));
+    updateGlobalAutos((current) => Math.max(current, skip.autos));
+    setKnowledge(skip.knowledge);
+    session.game.reasoning = skip.reasoning;
+    syncReasoning();
+    for (const { id } of CURRENCIES) {
+      session.game.currencies[id] = roundCurrency(skip.currencies[id] ?? 0);
+    }
+    syncCurrencies();
+    setReasoningThinkerRevealed(true);
+    setReasoningExpandRevealed((current) => Math.max(current, skip.expands));
+    setHasOpenedReconstructions(true);
+    setHasLeftGeneralRoom(true);
+    setQuests((current) => {
+      const next = { ...current };
+      for (const quest of introQuestList) {
+        if (next[quest.id]?.complete) continue;
+        const { expiresAt: _expiresAt, ...entry } = offerQuest(quest, quest.reward);
+        next[quest.id] = { ...entry, complete: true, claimed: true };
+      }
+      return next;
+    });
+    checkpointer.markDirty();
+    setActiveView("geneses");
+  }, [
+    session,
+    changeRooms,
+    updateGlobalPurchases,
+    updateGlobalAutos,
+    setKnowledge,
+    syncReasoning,
+    syncCurrencies,
+    setReasoningThinkerRevealed,
+    setReasoningExpandRevealed,
+    setHasOpenedReconstructions,
+    setHasLeftGeneralRoom,
+    setQuests,
+    checkpointer,
+  ]);
+  // Rooms still picking their category are not shown in the tree, so the
+  // picker reopens on its own for any left waiting (say, after a reload).
+  useEffect(() => {
+    if (pickingRoomId !== null) return;
+    const pending = session.autoRooms.find((room) => room.category === null);
+    if (pending) showRoomCategoryPicker(pending.id);
+  });
   // Room Capacity upgrades, bought one at a time from each room's upgrade
   // button.
   const buyRoomCapacity = useCallback(
@@ -1127,22 +1765,50 @@ function Game({ session }) {
     },
     [session, setKnowledge, changeRooms],
   );
-  // Category levels, bought in Effort from the + beside each branch's level.
+  // Category levels, bought in Reasoning from the + beside each branch's level.
   const buyCategoryLevel = useCallback(
     (currencyId) => {
       const currency = CURRENCIES.find((entry) => entry.id === currencyId);
       if (!currency) return;
       const card = nextLevelCard(currency, session.game.purchasedItems);
-      if (session.game.effort < card.effort) return;
-      session.game.effort -= card.effort;
-      syncEffort();
+      if (session.game.reasoning < card.reasoning) return;
+      session.game.reasoning -= card.reasoning;
+      syncReasoning();
       updateGlobalPurchases((current) => ({ ...current, [card.id]: true }));
       session.addCategoryHistory("level", {
         id: "general",
         label: `${currency.name} Lvl ${categoryLevel(currencyId, session.game.purchasedItems)}`,
       });
     },
-    [session, syncEffort, updateGlobalPurchases],
+    [session, syncReasoning, updateGlobalPurchases],
+  );
+  // After a Reasoning upgrade `card` is bought (in Knowledge): buying an
+  // Expand starts the wait before the next is offered.
+  const onReasoningUpgrade = useCallback(
+    (card) => {
+      if (card.id.startsWith("reasoning-expand-")) {
+        setReasoningExpandBoughtAt(Date.now());
+      }
+    },
+    [setReasoningExpandBoughtAt],
+  );
+  // The Think button: one Reasoning, up to the capacity.
+  const thinkOnce = useCallback(() => {
+    if (think(session.game, reasoningMax(session.game.purchasedItems))) {
+      syncReasoning();
+      checkpointer.markDirty();
+    }
+  }, [session, syncReasoning, checkpointer]);
+  // Buys the next Mastery (see genesisUpgrades.js) with Wisdom; the skill
+  // budget follows from purchasedItems.
+  const buyGenesisUpgrade = useCallback(
+    (card) => {
+      if (session.game.purchasedItems[card.id]) return;
+      if (!(session.game.wisdom >= card.cost)) return;
+      setWisdom((current) => Math.round((current - card.cost) * 100) / 100);
+      updateGlobalPurchases((current) => ({ ...current, [card.id]: true }));
+    },
+    [session, setWisdom, updateGlobalPurchases],
   );
   // + on a room moves an unassigned Auto into it; - moves one back out.
   const assignRoomAuto = useCallback(
@@ -1233,8 +1899,10 @@ function Game({ session }) {
         if (result.globalNew) {
           syncArticles();
           syncKnowledge();
-          syncCurrencies();
         }
+        // An article new to a category room earns its currency even when it
+        // was opened elsewhere before.
+        syncCurrencies();
         setVisitedCount(session.visitedCount);
         setRoomRevision((value) => value + 1);
         checkpointer.markDirty();
@@ -1272,15 +1940,33 @@ function Game({ session }) {
   );
 
   const checkForQuest = useCallback(
-    async (categories, articleSeq, articleTitle) => {
-      if (!canCompleteQuest(articleTitle)) return false;
+    async (categories, articleSeq, articleTitle, kingdom = null) => {
+      // Like quests below, judge by the event's latest definition, so changes
+      // to events.json apply to an event already running.
+      const running = runningEventRef.current;
+      const latestEvent =
+        running && eventsJson.find((event) => event.id === running.event.id);
+      const claim = claimEvent(
+        latestEvent ? { ...running, event: latestEvent } : running,
+        { categories, kingdom },
+        articleTitle,
+      );
+      if (claim.paid > 0) {
+        updateRunningEvent(claim.running);
+        session.game.reasoning += claim.paid;
+        syncReasoning();
+        checkpointer.markDirty();
+      }
+      const eventHit = claim.paid > 0 ? "event" : false;
+      if (!canCompleteQuest(articleTitle)) return eventHit;
       const current = session.game.quests;
       for (const id of Object.keys(current)) {
         const questEntry = current[id];
+        // An untimed quest has no expiresAt and never lapses.
         if (
           questEntry.complete ||
-          questEntry.awaitingStart ||
-          questEntry.expiresAt <= Date.now()
+          (questEntry.expiresAt !== undefined &&
+            !(questEntry.expiresAt > Date.now()))
         ) {
           continue;
         }
@@ -1289,35 +1975,32 @@ function Game({ session }) {
           questEntry.quest;
 
         if (questMatches(latestQuest, categories, articleTitle)) {
+          // The reward waits for the player to press Claim.
           const nextQuests = {
             ...current,
-            [id]: { ...questEntry, complete: true },
+            [id]: {
+              ...questEntry,
+              complete: true,
+              claimed: false,
+              reward: questEntry.reward ?? latestQuest.reward ?? 0,
+            },
           };
-          // The intro quests lead straight into one another.
-          const questIndex = introQuestList.findIndex(
-            (quest) => quest.id === latestQuest.id,
-          );
-          const nextQuest =
-            questIndex === -1 ? null : introQuestList[questIndex + 1];
-          if (nextQuest && !nextQuests[nextQuest.id]) {
-            nextQuests[nextQuest.id] = {
-              complete: false,
-              quest: nextQuest,
-            };
-          }
-          const reward = questEntry.reward ?? latestQuest.reward ?? 0;
           setQuests(nextQuests);
-          setKnowledge((value) => value + reward);
-          session.room(activeRoomIdRef.current).knowledge += reward;
-          setRoomRevision((value) => value + 1);
           console.log("Quest complete: " + questEntry.quest.id);
           pushHistory([{ kind: "quest", articleSeq, title: articleTitle }]);
-          return true;
+          return "quest";
         }
       }
-      return false;
+      return eventHit;
     },
-    [session, setQuests, setKnowledge, pushHistory],
+    [
+      session,
+      setQuests,
+      pushHistory,
+      updateRunningEvent,
+      syncReasoning,
+      checkpointer,
+    ],
   );
 
   // Spends a Wisdom entry's currencies from the live save. Returns false,
@@ -1327,25 +2010,25 @@ function Game({ session }) {
       const game = session.game;
       const balances = game.currencies;
       if (!canAffordCurrencies(card.cost, balances)) return false;
-      if (game.effort < (card.effort ?? 0)) return false;
+      if (game.reasoning < (card.reasoning ?? 0)) return false;
       for (const [currency, amount] of Object.entries(card.cost)) {
         balances[currency] = roundCurrency(balances[currency] - amount);
       }
-      game.effort -= card.effort ?? 0;
+      game.reasoning -= card.reasoning ?? 0;
       syncCurrencies();
-      syncEffort();
+      syncReasoning();
       recordCategoryEvent("learn", { id: "", label: card.skill });
-      setWisdom(
-        (current) => Math.round((current + card.wisdom) * 100) / 100,
-      );
+      // Reconstructions grant Knowledge; Wisdom comes from the Geneses
+      // tab's civilizations.
+      if (card.knowledge) setKnowledge((current) => current + card.knowledge);
       checkpointer.markDirty();
       return true;
     },
     [
       session,
       syncCurrencies,
-      syncEffort,
-      setWisdom,
+      syncReasoning,
+      setKnowledge,
       checkpointer,
       recordCategoryEvent,
     ],
@@ -1358,6 +2041,16 @@ function Game({ session }) {
       for (const { id } of CURRENCIES) {
         balances[id] = roundCurrency((balances[id] ?? 0) + amount);
       }
+      syncCurrencies();
+      checkpointer.markDirty();
+    },
+    [session, syncCurrencies, checkpointer],
+  );
+  // Debug: sets every category currency to `amount`.
+  const setDebugCurrency = useCallback(
+    (amount) => {
+      const balances = session.game.currencies;
+      for (const { id } of CURRENCIES) balances[id] = roundCurrency(amount);
       syncCurrencies();
       checkpointer.markDirty();
     },
@@ -1376,6 +2069,38 @@ function Game({ session }) {
     [session, buyWisdomCard, updateGlobalPurchases],
   );
 
+  // A "!" on the Reconstructions and Epiphanies tabs while the next entry
+  // there can be bought: spending elsewhere (rooms, Mastery) clears it.
+  const nextWisdomCard = WISDOM_CARDS.find(
+    (card) => !session.game.purchasedItems[card.id],
+  );
+  // Geneses unlocks once the player has completed their 5th Reconstruction
+  // (or with the debug Reconstructions override).
+  const genesesUnlocked =
+    reconstructionsUnlocked &&
+    (reconstructionsOwned >= GENESES_UNLOCK_RECONSTRUCTIONS ||
+      forceReconstructions);
+  // The Geneses upgrades are offered once the first civilization has ended:
+  // a second has started, or the first is no longer playing out.
+  const endedGenesisCount =
+    genesisCount - (session.game.genesisPending ? 1 : 0);
+  const firstGenesisEnded = endedGenesisCount >= 1;
+  const canBuyNextReconstruction =
+    nextWisdomCard !== undefined &&
+    canAffordCurrencies(nextWisdomCard.cost, currencies) &&
+    reasoning >= nextWisdomCard.reasoning;
+  const reconstructionAlert = canBuyNextReconstruction;
+
+  const vitalUnderstood = understoodCount(understoodVitalArticles);
+  const canUnderstandNextVital =
+    vitalUnderstood < VITAL_ARTICLE_COUNT &&
+    wisdom >= vitalArticleCost(vitalUnderstood);
+  const vitalAlert = canUnderstandNextVital;
+  // Epiphanies: once the player can first afford a Vital Article (or with
+  // the debug Wisdom override).
+  const showEpiphanies =
+    epiphaniesUnlocked || vitalUnderstood > 0 || debugWisdomUnlocked;
+
   const openedArticles = history.filter((entry) => entry.kind == "article");
   // Wisdom used to be unlocked by the first "Unlock 8 categories" quest;
   // saves that finished it keep it.
@@ -1388,6 +2113,24 @@ function Game({ session }) {
   const openedFraction =
     session.articleCount > 0 ? Math.min(1, articles / session.articleCount) : 0;
   const openedPercent = Math.floor(openedFraction * 100);
+  const roomsGlow = useFirstPurchaseGlow(
+    "topics",
+    activeView,
+    session.autoRooms.length <= 1,
+    knowledge >= nextRoomCost(session.autoRooms.length),
+  );
+  const reconstructionsGlow = useFirstPurchaseGlow(
+    "reconstructions",
+    activeView,
+    reconstructionsOwned === 0,
+    canBuyNextReconstruction,
+  );
+  const epiphaniesGlow = useFirstPurchaseGlow(
+    "vital",
+    activeView,
+    vitalUnderstood === 0,
+    canUnderstandNextVital,
+  );
   const tabs = [
     { view: "articles", label: "Articles" },
     ...(roomsRevealed
@@ -1395,19 +2138,30 @@ function Game({ session }) {
           {
             view: "topics",
             label: "Rooms",
-            highlight: !hasLeftGeneralRoom,
+            highlight: roomsGlow,
           },
         ]
       : []),
     ...(reconstructionsUnlocked
-      ? [{ view: "reconstructions", label: "Reconstructions" }]
+      ? [
+          {
+            view: "reconstructions",
+            label: timelineLabel,
+            // Glows once the first Reconstruction can be bought.
+            highlight: reconstructionsGlow,
+            alert: reconstructionAlert,
+          },
+        ]
       : []),
-    ...(wisdomUnlocked
+    // Geneses launches civilizations from the player's reconstructions.
+    ...(genesesUnlocked ? [{ view: "geneses", label: "Geneses" }] : []),
+    ...(showEpiphanies
       ? [
           {
             view: "vital",
             label: "Epiphanies",
-            highlight: !hasOpenedVitalArticles,
+            highlight: epiphaniesGlow,
+            alert: vitalAlert,
           },
         ]
       : []),
@@ -1457,302 +2211,396 @@ function Game({ session }) {
     : activeRoomId === "general"
       ? null
       : categoryRoomName(activeRoom.label);
+  const balances = { ...currencies, knowledge, reasoning, wisdom };
   return (
-    <div id="content">
-      <Debug
-        autos={autos}
-        setAutos={updateGlobalAutos}
-        setKnowledge={(value) => setKnowledge(value + 1)}
-        wisdom={wisdom}
-        setWisdom={setDebugWisdom}
-        activeView={activeView}
-        onToggleVitalArticles={() =>
-          setActiveView((view) => (view === "vital" ? "topics" : "vital"))
-        }
-        showDonationBanner={showDonationBanner}
-        onToggleDonationBanner={() => setShowDonationBanner((shown) => !shown)}
-        onGiveCurrency={() => giveDebugCurrency(DEBUG_CURRENCY_GIFT)}
-        forceReconstructions={forceReconstructions}
-        onToggleReconstructions={() => {
-          // Turning the flag off hides the tab unless a room was bought.
-          if (
-            forceReconstructions &&
-            !roomBought &&
-            activeView === "reconstructions"
-          ) {
-            setActiveView("topics");
+    <BalancesContext.Provider value={balances}>
+      <div id="content">
+        <Debug
+          autos={autos}
+          setAutos={updateGlobalAutos}
+          setKnowledge={setKnowledge}
+          wisdom={wisdom}
+          setWisdom={setDebugWisdom}
+          showDonationBanner={showDonationBanner}
+          onToggleDonationBanner={() =>
+            setShowDonationBanner((shown) => !shown)
           }
-          toggleReconstructions();
-        }}
-      />
-      <Info
-        info={info}
-        setInfo={setInfo}
-        reset={reset}
-        exportSave={exportSave}
-        importSave={importSave}
-        snapshot={session.graph.manifest}
-        savesPersist={session.store.persistent}
-      />
-      <RoomCategoryPicker
-        room={session.autoRooms.find((entry) => entry.id === pickingRoomId)}
-        purchasedItems={session.game.purchasedItems}
-        onPick={pickRoomCategory}
-      />
-      <Error message={error} setMessage={setError} />
-      {announcedQuest && (
-        <QuestAnnouncement
-          id={announcedQuest[0]}
-          entry={announcedQuest[1]}
-          onDismiss={startAnnouncedQuest}
+          onGiveCurrency={() => giveDebugCurrency(DEBUG_CURRENCY_GIFT)}
+          onSkipToGeneses={skipToGeneses}
+          setCurrency={setDebugCurrency}
+          onStartEvent={EVENTS_ENABLED ? beginEvent : null}
+          onForceCatastrophe={
+            genesesUnlocked
+              ? () => setCatastropheRequest((count) => count + 1)
+              : null
+          }
+          onPreviewEvents={() => {
+            // Geneses needs to be showing: force it open if it isn't yet.
+            if (!genesesUnlocked && !forceReconstructions) toggleReconstructions();
+            setActiveView("geneses");
+            setEventPreviewRequest((count) => count + 1);
+          }}
+          forceReconstructions={forceReconstructions}
+          activeView={activeView}
+          onToggleVitalArticles={() =>
+            setActiveView((view) => (view === "vital" ? "topics" : "vital"))
+          }
+          genesisSpeed={genesisDebugSpeed}
+          setGenesisSpeed={setGenesisDebugSpeed}
+          genesisEventChance={genesisDebugEventChance}
+          setGenesisEventChance={setGenesisDebugEventChance}
+          onToggleReconstructions={() => {
+            // Turning the flag off hides the tab unless a room was bought.
+            if (
+              forceReconstructions &&
+              !roomBought &&
+              activeView === "reconstructions"
+            ) {
+              setActiveView("topics");
+            }
+            toggleReconstructions();
+          }}
         />
-      )}
-      {activeVitalSequence && (
-        <VitalArticleSequence
-          label={activeVitalSequence.label}
-          items={activeVitalSequence.items}
-          onComplete={completeVitalArticleSequence}
+        <Info
+          info={info}
+          setInfo={setInfo}
+          reset={reset}
+          exportSave={exportSave}
+          importSave={importSave}
+          snapshot={session.graph.manifest}
+          savesPersist={session.store.persistent}
         />
-      )}
+        <RoomCategoryPicker
+          room={session.autoRooms.find((entry) => entry.id === pickingRoomId)}
+          purchasedItems={session.game.purchasedItems}
+          onPick={pickRoomCategory}
+        />
+        <Error message={error} setMessage={setError} />
+        {activeVitalSequence && (
+          <VitalArticleSequence
+            label={activeVitalSequence.label}
+            items={activeVitalSequence.items}
+            onComplete={completeVitalArticleSequence}
+          />
+        )}
 
-      <div className="game-shell">
-        <div className="game-header" ref={gameHeaderRef}>
-          <div className="game-header-brand">
-            <img src={Logo} className="game-logo" alt="Clickipedia" />
-          </div>
-          <div className="wiki-progress">
-            <div
-              className="wiki-progress-field"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={openedPercent}
-              style={{ "--progress": `${openedFraction * 100}%` }}
-            >
-              You&apos;ve opened {openedPercent}% of Wikipedia.
+        <div className="game-shell">
+          <div className="game-header" ref={gameHeaderRef}>
+            <div className="game-header-brand">
+              <img src={Logo} className="game-logo" alt="Clickipedia" />
             </div>
-            <button
-              type="button"
-              className="wiki-progress-button"
-              onClick={() => setInfo("info")}
-              aria-label="About Clickipedia"
-            >
-              ?
-            </button>
-          </div>
-          {roomsRevealed && (
-            <nav className="page-tabs" aria-label="Pages" ref={pageTabsRef}>
-              {tabs.map((tab) => (
-                <button
-                  key={tab.view}
-                  type="button"
-                  className={`page-tab${
-                    activeView === tab.view ? " selected" : ""
-                  }${tab.highlight && activeView !== tab.view ? " leave-room-attention" : ""}`}
-                  aria-current={activeView === tab.view ? "page" : undefined}
-                  onClick={() => showView(tab.view)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        <div className={`view-viewport ${activeView}`}>
-          <div className={`view-track ${activeView}`}>
-            <GlobalMenu
-              articles={articles}
-              knowledge={knowledge}
-              wisdom={wisdom}
-              showWisdom={wisdomUnlocked}
-              autos={autos}
-              setKnowledge={setKnowledge}
-              setAutos={updateGlobalAutos}
-              autoCapacity={session.autoCapacity}
-              roomAutos={activeRoom.autos ?? 0}
-              roomAutoLimit={session.categoryAutoLimit(activeRoomId)}
-              purchasedItems={session.game.purchasedItems}
-              setPurchasedItems={updateGlobalPurchases}
-              currencies={currencies}
-              currencyRates={currencyRates(
-                session.autoRooms,
-                (autos) => articlesPerSecond(autos, rateMultiplier),
-                (id) => categoryLevel(id, session.game.purchasedItems),
-              )}
-              rateMultiplier={rateMultiplier}
-              unlockedCategories={Object.keys(session.rooms)}
-              activeView={activeView}
-              currentAutoRoomId={shownAutoRoom?.id ?? null}
-              onlyAutoRoomId={
-                session.autoRooms.length === 1 ? session.autoRooms[0].id : null
-              }
-              roomTitle={
-                activeView === "articles" && shownAutoRoom?.id !== 1
-                  ? activeRoomTitle
-                  : null
-              }
-              showEffortUpgrades={effortUnlocked}
-              effort={
-                effortUnlocked
-                  ? {
-                      value: effort,
-                      max: effortMax(session.game.purchasedItems),
-                      rate: effortRate(session.game.purchasedItems) * rateMultiplier,
-                    }
-                  : null
-              }
-            />
-            <div
-              className={`middle-column${showDonationBanner ? " has-banner" : ""}`}
-            >
-              {showDonationBanner && (
-                <DonationBanner onClose={() => setShowDonationBanner(false)} />
-              )}
-              <div className="middle-stage">
-                <div
-                  className="articles-view"
-                  ref={articlesViewRef}
-                  aria-hidden={activeView !== "articles"}
-                  inert={activeView !== "articles"}
-                >
-                  <main className="game-stage" id="game-stage">
-                    {[rootEntry, ...openedArticles].map((entry) => {
-                      const id = entry.seq;
-                      const scrollKey = `${activeRoomId}:${id}`;
-                      let scrollPositionRef =
-                        articleScrollPositions.current.get(scrollKey);
-                      if (!scrollPositionRef) {
-                        scrollPositionRef = { current: 0 };
-                        articleScrollPositions.current.set(
-                          scrollKey,
-                          scrollPositionRef,
-                        );
-                      }
-                      if (
-                        closedArticles.has(id) ||
-                        (id != 0 && id != currentArticle && !recentArticles.has(id))
-                      ) {
-                        //don't render more than 50
-                        return null;
-                      }
-                      return (
-                        <Article
-                          isCurrent={id == currentArticle && id != 0}
-                          topic={entry.title}
-                          ordinal={entry.ordinal}
-                          key={`${activeRoomId}-article-${id}`}
-                          id={id}
-                          scrollPositionRef={scrollPositionRef}
-                          spawnIndex={entry.spawn}
-                          stackIndex={id}
-                          resurfaceArticle={resurfaceArticle}
-                          closeArticle={closeArticle}
-                          processInvalidArticle={processInvalidArticle}
-                          openLink={openLink}
-                          checkForQuest={checkForQuest}
-                          processSelfLink={processSelfLink}
-                        />
-                      );
-                    })}
-                  </main>
-                </div>
-                <section
-                  className="topics-view"
-                  aria-label="Rooms"
-                  aria-hidden={activeView !== "topics"}
-                  inert={activeView !== "topics"}
-                >
-                  <Rooms
-                    autoRooms={session.autoRooms}
-                    categoryStates={session.rooms}
-                    topicCounts={topicCounts}
-                    articleCount={session.articleCount}
-                    visitedCount={visitedCount}
-                    knowledge={knowledge}
-                    nextRoomCost={nextRoomCost(session.autoRooms.length)}
-                    onAddRoom={addRoom}
-                    showCapacityUpgrades={
-                      // Room upgrades stay hidden until the first room is bought.
-                      session.autoRooms.length > 1 ||
-                      session.autoRooms.some((room) => roomUpgrades(room) > 0)
-                    }
-                    onBuyCapacity={buyRoomCapacity}
-                    purchasedItems={session.game.purchasedItems}
-                    effort={effort}
-                    showLevelUpgrades={effortUnlocked}
-                    onBuyLevel={buyCategoryLevel}
-                    onEnterRoom={enterAutoRoom}
-                    onPickRoomCategory={showRoomCategoryPicker}
-                    unassignedAutos={session.unassignedAutos}
-                    onAssignAuto={assignRoomAuto}
-                    onUnassignAuto={unassignRoomAuto}
-                    rateMultiplier={rateMultiplier}
-                  />
-                </section>
-                {reconstructionsUnlocked && (
-                  <section
-                    className="reconstructions-view"
-                    aria-label="Reconstructions"
-                    aria-hidden={activeView !== "reconstructions"}
-                    inert={activeView !== "reconstructions"}
+            <div className="wiki-progress">
+              <div
+                className="wiki-progress-field"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={openedPercent}
+                style={{ "--progress": `${openedFraction * 100}%` }}
+              >
+                You&apos;ve opened {openedPercent}% of Wikipedia.
+              </div>
+              <button
+                type="button"
+                className="wiki-progress-button"
+                onClick={() => setInfo("info")}
+                aria-label="About Clickipedia"
+              >
+                ?
+              </button>
+            </div>
+            {roomsRevealed && (
+              <nav className="page-tabs" aria-label="Pages" ref={pageTabsRef}>
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.view}
+                    type="button"
+                    className={`page-tab${
+                      activeView === tab.view ? " selected" : ""
+                    }${tab.highlight && activeView !== tab.view ? " leave-room-attention" : ""}`}
+                    aria-current={activeView === tab.view ? "page" : undefined}
+                    onClick={() => showView(tab.view)}
                   >
-                    <Reconstructions
+                    {tab.label}
+                    {tab.alert && (
+                      <span
+                        className="page-tab-alert"
+                        role="img"
+                        aria-label="Something can be bought"
+                      >
+                        !
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+          </div>
+
+          <div className={`view-viewport ${activeView}`}>
+            <div className={`view-track ${activeView}`}>
+              <GlobalMenu
+                articles={articles}
+                knowledge={knowledge}
+                wisdom={wisdom}
+                showWisdom={wisdomUnlocked}
+                autos={autos}
+                setKnowledge={setKnowledge}
+                setAutos={updateGlobalAutos}
+                autoCapacity={session.autoCapacity}
+                roomAutos={activeRoom.autos ?? 0}
+                roomAutoLimit={session.categoryAutoLimit(activeRoomId)}
+                purchasedItems={session.game.purchasedItems}
+                setPurchasedItems={updateGlobalPurchases}
+                currencies={currencies}
+                currencyRates={currencyRates(
+                  session.autoRooms,
+                  (autos) => articlesPerSecond(autos) * rateMultiplier,
+                  (id) => categoryOutput(id, session.game.purchasedItems),
+                )}
+                unlockedCategories={Object.keys(session.rooms)}
+                rateMultiplier={rateMultiplier}
+                activeView={activeView}
+                currentAutoRoomId={shownAutoRoom?.id ?? null}
+                onlyAutoRoomId={
+                  session.autoRooms.length === 1
+                    ? session.autoRooms[0].id
+                    : null
+                }
+                roomTitle={
+                  activeView === "articles" && shownAutoRoom?.id !== 1
+                    ? activeRoomTitle
+                    : null
+                }
+                showReasoningUpgrades={reasoningUnlocked}
+                reasoning={
+                  reasoningUnlocked
+                    ? {
+                        value: reasoning,
+                        max: reasoningMax(session.game.purchasedItems),
+                        thinkers: autoThinkers(session.game.purchasedItems),
+                        rate:
+                          reasoningRate(session.game.purchasedItems) *
+                          rateMultiplier,
+                      }
+                    : null
+                }
+                revealedReasoning={revealedReasoning}
+                onReasoningUpgrade={onReasoningUpgrade}
+                genesisOffers={
+                  genesesUnlocked && firstGenesisEnded
+                    ? [
+                        ...GENESIS_UPGRADE_KINDS.map((kind) =>
+                          nextGenesisUpgrade(kind, session.game.purchasedItems),
+                        )
+                          .filter(Boolean)
+                          .map((card) => ({
+                            card,
+                            canBuy: wisdom >= card.cost,
+                            attention: false,
+                            buy: () => buyGenesisUpgrade(card),
+                          })),
+                      ]
+                    : null
+                }
+                onThink={thinkOnce}
+              />
+              <div
+                className={`middle-column${showDonationBanner ? " has-banner" : ""}`}
+              >
+                {showDonationBanner && (
+                  <DonationBanner
+                    onClose={() => setShowDonationBanner(false)}
+                  />
+                )}
+                <div className="middle-stage">
+                  <div
+                    className="articles-view"
+                    ref={articlesViewRef}
+                    aria-hidden={activeView !== "articles"}
+                    inert={activeView !== "articles"}
+                  >
+                    <main className="game-stage" id="game-stage">
+                      {[rootEntry, ...openedArticles].map((entry) => {
+                        const id = entry.seq;
+                        const scrollKey = `${activeRoomId}:${id}`;
+                        let scrollPositionRef =
+                          articleScrollPositions.current.get(scrollKey);
+                        if (!scrollPositionRef) {
+                          scrollPositionRef = { current: 0 };
+                          articleScrollPositions.current.set(
+                            scrollKey,
+                            scrollPositionRef,
+                          );
+                        }
+                        if (
+                          closedArticles.has(id) ||
+                          (id != 0 &&
+                            id != currentArticle &&
+                            !recentArticles.has(id))
+                        ) {
+                          //don't render more than 50
+                          return null;
+                        }
+                        return (
+                          <Article
+                            isCurrent={id == currentArticle && id != 0}
+                            topic={entry.title}
+                            ordinal={entry.ordinal}
+                            key={`${activeRoomId}-article-${id}`}
+                            id={id}
+                            scrollPositionRef={scrollPositionRef}
+                            spawnIndex={entry.spawn}
+                            stackIndex={id}
+                            resurfaceArticle={resurfaceArticle}
+                            closeArticle={closeArticle}
+                            processInvalidArticle={processInvalidArticle}
+                            openLink={openLink}
+                            checkForQuest={checkForQuest}
+                            processSelfLink={processSelfLink}
+                          />
+                        );
+                      })}
+                    </main>
+                  </div>
+                  <section
+                    className="topics-view"
+                    aria-label="Rooms"
+                    aria-hidden={activeView !== "topics"}
+                    inert={activeView !== "topics"}
+                  >
+                    <Rooms
+                      autoRooms={session.autoRooms}
+                      categoryStates={session.rooms}
+                      topicCounts={topicCounts}
+                      articleCount={session.articleCount}
+                      visitedCount={visitedCount}
+                      knowledge={knowledge}
+                      nextRoomCost={nextRoomCost(session.autoRooms.length)}
+                      onAddRoom={addRoom}
+                      showCapacityUpgrades={
+                        // Room upgrades stay hidden until the first room is bought.
+                        ROOM_CAPACITY_UPGRADES &&
+                        (session.autoRooms.length > 1 ||
+                          session.autoRooms.some((room) => roomUpgrades(room) > 0))
+                      }
+                      onBuyCapacity={buyRoomCapacity}
                       purchasedItems={session.game.purchasedItems}
-                      currencies={currencies}
-                      effort={effort}
-                      onBuy={buyReconstruction}
-                      active={activeView === "reconstructions"}
+                      reasoning={reasoning}
+                      showLevelUpgrades={reasoningUnlocked}
+                      onBuyLevel={buyCategoryLevel}
+                      onEnterRoom={enterAutoRoom}
+                      onPickRoomCategory={showRoomCategoryPicker}
+                      unassignedAutos={session.unassignedAutos}
+                      onAssignAuto={assignRoomAuto}
+                      onUnassignAuto={unassignRoomAuto}
+                      rateMultiplier={rateMultiplier}
                     />
                   </section>
-                )}
-                <section
-                  className="vital-view"
-                  aria-label="Epiphanies"
-                  aria-hidden={activeView !== "vital"}
-                  inert={activeView !== "vital"}
-                >
-                  <VitalArticles
-                    wisdom={wisdom}
-                    understoodArticles={understoodVitalArticles}
-                    onUnderstand={understandVitalArticle}
-                  />
-                </section>
+                  {reconstructionsUnlocked && (
+                    <section
+                      className="reconstructions-view"
+                      aria-label={timelineLabel}
+                      aria-hidden={activeView !== "reconstructions"}
+                      inert={activeView !== "reconstructions"}
+                    >
+                      <Reconstructions
+                        purchasedItems={session.game.purchasedItems}
+                        currencies={currencies}
+                        reasoning={reasoning}
+                        onBuy={buyReconstruction}
+                        active={activeView === "reconstructions"}
+                      />
+                    </section>
+                  )}
+                  {genesesUnlocked && (
+                    <section
+                      className="geneses-view"
+                      aria-label="Geneses"
+                      aria-hidden={activeView !== "geneses"}
+                      inert={activeView !== "geneses"}
+                    >
+                      <Geneses
+                        simulationCount={genesisCount}
+                        lastSkills={genesisSkills}
+                        currencies={currencies}
+                        purchasedItems={session.game.purchasedItems}
+                        skillBudget={skillBudget(session.game.purchasedItems)}
+                        record={session.game.genesisRecord ?? 0}
+                        startPopulation={startPopulation(session.game.purchasedItems)}
+                        debugYearsPerSecond={genesisDebugSpeed}
+                        eventChance={
+                          genesisDebugEventChance === null
+                            ? EVENT_CHANCE
+                            : genesisDebugEventChance / 100
+                        }
+                        catastropheRequest={catastropheRequest}
+                        eventPreviewRequest={eventPreviewRequest}
+                        onStart={startGenesis}
+                        onYear={showGenesisYear}
+                        onEnd={endGenesis}
+                        active={activeView === "geneses"}
+                      />
+                    </section>
+                  )}
+                  <section
+                    className="vital-view"
+                    aria-label="Epiphanies"
+                    aria-hidden={activeView !== "vital"}
+                    inert={activeView !== "vital"}
+                  >
+                    <VitalArticles
+                      wisdom={wisdom}
+                      understoodArticles={understoodVitalArticles}
+                      onUnderstand={understandVitalArticle}
+                    />
+                  </section>
+                </div>
               </div>
+              <SharedMenu
+                history={history}
+                historyDroppedCount={activeRoom.historyDroppedCount}
+                hasAutoActivity={activeRoom.hasAutoActivity}
+                rootEntry={rootEntry}
+                showAutos={showAutos}
+                setShowAutos={setShowAutos}
+                resurfaceArticle={resurfaceArticle}
+                quests={quests}
+                questStart={questStart}
+                onClaimQuest={claimQuestReward}
+                runningEvent={runningEvent}
+                eventStart={eventStart}
+                showHistory={activeView === "articles"}
+                categoryHistory={categoryHistory}
+                onOpenRoom={(id) => {
+                  const room = session.autoRooms.find(
+                    (entry) => entry.id === id,
+                  );
+                  if (room?.category === null) showRoomCategoryPicker(id);
+                  else if (room) enterAutoRoom(room);
+                }}
+                onOpenCategoryRoom={(categoryId) => {
+                  const room = session.autoRooms.find(
+                    (entry) => entry.category === categoryId,
+                  );
+                  if (room) enterAutoRoom(room);
+                  else if (session.rooms[categoryId])
+                    enterTopicRoom(categoryId);
+                }}
+                showCategoryHistory={
+                  activeView === "topics" ||
+                  activeView === "reconstructions" ||
+                  activeView === "vital"
+                }
+                genesisHistory={genesisHistory}
+                genesisLive={genesisLive}
+                showGenesisHistory={activeView === "geneses"}
+              />
             </div>
-            <SharedMenu
-              history={history}
-              historyDroppedCount={activeRoom.historyDroppedCount}
-              hasAutoActivity={activeRoom.hasAutoActivity}
-              rootEntry={rootEntry}
-              showAutos={showAutos}
-              setShowAutos={setShowAutos}
-              resurfaceArticle={resurfaceArticle}
-              quests={quests}
-              showHistory={activeView === "articles"}
-              categoryHistory={categoryHistory}
-              onOpenRoom={(id) => {
-                const room = session.autoRooms.find((entry) => entry.id === id);
-                if (room?.category === null) showRoomCategoryPicker(id);
-                else if (room) enterAutoRoom(room);
-              }}
-              onOpenCategoryRoom={(categoryId) => {
-                const room = session.autoRooms.find(
-                  (entry) => entry.category === categoryId,
-                );
-                if (room) enterAutoRoom(room);
-                else if (session.rooms[categoryId]) enterTopicRoom(categoryId);
-              }}
-              showCategoryHistory={
-                activeView === "topics" ||
-                activeView === "reconstructions" ||
-                activeView === "vital"
-              }
-            />
           </div>
         </div>
       </div>
-    </div>
+    </BalancesContext.Provider>
   );
 }
 

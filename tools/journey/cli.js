@@ -1,7 +1,7 @@
 // `npm run journey -- [--players=<n>] [--hours=<n>] [--profile=hardcore,regular,casual] [<lever>=<value> …]`
 // plays the modeled players through the economy, prints the report and
 // writes tools/journey/out/report.md and report.json. A lever is a path in
-// ./rules.js's rules, e.g. `effort.max.mult=3` or `vital.boost=0.1`; its
+// ./rules.js's rules, e.g. `reasoning.thinker.mult=1.3`, `reasoning.clicksPerSecond=0` or `epiphany.yield=2`; its
 // value is read as JSON (numbers, true/false, "strings").
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -35,6 +35,10 @@ for (const arg of process.argv.slice(2)) {
 }
 
 const started = Date.now();
+const capacityAfter = (expands) =>
+  rules.reasoning.expandMode === "multiply"
+    ? Math.round((rules.reasoning.startMax * rules.reasoning.expandMult ** expands) / 10) * 10
+    : rules.reasoning.startMax + rules.reasoning.expandStep * expands;
 const { rules, runsByProfile, analysis } = runJourney(options);
 const ids = Object.keys(runsByProfile);
 const lines = [];
@@ -68,7 +72,7 @@ say();
 for (const id of ids) {
   const s = analysis.summaries[id];
   const r = s.rep;
-  say(`- **${id}**: ${s.cardsAt5} cards and ${s.vitalsAt5} Vital Articles at 5h; ${s.cardsAtEnd} cards, ${s.vitalsAtEnd} Vital Articles at the end; ${s.sessions} sessions over ${s.calendarDays.toFixed(1)} days. Ends with ${r.final.autos} Autos in ${r.final.rooms} rooms, levels ${JSON.stringify(r.final.levels)}, ${r.final.effortMaxBought} Max Effort and ${r.final.effortGainBought} Effort Gain upgrades. Quests: ${s.questsDone} found, ${s.questsMissed} missed, ${Math.round(s.questShare * 100)}% of Knowledge.`);
+  say(`- **${id}**: ${s.cardsAt5} cards and ${s.epiphaniesAt5} Epiphanies at 5h; ${s.cardsAtEnd} cards, ${s.epiphaniesAtEnd} Epiphanies at the end${rules.geneses.enabled ? `, ${s.civsAtEnd} civilizations (median ${Math.round(s.civYearsMedian ?? 0)} years), record ${Math.round(s.recordAtEnd).toLocaleString("en")} years, ${Math.round(s.catastropheSkillShare * 100)}% of catastrophes paid in skills` : ""}; ${s.sessions} sessions over ${s.calendarDays.toFixed(1)} days. Ends with ${r.final.autos} Autos in ${r.final.rooms} rooms, levels ${JSON.stringify(r.final.levels)}, ${r.final.expandsBought} Expands (capacity ${capacityAfter(r.final.expandsBought).toLocaleString("en")}) and ${r.final.thinkersBought} Auto Thinkers (medians ${s.expandCount} / ${s.thinkerCount}). Reasoning: ${Math.round(s.reasoningWasteShare * 100)}% of the Auto Thinkers' lost to a full bar, ${Math.round(s.clickedShare * 100)}% earned by Think. Cards held back by: ${Object.entries(s.bindingCounts).map(([k, n]) => `${k} ${n}`).join(", ")} (first ten: ${Object.entries(s.earlyBindingCounts).map(([k, n]) => `${k} ${n}`).join(", ")}). Quests: ${s.questsDone} found, ${s.questsMissed} missed, ${Math.round(s.questShare * 100)}% of Knowledge; Wisdom cards ${Math.round(s.cardKnowledgeShare * 100)}% of Knowledge.`);
 }
 say();
 say(`## Recommendations`);
@@ -77,7 +81,7 @@ for (const rec of analysis.recommendations) {
   say(`- **[${rec.severity}] ${rec.title}.** ${rec.why} *Fix:* ${rec.fix}${rec.overrides ? ` Try: \`${Object.entries(rec.overrides).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(" ")}\`` : ""}`);
 }
 say();
-say(`## Wisdom cards, regular player (what held each back)`);
+say(`## Reconstructions, regular player (what held each back)`);
 say();
 const reg = analysis.summaries.regular ?? analysis.summaries[ids[0]];
 say(reg.cardLog.map((c) => `${c.index}. ${c.skill} ${fmtH(c.t)} (${c.binding ?? "–"} +${fmtH(c.heldBack)})`).join(" · "));

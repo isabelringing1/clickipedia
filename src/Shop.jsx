@@ -1,20 +1,32 @@
 import { nextAutoCard } from "./shopCards.js";
-import { nextEffortCards } from "./game/effort.js";
+import { nextReasoningCards } from "./game/reasoning.js";
 import { formatNumber } from "./format.js";
+import { CostPart } from "./ShopCard.jsx";
 
-// What can be bought in Knowledge, each offer shown beside the stat it
-// raises: the next Auto under Autos, and the Effort upgrades under
-// Effort. Returns { auto, effort: { gain, max } }, each offer
-// { card, canBuy, attention, buy }, or null when not on offer.
+// The shop offers, each shown beside the stat it raises: the next Auto
+// Opener under Autos, and the Reasoning upgrades under Reasoning, all
+// bought in Knowledge. Returns
+// { auto, reasoning: { thinker, expand } }, each offer
+// { card, canBuy, attention, buy }, or null when not on offer. The next
+// Auto Thinker and the next Expand are on offer once `revealedReasoning`
+// says so ({ thinker, expand }; see App.jsx).
 export function shopOffers({
+  // Articles opened: the first Auto is offered once there are enough.
+  articles = 0,
   knowledge,
   setKnowledge,
   setAutos,
   autos = 0,
   autoCapacity = Infinity,
+  // True while the player is in a room that holds all the Autos it can:
+  // no Auto can be bought there.
+  roomFull = false,
   purchasedItems,
   setPurchasedItems,
-  showEffortUpgrades = false,
+  showReasoningUpgrades = false,
+  revealedReasoning = { thinker: true, expand: true },
+  // Called with a Reasoning upgrade's card once it is bought.
+  onReasoningUpgrade = () => {},
 }) {
   const buy = (card) => {
     // Updates are relative to the current value: automation changes
@@ -22,13 +34,14 @@ export function shopOffers({
     // already be out of date when the player clicks.
     if (card.category == "auto") {
       // Every Auto needs a place in a room.
-      if (autos >= autoCapacity) return;
+      if (autos >= autoCapacity || roomFull) return;
       setAutos((current) => current + 1);
     }
-    // Effort upgrades need only be recorded: Effort's maximum and
-    // rate follow from the upgrades bought.
+    // Reasoning upgrades need only be recorded once paid for: Reasoning's
+    // maximum and rate follow from the upgrades bought.
     setKnowledge((current) => current - card.cost);
     setPurchasedItems((current) => ({ ...current, [card.id]: true }));
+    if (card.category === "reasoning") onReasoningUpgrade(card);
   };
 
   const offer = (card, canBuy, attention = false) => ({
@@ -41,15 +54,21 @@ export function shopOffers({
   });
 
   const nextAuto = nextAutoCard(purchasedItems);
-  const autoShown = nextAuto.trigger === undefined || nextAuto.trigger <= knowledge;
-  const canBuyAuto = autos < autoCapacity && knowledge >= nextAuto.cost;
+  const autoShown =
+    nextAuto.articleTrigger === undefined || nextAuto.articleTrigger <= articles;
+  const canBuyAuto =
+    autos < autoCapacity && !roomFull && knowledge >= nextAuto.cost;
 
-  let effort = null;
-  if (showEffortUpgrades) {
-    const [max, gain] = nextEffortCards(purchasedItems);
-    effort = {
-      max: offer(max, knowledge >= max.cost),
-      gain: offer(gain, knowledge >= gain.cost),
+  let reasoningOffers = null;
+  if (showReasoningUpgrades) {
+    const { thinker, expand } = nextReasoningCards(purchasedItems);
+    reasoningOffers = {
+      thinker: revealedReasoning.thinker
+        ? offer(thinker, knowledge >= thinker.cost)
+        : null,
+      expand: revealedReasoning.expand
+        ? offer(expand, knowledge >= expand.cost)
+        : null,
     };
   }
 
@@ -58,9 +77,15 @@ export function shopOffers({
       ? // Until the first Auto is bought, an affordable Auto pulses.
         offer(nextAuto, canBuyAuto, !purchasedItems["auto-opener-1"] && canBuyAuto)
       : null,
-    effort,
+    reasoning: reasoningOffers,
   };
 }
+
+const RESOURCE_NAMES = {
+  knowledge: "Knowledge",
+  reasoning: "Reasoning",
+  wisdom: "Wisdom",
+};
 
 // A stat-row-wide buy button: `label` with the price under it on the left,
 // `children` (such as a count) on the right. The tooltip is `tooltip`, or
@@ -81,7 +106,10 @@ export function ShopButton({ offer, label, tooltip, children }) {
       <span className="stat-row-button-name">
         {label}
         <span className="shop-button-cost">
-          {formatNumber(card.cost)} Knowledge
+          <CostPart resource={card.resource ?? "knowledge"} amount={card.cost}>
+            {formatNumber(card.cost)}{" "}
+            {RESOURCE_NAMES[card.resource] ?? "Knowledge"}
+          </CostPart>
         </span>
       </span>
       {children}

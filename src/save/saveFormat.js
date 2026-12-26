@@ -23,8 +23,28 @@ import {
   legacyMaxAutoUpgrades,
   normalizeAutoRooms,
 } from "../game/autoRooms.js";
+import { reasoningMax } from "../game/reasoning.js";
+import { isIdealRoles, rollIdealRoles } from "../game/lifespan.js";
+import {
+  CIVILIZATION_NAME_LENGTH,
+  LEGACY_SKILL_IDS,
+  emptySkills,
+} from "../game/civilization.js";
 
 export const SAVE_VERSION = 2;
+
+// A Start Quest / Start Event cooldown: { readyAt, ms }, or null.
+export function decodeCooldown(value) {
+  if (
+    !isPlainObject(value) ||
+    !Number.isFinite(value.readyAt) ||
+    !Number.isFinite(value.ms) ||
+    value.ms < 0
+  ) {
+    return null;
+  }
+  return { readyAt: value.readyAt, ms: value.ms };
+}
 export const EXPORT_FORMAT = "clickipedia-save";
 
 export const HISTORY_LIMIT = 100;
@@ -95,6 +115,7 @@ export function createRoomState({
     spawnCount: 0,
     blocked: false,
     newlyUnlocked: false,
+    lastOpenedTitle: null,
   };
 }
 
@@ -117,7 +138,12 @@ function attachGeneralAliases(state) {
 }
 
 // A new game on the given snapshot: only the start article is open.
-export function createSave({ manifest, manifestSha256, now = Date.now() }) {
+export function createSave({
+  manifest,
+  manifestSha256,
+  now = Date.now(),
+  random = Math.random,
+}) {
   validateManifest(manifest);
   const articleCount = manifest.counts.articles;
   const globalVisited = new Bitset(articleCount);
@@ -139,9 +165,9 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
     rooms: { general },
     game: {
       articles: 0,
-      knowledge: 1,
+      knowledge: 0,
       wisdom: 0,
-      effort: 0,
+      reasoning: 0,
       currencies: emptyCurrencies(),
       autos: 0,
       quests: {},
@@ -150,8 +176,41 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       doorHintPurchased: false,
       hasLeftGeneralRoom: false,
       hasOpenedVitalArticles: false,
+      // Whether the Epiphanies tab has opened (see App.jsx).
+      epiphaniesUnlocked: false,
+      // Whether the Reconstructions tab has been opened; Reasoning is
+      // hidden until it has.
+      hasOpenedReconstructions: false,
       hasEarnedWisdom: false,
       doorUnlocked: false,
+      // Whether Auto Thinker has been offered, the highest Expand offered,
+      // and when the last Expand was bought (see App.jsx and reasoning.js).
+      reasoningThinkerRevealed: false,
+      reasoningExpandRevealed: 0,
+      reasoningExpandBoughtAt: null,
+      // The cooldowns on Start Quest and Start Event: when each is ready
+      // (Date.now()) and how long the whole cooldown is, or null. Saved so a
+      // reload doesn't skip them.
+      questCooldown: null,
+      eventCooldown: null,
+      // How many civilizations have been started on the Geneses tab.
+      genesisCount: 0,
+      // One entry per civilization, oldest first: its number, how many
+      // years it lasted, one harvest letter a year (see geneses.js), and
+      // `won: true` if it reached WIN_YEARS.
+      genesisHistory: [],
+      // The most years any civilization has lasted.
+      genesisRecord: 0,
+      // The years of the civilization playing out, paid for and not yet
+      // given its Wisdom (null when none is): one cut short by a reload is
+      // given it on the next load.
+      genesisPending: null,
+      // How many of each role makes the longest-lived civilization, rolled
+      // once a game (see rollIdealRoles).
+      genesisIdeal: rollIdealRoles(random),
+      // The skills the last civilization was given, offered again for the
+      // next (count per skill id; see civilization.js).
+      genesisSkills: emptySkills(),
       lastRoomId: "general",
       lastView: "articles",
       showAutos: true,
@@ -159,6 +218,48 @@ export function createSave({ manifest, manifestSha256, now = Date.now() }) {
       autoRooms: [createAutoRoom(1)],
     },
   });
+}
+
+// The Geneses history kept in a save, oldest first.
+export const GENESIS_HISTORY_LIMIT = 100;
+
+// The last civilization's skills: a whole count of at least 0 per skill.
+function decodeGenesisSkills(value) {
+  const skills = emptySkills();
+  if (!isPlainObject(value)) return skills;
+  // Skills an older save keeps under their old ids (see LEGACY_SKILL_IDS).
+  const read = { ...value };
+  for (const [old, id] of Object.entries(LEGACY_SKILL_IDS)) {
+    if (!(id in read) && old in read) read[id] = read[old];
+  }
+  for (const id of Object.keys(skills)) {
+    if (Number.isInteger(read[id]) && read[id] > 0) skills[id] = read[id];
+  }
+  return skills;
+}
+
+function decodeGenesisHistory(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (entry) =>
+        isPlainObject(entry) &&
+        Number.isInteger(entry.number) &&
+        Number.isInteger(entry.years) &&
+        typeof entry.harvests === "string" &&
+        /^[gjp]*$/.test(entry.harvests),
+    )
+    .map(({ number, years, harvests, won, name }) => ({
+      number,
+      // A name the player gave it, if any.
+      ...(typeof name === "string" && name.trim()
+        ? { name: name.trim().slice(0, CIVILIZATION_NAME_LENGTH) }
+        : {}),
+      years,
+      harvests,
+      ...(won === true ? { won: true } : {}),
+    }))
+    .slice(-GENESIS_HISTORY_LIMIT);
 }
 
 export function encodeSave(state, now = Date.now()) {
@@ -204,6 +305,7 @@ export function encodeSave(state, now = Date.now()) {
         spawnCount: room.spawnCount,
         blocked: room.blocked,
         newlyUnlocked: room.newlyUnlocked,
+        ...(room.lastOpenedTitle ? { lastOpenedTitle: room.lastOpenedTitle } : {}),
       },
     ]),
   );
@@ -222,7 +324,7 @@ export function encodeSave(state, now = Date.now()) {
       articles: state.game.articles,
       knowledge: state.game.knowledge,
       wisdom: state.game.wisdom,
-      effort: state.game.effort,
+      reasoning: state.game.reasoning,
       currencies: { ...state.game.currencies },
       autos: state.game.autos,
       quests: state.game.quests,
@@ -235,8 +337,25 @@ export function encodeSave(state, now = Date.now()) {
       doorHintPurchased: state.game.doorHintPurchased === true,
       hasLeftGeneralRoom: state.game.hasLeftGeneralRoom === true,
       hasOpenedVitalArticles: state.game.hasOpenedVitalArticles === true,
+      epiphaniesUnlocked: state.game.epiphaniesUnlocked === true,
+      hasOpenedReconstructions: state.game.hasOpenedReconstructions === true,
       hasEarnedWisdom: state.game.hasEarnedWisdom === true,
       doorUnlocked: state.game.doorUnlocked === true,
+      reasoningThinkerRevealed: state.game.reasoningThinkerRevealed === true,
+      reasoningExpandRevealed: state.game.reasoningExpandRevealed,
+      reasoningExpandBoughtAt: state.game.reasoningExpandBoughtAt,
+      questCooldown: decodeCooldown(state.game.questCooldown),
+      eventCooldown: decodeCooldown(state.game.eventCooldown),
+      genesisCount: state.game.genesisCount ?? 0,
+      genesisHistory: (state.game.genesisHistory ?? []).map((entry) => ({
+        ...entry,
+      })),
+      genesisRecord: state.game.genesisRecord ?? 0,
+      genesisPending: state.game.genesisPending
+        ? { years: state.game.genesisPending.years }
+        : null,
+      genesisIdeal: { ...state.game.genesisIdeal },
+      genesisSkills: { ...(state.game.genesisSkills ?? emptySkills()) },
       lastRoomId:
         typeof state.game.lastRoomId === "string"
           ? state.game.lastRoomId
@@ -409,10 +528,11 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
     knowledge: value.knowledge,
     wisdom:
       Number.isFinite(value.wisdom) && value.wisdom >= 0 ? value.wisdom : 0,
-    // Saves from before Effort start empty; saves from when it was called
-    // Inspiration keep that amount. Its maximum and rate follow from the
+    // Saves from when it was called Effort (or, before that, Inspiration)
+    // keep that amount, cut down to the capacity once purchasedItems are
+    // read (see decodeRecord). Its maximum and rate follow from the
     // upgrades in purchasedItems, so are not saved.
-    effort: [value.effort, value.inspiration].find(
+    reasoning: [value.reasoning, value.effort, value.inspiration].find(
       (amount) => Number.isFinite(amount) && amount >= 0,
     ) ?? 0,
     currencies: Object.fromEntries(
@@ -453,6 +573,15 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
         Object.values(value.understoodVitalArticles).some(
           (understood) => understood === true,
         )),
+    // Saves from before this flag count anyone who understood a Vital
+    // Article; the rest unlock it as soon as they can afford one.
+    epiphaniesUnlocked:
+      value.epiphaniesUnlocked === true ||
+      (isPlainObject(value.understoodVitalArticles) &&
+        Object.values(value.understoodVitalArticles).some(
+          (understood) => understood === true,
+        )),
+    hasOpenedReconstructions: value.hasOpenedReconstructions === true,
     // Saves from before this flag count anyone holding Wisdom, or who
     // understood a Vital Article (which costs Wisdom), as having earned it.
     hasEarnedWisdom:
@@ -464,6 +593,43 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
         )),
     doorUnlocked:
       value.doorUnlocked === true || value.hasLeftGeneralRoom === true,
+    reasoningThinkerRevealed: value.reasoningThinkerRevealed === true,
+    reasoningExpandRevealed:
+      Number.isInteger(value.reasoningExpandRevealed) &&
+      value.reasoningExpandRevealed >= 0
+        ? value.reasoningExpandRevealed
+        : 0,
+    reasoningExpandBoughtAt: Number.isFinite(value.reasoningExpandBoughtAt)
+      ? value.reasoningExpandBoughtAt
+      : null,
+    questCooldown: decodeCooldown(value.questCooldown),
+    eventCooldown: decodeCooldown(value.eventCooldown),
+    genesisCount:
+      Number.isInteger(value.genesisCount) && value.genesisCount >= 0
+        ? value.genesisCount
+        : 0,
+    genesisHistory: decodeGenesisHistory(value.genesisHistory),
+    // Saves from before the record existed take the longest civilization
+    // they remember.
+    genesisRecord:
+      Number.isInteger(value.genesisRecord) && value.genesisRecord >= 0
+        ? value.genesisRecord
+        : Math.max(
+            0,
+            ...decodeGenesisHistory(value.genesisHistory).map(({ years }) => years),
+          ),
+    // Geneses tickets are gone: an old save's are dropped.
+    genesisPending:
+      isPlainObject(value.genesisPending) &&
+      Number.isInteger(value.genesisPending.years) &&
+      value.genesisPending.years >= 0
+        ? { years: value.genesisPending.years }
+        : null,
+    // Saves from before the ideal existed get one rolled now.
+    genesisIdeal: isIdealRoles(value.genesisIdeal)
+      ? { ...value.genesisIdeal }
+      : rollIdealRoles(),
+    genesisSkills: decodeGenesisSkills(value.genesisSkills),
     lastRoomId:
       typeof value.lastRoomId === "string" ? value.lastRoomId : "general",
     lastView: value.lastView === "topics" ? "topics" : "articles",
@@ -478,10 +644,12 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
 
 const CATEGORY_HISTORY_KINDS = new Set([
   "enter",
+  "leave",
   "unlock",
   "capacity",
   "learn",
   "level",
+  "understand",
 ]);
 
 function decodeCategoryHistory(value) {
@@ -588,6 +756,10 @@ function decodeRoom(value, articleCount) {
       Number.isInteger(value.spawnCount) && value.spawnCount >= 0 ? value.spawnCount : 0,
     blocked: value.blocked === true,
     newlyUnlocked: value.newlyUnlocked === true,
+    lastOpenedTitle:
+      typeof value.lastOpenedTitle === "string" && value.lastOpenedTitle !== ""
+        ? value.lastOpenedTitle
+        : null,
   };
 }
 
@@ -663,12 +835,16 @@ export function decodeSave(record) {
   });
   for (const id of Object.keys(purchased)) {
     if (id.startsWith("room-max-auto-")) delete purchased[id];
-    // Effort was called Inspiration; its upgrades keep their purchases.
-    if (id.startsWith("inspiration-")) {
-      purchased[`effort-${id.slice("inspiration-".length)}`] = purchased[id];
+    // Reasoning was called Effort, and before that Inspiration; its old
+    // upgrades (Max and Gain) are gone, and nothing is refunded for them.
+    if (id.startsWith("inspiration-") || id.startsWith("effort-")) {
       delete purchased[id];
     }
   }
+  // Reasoning never loads above its capacity: saves from when it was Effort
+  // may hold far more, and Reasoning over the capacity from an Event would
+  // have drained away anyway.
+  game.reasoning = Math.min(game.reasoning, reasoningMax(purchased));
   applyCategoryAutos(rooms, game.autoRooms);
 
   return attachGeneralAliases({

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { QUOTE_WIDTH_SCALE } from "./sequenceItems.js";
+import { VITAL_ARTICLES } from "./vitalArticleList.js";
 
 function SequenceInline({ content }) {
   const parts = typeof content === "string" ? [{ text: content }] : content;
@@ -86,6 +87,7 @@ export function SequenceItem({
 function VitalArticleSequence({ label, items, onComplete }) {
   const [visibleCount, setVisibleCount] = useState(0);
   const buttonRef = useRef(null);
+  const article = VITAL_ARTICLES.find((entry) => entry.label === label);
 
   useEffect(() => {
     buttonRef.current?.focus();
@@ -111,14 +113,26 @@ function VitalArticleSequence({ label, items, onComplete }) {
           <SequenceItem item={item} index={index} key={item.id ?? index} />
         ))}
       </div>
-      <button
-        className="vital-sequence-understand"
-        type="button"
-        onClick={advance}
-        ref={buttonRef}
-      >
-        Understand
-      </button>
+      {/* The Epiphany's image and name, clustered in the middle above the
+          Understand button. */}
+      <div className="vital-sequence-center">
+        {article?.icon && (
+          <img
+            className="vital-sequence-icon"
+            src={article.icon}
+            alt=""
+          />
+        )}
+        <div className="vital-sequence-title">{label}</div>
+        <button
+          className="vital-sequence-understand"
+          type="button"
+          onClick={advance}
+          ref={buttonRef}
+        >
+          Understand
+        </button>
+      </div>
     </div>,
     document.body,
   );

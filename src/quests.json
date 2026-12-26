@@ -3,86 +3,278 @@
     {
       "id": "quest-1",
       "desc": "Find an article about an East Asian Country.",
+      "difficulty": 1,
+      "timed": false,
       "reward": 10,
-      "trigger": 4,
       "category": "Countries in East Asia"
     },
     {
       "id": "quest-2",
-      "desc": "Find an article about a U.S. President.",
+      "desc": "Find a U.S. President.",
+      "difficulty": 1,
+      "timed": false,
       "reward": 20,
-      "trigger": 50,
-      "category": "Presidents of the United States"
+      "category": [
+        "Presidents of the United States",
+        "18th-century presidents of the United States",
+        "19th-century presidents of the United States",
+        "20th-century presidents of the United States",
+        "21st-century presidents of the United States"
+      ]
     },
     {
       "id": "quest-3",
-      "desc": "Find an article about an element.",
+      "desc": "Find an element.",
+      "difficulty": 1,
       "reward": 40,
-      "trigger": 100,
       "category": "Chemical elements"
     }
   ],
   "random": [
     {
       "id": "quest-4",
-      "desc": "Find an article about a big cat.",
-      "category": "Big cats"
+      "desc": "Find a big cat.",
+      "difficulty": 1,
+      "category": "Big cats",
+      "articles": "Big cats"
     },
     {
       "id": "quest-5",
       "desc": "Find a Roman God.",
+      "difficulty": 2,
       "category": [
         "Roman gods",
         "Roman goddesses",
-        "Roman fertility goddesses"
+        "Roman fertility goddesses",
+        "Helper gods of Ceres",
+        "Roman agricultural goddesses",
+        "Roman childhood goddesses",
+        "Roman war goddesses",
+        "Gallo-Roman goddesses"
       ]
     },
     {
       "id": "quest-6",
       "desc": "Find a condiment.",
+      "difficulty": 1,
       "category": "Condiments",
       "articles": "List of condiments"
     },
     {
       "id": "quest-7",
       "desc": "Find a Greek letter.",
+      "difficulty": 2,
       "category": "Greek letters"
     },
     {
       "id": "quest-8",
       "desc": "Find a currency.",
+      "difficulty": 1,
       "category": "Circulating currencies"
     },
     {
       "id": "quest-9",
       "desc": "Find an Olympic event.",
+      "difficulty": 1,
       "category": [
         "Summer Olympic sports",
         "Summer Olympic disciplines",
         "Winter Olympic sports",
-        "Winter Olympic disciplines"
+        "Winter Olympic disciplines",
+        "Summer Olympic disciplines in athletics"
       ]
-    },
-    {
-      "id": "quest-10",
-      "desc": "Find a deadly sin.",
-      "category": "Seven deadly sins"
     },
     {
       "id": "quest-11",
       "desc": "Find a Shakespeare play.",
+      "difficulty": 2,
       "category": [
         "Shakespearean tragedies",
         "Shakespearean comedies",
         "Shakespearean histories",
         "Shakespeare's late romances",
         "Shakespearean problem plays"
-      ]
+      ],
+      "articles": "Shakespeare plays"
     },
     {
       "id": "quest-12",
       "desc": "Find an Ancient Wonder.",
+      "difficulty": 3,
       "category": "Seven Wonders of the Ancient World"
+    },
+    {
+      "id": "quest-13",
+      "desc": "Find a citrus fruit.",
+      "difficulty": 1,
+      "category": [
+        "Citrus",
+        "Citrus hybrids",
+        "Oranges (fruit)",
+        "Lemons",
+        "Limes (fruit)",
+        "Grapefruit",
+        "Kumquats",
+        "Citron"
+      ],
+      "articles": "Citrus fruits"
+    },
+    {
+      "id": "quest-14",
+      "desc": "Find a gemstone.",
+      "difficulty": 1,
+      "category": [
+        "Gemstones",
+        "Corundum gemstones",
+        "Garnet gemstones",
+        "Quartz gemstones"
+      ],
+      "articles": "Gemstones"
+    },
+    {
+      "id": "quest-15",
+      "desc": "Find a kind of dumpling.",
+      "difficulty": 1,
+      "category": [
+        "Dumplings",
+        "Chinese dumplings",
+        "Cantonese dumplings",
+        "Indian dumplings",
+        "Indonesian dumplings",
+        "Italian dumplings",
+        "Japanese dumplings",
+        "Korean dumplings",
+        "Polish dumplings",
+        "Potato dumplings",
+        "Steamed buns",
+        "Swedish dumplings",
+        "Taiwanese dumplings",
+        "Vietnamese dumplings",
+        "Yeast dumplings"
+      ]
+    },
+    {
+      "id": "quest-16",
+      "desc": "Find a European country.",
+      "difficulty": 1,
+      "category": "Countries in Europe"
+    },
+    {
+      "id": "quest-17",
+      "desc": "Find a Best Picture winner.",
+      "difficulty": 2,
+      "category": "Best Picture Academy Award winners"
+    },
+    {
+      "id": "quest-18",
+      "desc": "Find a Pixar movie.",
+      "difficulty": 2,
+      "category": "Pixar animated films"
+    },
+    {
+      "id": "quest-19",
+      "desc": "Find a phobia.",
+      "difficulty": 2,
+      "category": [
+        "Phobias",
+        "Body-related phobias",
+        "Environmental phobias",
+        "Situational phobias",
+        "Zoophobias"
+      ],
+      "articles": "Phobias"
+    },
+    {
+      "id": "quest-20",
+      "desc": "Find a planet in the solar system.",
+      "difficulty": 2,
+      "articles": "Planets of the Solar System"
+    },
+    {
+      "id": "quest-21",
+      "desc": "Find an SI base unit.",
+      "difficulty": 2,
+      "articles": "SI base units"
+    },
+    {
+      "id": "quest-22",
+      "desc": "Find a Jane Austen novel.",
+      "difficulty": 3,
+      "category": "Novels by Jane Austen"
+    },
+    {
+      "id": "quest-23",
+      "desc": "Find a deadly sin.",
+      "difficulty": 3,
+      "category": "Seven deadly sins",
+      "articles": "Seven deadly sins"
+    },
+    {
+      "id": "quest-24",
+      "desc": "Find an African country.",
+      "difficulty": 1,
+      "category": "Countries in Africa",
+      "articles": "African countries"
+    },
+    {
+      "id": "quest-25",
+      "desc": "Find a type of Coffee.",
+      "difficulty": 1,
+      "category": [
+        "Coffee drinks",
+        "Espresso drinks",
+        "Alcoholic coffee drinks"
+      ]
+    },
+    {
+      "id": "quest-26",
+      "desc": "Find a programming language.",
+      "difficulty": 1,
+      "category": [
+        "Programming languages",
+        "Low-level programming languages",
+        "High-level programming languages",
+        "Assembly languages"
+      ],
+      "articles": "List of programming languages"
+    },
+    {
+      "id": "quest-27",
+      "desc": "Find a moon of Saturn.",
+      "difficulty": 2,
+      "category": [
+        "Moons of Saturn",
+        "Norse group",
+        "Inuit group",
+        "Gallic group"
+      ],
+      "articles": "Moons of Saturn"
+    },
+    {
+      "id": "quest-28",
+      "desc": "Find a James Bond movie.",
+      "difficulty": 2,
+      "category": "James Bond films",
+      "articles": "James Bond films"
+    },
+    {
+      "id": "quest-29",
+      "desc": "Find a Studio Ghibli movie.",
+      "difficulty": 2,
+      "category": "Studio Ghibli animated films",
+      "articles": "Studio Ghibli films"
+    },
+    {
+      "id": "quest-30",
+      "desc": "Find a brass instrument.",
+      "difficulty": 2,
+      "articles": "Brass instruments"
+    },
+    {
+      "id": "quest-31",
+      "desc": "Find a chess opening.",
+      "difficulty": 3,
+      "category": "Chess openings"
     }
   ]
 }

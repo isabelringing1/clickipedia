@@ -108,7 +108,7 @@ pre{overflow-x:auto;background:var(--soft);padding:8px;border:1px solid var(--zo
   <div style="display:flex;align-items:center;gap:10px;margin:2px 0 8px;flex-wrap:wrap"><span class="note">Each chart: one line per player (the median of its runs). Log scale.</span>
    <div class="modes" role="group" aria-label="Show"><button type="button" data-mode="balance" aria-pressed="true">Balance</button><button type="button" data-mode="rate" aria-pressed="false">Per second</button><button type="button" data-mode="earned" aria-pressed="false">Earned</button></div></div>
   <div class="grid" id="charts"></div>
-  <div class="panel" style="margin-top:12px"><h3>Events <small>│ Wisdom card ◆ Vital Article ★ Max Effort ▒ 5+ active min without buying</small></h3><div class="strip" id="strip"></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Events <small>│ Wisdom card ◆ Vital Article ★ Expand ▒ 5+ active min without buying</small></h3><div class="strip" id="strip"></div></div>
  </div>
  <table class="infobox" id="now"><caption>At 2h00</caption></table>
 </div>
@@ -127,7 +127,7 @@ pre{overflow-x:auto;background:var(--soft);padding:8px;border:1px solid var(--zo
  <div><h2>Wisdom cards: what held each back</h2><p class="note">Each card in the Regular player's median run: when it was bought, the requirement met last, and how long that requirement kept the card waiting after the others were ready.</p><div class="scroll"><table id="cards"></table></div></div>
  <div><h2>The players</h2><div id="profiles"></div>
   <h2>How the model works</h2>
-  <p class="note">Autos open 1 article every 5 s (× the Vital Article boost). An article is new with chance 1 − opened/7,000,000. A category never runs dry. Clicking by hand is a steady rate while the player is active, 85% new. Quests are found after a random search time. Planning players weigh each purchase by how much sooner it brings their next Wisdom card(s). Casual buys the first thing it can afford. Sessions alternate between active, away with the tab open (Autos and Effort run, nothing is bought), and closed (nothing runs). Source: <code>tools/journey/</code>.</p>
+  <p class="note">Autos open 1 article every 5 s (× the Vital Article boost). An article is new with chance 1 − opened/7,000,000. A category never runs dry. Clicking by hand is a steady rate while the player is active, 85% new. Quests are found after a random search time. Planning players weigh each purchase by how much sooner it brings their next Wisdom card(s). Casual buys the first thing it can afford. Sessions alternate between active, away with the tab open (Autos and Auto Thinkers run, nothing is bought; Think is pressed only while active), and closed (nothing runs). Source: <code>tools/journey/</code>.</p>
  </div>
 </div>
 </div>

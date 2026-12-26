@@ -1,0 +1,89 @@
+[
+  {
+    "id": "event-countries",
+    "subject": "Country",
+    "plural": "Countries",
+    "categories": [
+      "Member states of the United Nations"
+    ],
+    "patterns": [
+      "^Countries in "
+    ]
+  },
+  {
+    "id": "event-animals",
+    "subject": "Animal",
+    "plural": "Animals",
+    "kingdom": "Animalia"
+  },
+  {
+    "id": "event-us-states",
+    "subject": "U.S. State",
+    "plural": "U.S. States",
+    "categories": [
+      "States of the United States"
+    ]
+  },
+  {
+    "id": "event-elements",
+    "subject": "Chemical Element",
+    "plural": "Chemical Elements",
+    "categories": [
+      "Chemical elements"
+    ]
+  },
+  {
+    "id": "event-capitals",
+    "subject": "Capital City",
+    "plural": "Capital Cities",
+    "patterns": [
+      "^Capital cities in "
+    ]
+  },
+  {
+    "id": "event-languages",
+    "subject": "Language",
+    "plural": "Languages",
+    "patterns": [
+      "^Languages of ",
+      "^Languages written in "
+    ]
+  },
+  {
+    "id": "event-rivers",
+    "subject": "River",
+    "plural": "Rivers",
+    "patterns": [
+      "^Rivers of ",
+      "^International rivers of "
+    ]
+  },
+  {
+    "id": "event-instruments",
+    "subject": "Musical Instrument",
+    "plural": "Musical Instruments",
+    "patterns": [
+      "[Mm]usical instruments",
+      "(^| )([Ss]tring|[Kk]eyboard|[Pp]ercussion|[Bb]rass|[Ww]oodwind|[Ww]ind|[Rr]eed|[Ff]ree reed|[Dd]rone|[Ee]lectronic|[Mm]usic|[Bb]and) instruments$",
+      "^(Orchestral|Jazz|Folk music|Blues|Rock music|Baroque|Classical music) instruments$",
+      "(^| )([Dd]rums|[Bb]agpipes|[Ff]lutes|[Gg]uitars|[Ll]utes|[Zz]ithers|[Hh]arps|[Ll]yres|[Ff]iddles|[Vv]iolins|[Oo]boes|[Bb]assoons|[Cc]larinets|[Ss]axophones|[Tt]rumpets|[Tt]rombones|[Tt]ubas|[Bb]ugles|[Aa]ccordions|[Hh]armonicas|[Pp]ianos|[Oo]rgans|[Ss]ynthesizers|[Gg]ongs|[Cc]ymbals|[Xx]ylophones|[Mm]arimbas|[Tt]ambourines|[Rr]attles|[Ss]hakers)$",
+      "^[A-G](-flat|-sharp)? instruments$"
+    ]
+  },
+  {
+    "id": "event-composers",
+    "subject": "Composer",
+    "plural": "Composers",
+    "patterns": [
+      "[Cc]omposers( |$)"
+    ]
+  },
+  {
+    "id": "event-deities",
+    "subject": "God or Goddess",
+    "plural": "Gods or Goddesses",
+    "patterns": [
+      "(^| )([Gg]ods|[Gg]oddesses|[Dd]eities)( of .*)?$"
+    ]
+  }
+]

@@ -4,12 +4,25 @@
 
 import { rollCategoryChoices } from "../../src/game/categoryChoices.js";
 import { randomQuestReward } from "../../src/game/quests.js";
+import {
+  advanceYear,
+  resolveEvent,
+  startCivilization,
+} from "../../src/game/civilization.js";
+import { chooseAnswer } from "./genesisPolicy.js";
 import { defaultRules, withOverrides } from "./rules.js";
 import { PROFILES } from "./profiles.js";
 import { simulate } from "./engine.js";
 import { analyze } from "./analyze.js";
 
-export const deps = { rollCategoryChoices, randomQuestReward };
+export const deps = {
+  rollCategoryChoices,
+  randomQuestReward,
+  startCivilization,
+  advanceYear,
+  resolveEvent,
+  chooseAnswer,
+};
 export { defaultRules, withOverrides, PROFILES, simulate, analyze };
 
 export function runJourney({

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardCost } from "./ShopCard";
 import { fetchWikiPreview } from "./util.js";
+import { formatNumber, formatYear } from "./format.js";
 import {
   WISDOM_CARDS,
   canAffordCurrencies,
+  cardVerbs,
 } from "./wisdomCards.js";
 
 // How far the pointer moves before a press becomes a drag (and so no longer
@@ -16,6 +18,18 @@ const TWEEN_MS = 700;
 // are hidden. The last one shown is only half seen: its right half fades
 // out, and the timeline scrolls no further than its middle.
 const LOOKAHEAD = 2;
+
+// The space before each entry follows, loosely, how long after the one
+// before it came: GAP_MIN_PX for a decade or less, up to GAP_MAX_PX for
+// a hundred thousand years or more, on a log scale. Not to scale, but
+// close dates bunch up and distant ones spread out.
+const GAP_MIN_PX = 10;
+const GAP_MAX_PX = 200;
+function entryGap(fromYear, toYear) {
+  const years = Math.max(1, toYear - fromYear);
+  const share = Math.min(1, Math.max(0, (Math.log10(years) - 1) / 4));
+  return Math.round(GAP_MIN_PX + share * (GAP_MAX_PX - GAP_MIN_PX));
+}
 
 const easeInOutCubic = (t) =>
   t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -110,6 +124,7 @@ function useThumbnail(article, cardRef, scrollerRef, hidden) {
 
 function TimelineEntry({
   card,
+  gap,
   state,
   canBuy,
   onBuy,
@@ -119,12 +134,14 @@ function TimelineEntry({
 }) {
   const cardRef = useRef(null);
   const thumbnail = useThumbnail(card.article, cardRef, scrollerRef, hidden);
+  const verbs = cardVerbs(card);
   return (
     <li
       className={`timeline-entry ${state}${canBuy ? " can-buy" : ""}${
         hidden ? " beyond" : ""
       }${peek ? " peek" : ""}`}
       data-card-id={card.id}
+      style={gap ? { marginLeft: `${gap}px` } : undefined}
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
@@ -160,33 +177,39 @@ function TimelineEntry({
         </span>
       </div>
       <span className="timeline-dot" aria-hidden="true" />
+      <span className="timeline-year">{formatYear(card.year)}</span>
       <div className="timeline-cost">
         {state === "bought" ? (
-          <>Reconstructed</>
+          <>{verbs.done}</>
         ) : (
           <>
             <CardCost
               cost={card.cost}
               underline
-              effort={card.effort}
+              // Reasoning prices show even before Reasoning is unlocked, so
+              // the player sees what is coming.
+              reasoning={card.reasoning}
+              // Only the next entry, the one that can be bought, shows
+              // which parts of its price are covered.
+              bold={state === "next"}
             />
             <button
               type="button"
               className="timeline-buy"
               disabled={!canBuy}
               onClick={() => onBuy(card)}
-              aria-label={`Reconstruct ${card.skill} for +${card.wisdom} Wisdom`}
+              aria-label={`${verbs.verb} ${card.skill} for +${formatNumber(card.knowledge)} Knowledge`}
               title={
                 state === "locked"
-                  ? "Reconstruct the earlier entries first"
+                  ? `${verbs.verb} the earlier entries first`
                   : canBuy
                     ? undefined
                     : "Not enough currency"
               }
             >
-              Reconstruct
+              {verbs.verb}
               <span className="timeline-buy-reward">
-                +{card.wisdom} Wisdom
+                +{formatNumber(card.knowledge)} Knowledge
               </span>
             </button>
           </>
@@ -196,13 +219,14 @@ function TimelineEntry({
   );
 }
 
-// Wisdom entries on a timeline from the discovery of Fire to the present
-// day, in chronological order and bought in that order. Drag or use the
+// Reconstructions on a timeline from the discovery of Fire to Interstellar
+// Travel, in chronological order and bought in that order, each with its
+// year under the axis. Drag or use the
 // scroll wheel to move along it.
 function Reconstructions({
   purchasedItems = {},
   currencies,
-  effort = 0,
+  reasoning = 0,
   onBuy,
   active = false,
 }) {
@@ -427,9 +451,6 @@ function Reconstructions({
       >
         <div className="timeline-track">
           <div className="timeline-axis" aria-hidden="true" />
-          <div className="timeline-era timeline-era-start">
-            ~1,000,000 years ago
-          </div>
           <ol className="timeline-entries">
             {WISDOM_CARDS.map((card, index) => {
               const state = purchasedItems[card.id]
@@ -441,11 +462,16 @@ function Reconstructions({
                 <TimelineEntry
                   key={card.id}
                   card={card}
+                  gap={
+                    index > 0
+                      ? entryGap(WISDOM_CARDS[index - 1].year, card.year)
+                      : 0
+                  }
                   state={state}
                   canBuy={
                     state === "next" &&
                     canAffordCurrencies(card.cost, currencies) &&
-                    effort >= card.effort
+                    reasoning >= card.reasoning
                   }
                   onBuy={onBuy}
                   scrollerRef={scrollerRef}
@@ -460,7 +486,7 @@ function Reconstructions({
               lastShownIndex >= WISDOM_CARDS.length - 1 ? "" : " beyond"
             }`}
           >
-            Present day
+            Far future
           </div>
         </div>
       </div>

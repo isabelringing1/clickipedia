@@ -1,5 +1,17 @@
-const AUTO_STARTING_COST = 25;
-const AUTO_COST_MULTIPLIER = 1.25;
+// The first Autos have set prices; from the last of them on, each costs
+// AUTO_COST_MULTIPLIER times the one before.
+export const FIRST_AUTO_COSTS = [10, 17, 25];
+const AUTO_COST_MULTIPLIER = 1.08;
+// Articles opened before the first Auto Opener is offered.
+const FIRST_AUTO_ARTICLES = 5;
+
+function autoCost(number) {
+  if (number <= FIRST_AUTO_COSTS.length) return FIRST_AUTO_COSTS[number - 1];
+  const last = FIRST_AUTO_COSTS.length;
+  return Math.round(
+    FIRST_AUTO_COSTS[last - 1] * AUTO_COST_MULTIPLIER ** (number - last),
+  );
+}
 
 export function autoCard(number) {
   return {
@@ -7,11 +19,9 @@ export function autoCard(number) {
     title: "Auto Opener",
     category: "auto",
     desc: "Opens 1 article every 5 seconds.",
-    cost: Math.round(
-      AUTO_STARTING_COST * AUTO_COST_MULTIPLIER ** (number - 1),
-    ),
+    cost: autoCost(number),
     ...(number === 1
-      ? { trigger: 10 }
+      ? { articleTrigger: FIRST_AUTO_ARTICLES }
       : { prev: `auto-opener-${number - 1}` }),
   };
 }

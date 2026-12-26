@@ -11,13 +11,26 @@
 // is always derived from the rooms assigned to it.
 
 export const EVERYTHING = "general";
-export const BASE_ROOM_AUTO_LIMIT = 10;
+export const BASE_ROOM_AUTO_LIMIT = 5;
 export const MAX_AUTO_UPGRADES = 20;
+// Room Capacity upgrades are hidden for now: new rooms were always the
+// better buy, so players never bought them. Capacity already bought in a
+// save still counts.
+export const ROOM_CAPACITY_UPGRADES = false;
 // Autos needed before the Rooms tab is revealed and categories unlock.
 export const ROOMS_REVEAL_AUTOS = 5;
 
-const ROOM_STARTING_COST = 500;
-const ROOM_COST_MULTIPLIER = 1.5;
+// Rooms cost ROOM_STARTING_COST, ×ROOM_COST_MULTIPLIER each, until the
+// ROOM_LATE_FROM-th; from then on only ×ROOM_LATE_MULTIPLIER each (30,000
+// for the 21st, about 2 million for the 64th). Late in the game the
+// categories the player owns run dry and Autos stop earning Knowledge, so
+// the steep curve would leave half of Wikipedia's categories unopened; the
+// flatter one lets the player keep opening new ones (see the journey model,
+// tools/journey).
+export const ROOM_STARTING_COST = 100;
+export const ROOM_COST_MULTIPLIER = 1.35;
+export const ROOM_LATE_FROM = 20;
+export const ROOM_LATE_MULTIPLIER = 1.1;
 const MAX_AUTO_STARTING_COST = 2_000;
 const MAX_AUTO_COST_MULTIPLIER = 1.6;
 
@@ -42,8 +55,12 @@ export function autoRoomName(room) {
 
 // Knowledge cost of the room that would bring the total to `roomCount + 1`.
 export function nextRoomCost(roomCount) {
+  const steep = Math.min(Math.max(0, roomCount - 1), ROOM_LATE_FROM - 1);
+  const flat = Math.max(0, roomCount - ROOM_LATE_FROM);
   return Math.round(
-    ROOM_STARTING_COST * ROOM_COST_MULTIPLIER ** Math.max(0, roomCount - 1),
+    ROOM_STARTING_COST *
+      ROOM_COST_MULTIPLIER ** steep *
+      ROOM_LATE_MULTIPLIER ** flat,
   );
 }
 

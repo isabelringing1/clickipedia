@@ -102,8 +102,8 @@ export function categoryCurrency(categoryId) {
 }
 
 // Each currency's growth per second from the rooms generating it: every
-// ARTICLES_PER_CURRENCY articles a room's Autos open earn the currency's
-// level (`levelOf(currencyId)`, 1 when not given).
+// ARTICLES_PER_CURRENCY articles a room's Autos open earn what the
+// currency's level yields (`levelOf(currencyId)`, 1 when not given).
 export function currencyRates(autoRooms, perAutoRate, levelOf = () => 1) {
   const rates = {};
   for (const room of autoRooms) {
@@ -120,11 +120,6 @@ function pick(list, random) {
   return list[Math.floor(random() * list.length)];
 }
 
-// Chance that the three choices generate three different currencies; the
-// rest of the time two share a currency and the third differs. All three
-// never share one unless only one currency has categories left.
-export const ALL_DIFFERENT_CHANCE = 0.7;
-
 function takeRandom(list, random) {
   return list.splice(Math.floor(random() * list.length), 1)[0];
 }
@@ -138,33 +133,61 @@ function shuffle(list, random) {
 }
 
 // Picks CATEGORY_CHOICE_COUNT categories from `ids` whose currencies follow
-// `sizes` (e.g. [1, 1, 1] or [2, 1]: how many share each currency), or null
-// when the ids can't make that pattern.
-function pickByCurrency(ids, sizes, random) {
+// `sizes` (e.g. [1, 1, 1] or [2, 1]: how many share each currency), with
+// every currency in `required` among them, or null when the ids can't make
+// that pattern.
+function pickByCurrency(ids, sizes, random, required = new Set()) {
   const groups = new Map();
   for (const id of ids) {
     const key = categoryCurrency(id)?.id ?? null;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(id);
   }
-  const available = [...groups.values()].map((group) => [...group]);
+  const available = [...groups.entries()].map(([key, group]) => ({
+    key,
+    ids: [...group],
+  }));
+  const uncovered = new Set(required);
   const picked = [];
   // Largest share first, so the pair goes to a currency that can hold it.
-  for (const size of sizes) {
-    const fits = available.filter((group) => group.length >= size);
+  for (const [step, size] of sizes.entries()) {
+    // Once every remaining share is needed for a required currency, only
+    // those currencies may take it.
+    const mustCover = uncovered.size >= sizes.length - step;
+    const fits = available.filter(
+      (group) =>
+        group.ids.length >= size && (!mustCover || uncovered.has(group.key)),
+    );
     if (fits.length === 0) return null;
     const group = takeRandom(fits, random);
     available.splice(available.indexOf(group), 1);
-    for (let n = 0; n < size; n += 1) picked.push(takeRandom(group, random));
+    uncovered.delete(group.key);
+    for (let n = 0; n < size; n += 1) picked.push(takeRandom(group.ids, random));
   }
-  return picked;
+  return uncovered.size === 0 ? picked : null;
+}
+
+// The currencies the player has no category of yet, which the choices must
+// include. When more are missing than there are choices (the first room),
+// none is required and the choices are left to chance.
+function requiredCurrencies(unlockedIds, pool) {
+  const owned = new Set(
+    [...unlockedIds].map((id) => categoryCurrency(id)?.id).filter(Boolean),
+  );
+  const missing = CURRENCIES.map((currency) => currency.id).filter(
+    (id) => !owned.has(id),
+  );
+  if (missing.length > CATEGORY_CHOICE_COUNT) return new Set();
+  const left = new Set(pool.map((id) => categoryCurrency(id)?.id));
+  return new Set(missing.filter((id) => left.has(id)));
 }
 
 // Up to three categories not yet unlocked (nor offered by another room),
-// each with a starting article chosen at random from its list. Usually
-// (ALL_DIFFERENT_CHANCE) each generates a different currency, otherwise two
-// share one; the other pattern is used when the locked categories left
-// can't make the rolled one.
+// each with a starting article chosen at random from its list. Whenever
+// three or more currencies still have locked categories, each choice
+// generates a different currency; otherwise two share one. Every currency
+// the player has no category of yet is always offered, except on the first
+// room (see requiredCurrencies).
 export function rollCategoryChoices(
   unlockedIds,
   { random = Math.random, exclude = new Set() } = {},
@@ -172,13 +195,27 @@ export function rollCategoryChoices(
   const pool = topicCatalog.topics
     .map((topic) => topic.id)
     .filter((id) => !unlockedIds.has(id) && CATEGORY_START_ARTICLES[id]);
-  const preferred = pool.filter((id) => !exclude.has(id));
-  const patterns =
-    random() < ALL_DIFFERENT_CHANCE ? [[1, 1, 1], [2, 1]] : [[2, 1], [1, 1, 1]];
+  const required = requiredCurrencies(unlockedIds, pool);
+  const notExcluded = pool.filter((id) => !exclude.has(id));
+  // A required currency whose only locked categories are offered by another
+  // room still gets offered here.
+  const preferred = [
+    ...notExcluded,
+    ...pool.filter(
+      (id) =>
+        exclude.has(id) &&
+        required.has(categoryCurrency(id)?.id) &&
+        !notExcluded.some(
+          (other) => categoryCurrency(other)?.id === categoryCurrency(id)?.id,
+        ),
+    ),
+  ];
+  // Three different currencies whenever the locked categories allow it,
+  // even if that means repeating a category another room offers.
   let categories = null;
-  for (const source of [preferred, pool]) {
-    for (const sizes of patterns) {
-      categories ??= pickByCurrency(source, sizes, random);
+  for (const sizes of [[1, 1, 1], [2, 1]]) {
+    for (const source of [preferred, pool]) {
+      categories ??= pickByCurrency(source, sizes, random, required);
     }
   }
   // Too few currencies left for either pattern: any categories will do.

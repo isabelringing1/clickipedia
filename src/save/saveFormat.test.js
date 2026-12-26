@@ -101,7 +101,7 @@ describe("createSave", () => {
     expect(state.automation.bots).toEqual([{ source: NO_SOURCE, cursor: 0 }]);
     expect(state.rooms.general.showAutos).toBe(true);
     expect(state.game).toMatchObject({
-      knowledge: 1,
+      knowledge: 0,
       autos: 0,
       history: [],
       nextSeq: 1,
@@ -250,9 +250,11 @@ describe("encodeSave and decodeSave", () => {
     delete record.game.autoRooms;
     const decoded = decodeSave(record);
     expect(decoded.game.autoRooms).toEqual([
-      { id: 1, category: "general", autos: 10 },
-      { id: 2, category: "general", autos: 10 },
+      { id: 1, category: "general", autos: 5 },
+      { id: 2, category: "general", autos: 5 },
       { id: 3, category: "general", autos: 5 },
+      { id: 4, category: "general", autos: 5 },
+      { id: 5, category: "general", autos: 5 },
     ]);
     expect(decoded.rooms.general.autos).toBe(25);
   });
@@ -295,6 +297,139 @@ describe("encodeSave and decodeSave", () => {
     // Once moved onto the rooms, they are not given again.
     const again = decodeSave(encodeSave(decoded));
     expect(again.game.autoRooms.map((room) => room.upgrades)).toEqual([2, 2]);
+  });
+
+  it("turns Effort into Reasoning, capped, and drops its old upgrades", () => {
+    const record = encodeSave(playedState());
+    delete record.game.reasoning;
+    record.game.effort = 45000;
+    record.game.effortMaxRevealed = true;
+    const purchased = record.rooms.general.purchasedItems;
+    purchased["effort-max-1"] = true;
+    purchased["effort-gain-1"] = true;
+    purchased["inspiration-max-2"] = true;
+    purchased["reasoning-expand-1"] = true;
+
+    const decoded = decodeSave(record);
+    expect(decoded.game.reasoning).toBe(220);
+    expect(decoded.game).not.toHaveProperty("effort");
+    expect(decoded.game).not.toHaveProperty("effortMaxRevealed");
+    expect(decoded.game.reasoningExpandRevealed).toBe(0);
+    expect(decoded.game.reasoningExpandBoughtAt).toBeNull();
+    const kept = decoded.rooms.general.purchasedItems;
+    expect(kept).not.toHaveProperty("effort-max-1");
+    expect(kept).not.toHaveProperty("effort-gain-1");
+    expect(kept).not.toHaveProperty("inspiration-max-2");
+    expect(kept["reasoning-expand-1"]).toBe(true);
+  });
+
+  it("round-trips the Reasoning upgrades' reveal state", () => {
+    const state = playedState();
+    state.game.reasoning = 42;
+    state.game.reasoningThinkerRevealed = true;
+    state.game.reasoningExpandRevealed = 3;
+    state.game.reasoningExpandBoughtAt = 123456;
+    const decoded = decodeSave(encodeSave(state));
+    expect(decoded.game).toMatchObject({
+      reasoning: 42,
+      reasoningThinkerRevealed: true,
+      reasoningExpandRevealed: 3,
+      reasoningExpandBoughtAt: 123456,
+    });
+  });
+
+  it("round-trips the quest and event cooldowns, dropping bad ones", () => {
+    const state = playedState();
+    state.game.questCooldown = { readyAt: 5000, ms: 60000 };
+    state.game.eventCooldown = { readyAt: "soon", ms: 300000 };
+    const decoded = decodeSave(encodeSave(state));
+    expect(decoded.game.questCooldown).toEqual({ readyAt: 5000, ms: 60000 });
+    expect(decoded.game.eventCooldown).toBeNull();
+  });
+
+  it("round-trips the Geneses history, dropping bad entries", () => {
+    const state = playedState();
+    state.game.genesisCount = 2;
+    state.game.genesisHistory = [
+      { number: 1, years: 3, harvests: "gjp" },
+      { number: 2, years: 2, harvests: "xx" },
+      { number: 3, name: "  Atlantis ", years: 1, harvests: "g", won: true },
+      { number: 4, name: "   ", years: 1, harvests: "p" },
+    ];
+    const decoded = decodeSave(encodeSave(state));
+    expect(decoded.game.genesisCount).toBe(2);
+    expect(decoded.game.genesisHistory).toEqual([
+      { number: 1, years: 3, harvests: "gjp" },
+      { number: 3, name: "Atlantis", years: 1, harvests: "g", won: true },
+      { number: 4, years: 1, harvests: "p" },
+    ]);
+  });
+
+  it("keeps the Geneses record and pending civilization", () => {
+    const state = playedState();
+    state.game.genesisRecord = 40;
+    state.game.genesisPending = { years: 55 };
+    const decoded = decodeSave(encodeSave(state));
+    expect(decoded.game.genesisRecord).toBe(40);
+    expect(decoded.game.genesisPending).toEqual({ years: 55 });
+  });
+
+  it("keeps the last civilization's skills, cleaning bad counts", () => {
+    const state = playedState();
+    state.game.genesisSkills = {
+      heritage: 3,
+      navigation: 0,
+      diplomacy: 1,
+      science: 2,
+    };
+    expect(decodeSave(encodeSave(state)).game.genesisSkills).toEqual(
+      state.game.genesisSkills,
+    );
+    const record = encodeSave(playedState());
+    record.game.genesisSkills = { heritage: -2, science: 1.5, bogus: 4 };
+    expect(decodeSave(record).game.genesisSkills).toEqual({
+      heritage: 0,
+      navigation: 0,
+      diplomacy: 0,
+      science: 0,
+    });
+    // An older save's ids are read as today's.
+    record.game.genesisSkills = { collaboration: 4, oralTradition: 2, science: 1 };
+    expect(decodeSave(record).game.genesisSkills).toEqual({
+      heritage: 4,
+      navigation: 0,
+      diplomacy: 2,
+      science: 1,
+    });
+    record.game.genesisSkills = { vitality: 3, navigation: 1 };
+    expect(decodeSave(record).game.genesisSkills).toMatchObject({ heritage: 3, navigation: 1 });
+    delete record.game.genesisSkills;
+    expect(decodeSave(record).game.genesisSkills).toEqual({
+      heritage: 0,
+      navigation: 0,
+      diplomacy: 0,
+      science: 0,
+    });
+  });
+
+  it("drops an old save's Geneses tickets", () => {
+    const record = encodeSave(playedState());
+    record.game.genesisTickets = 4;
+    expect(decodeSave(record).game).not.toHaveProperty("genesisTickets");
+  });
+
+  it("takes an old save's Geneses record from its history", () => {
+    const record = encodeSave(playedState());
+    delete record.game.genesisRecord;
+    delete record.game.genesisPending;
+    record.game.genesisHistory = [
+      { number: 1, years: 12, harvests: "g" },
+      { number: 2, years: 30, harvests: "j" },
+      { number: 3, years: 7, harvests: "p" },
+    ];
+    const decoded = decodeSave(record);
+    expect(decoded.game.genesisRecord).toBe(30);
+    expect(decoded.game.genesisPending).toBe(null);
   });
 
   it("produces records that do not alias live state", () => {

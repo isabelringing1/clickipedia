@@ -144,6 +144,20 @@ function extractCategories(doc) {
   return [...categories];
 }
 
+// The kingdom in an organism's "Scientific classification" box ("Animalia",
+// "Plantae"), or null when the article has none.
+function extractKingdom(doc) {
+  const box = doc.querySelector("table.infobox.biota");
+  if (!box) return null;
+  for (const row of box.querySelectorAll("tr")) {
+    const cells = row.querySelectorAll("td");
+    if (cells.length >= 2 && /^Kingdom\b/.test(cells[0].textContent.trim())) {
+      return cells[1].textContent.trim().match(/[A-Z][a-z]+/)?.[0] ?? null;
+    }
+  }
+  return null;
+}
+
 // Loads an article for the player to read. Which links exist, and which
 // articles automation opens, come from the published link graph instead.
 async function fetchWikiPage(topic) {
@@ -173,10 +187,14 @@ async function fetchWikiPage(topic) {
     const html = await request;
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, "text/html");
-    return { html: doc.body.innerHTML, categories: extractCategories(doc) };
+    return {
+      html: doc.body.innerHTML,
+      categories: extractCategories(doc),
+      kingdom: extractKingdom(doc),
+    };
   } catch (err) {
     console.error("Failed to load page:", err);
-    return { html: "<p>Failed to load page.</p>", categories: [] };
+    return { html: "<p>Failed to load page.</p>", categories: [], kingdom: null };
   }
 }
 

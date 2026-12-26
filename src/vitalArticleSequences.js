@@ -49,3 +49,20 @@ export function getVitalArticleSequence(label) {
   const sequence = VITAL_ARTICLE_SEQUENCES[label];
   return Array.isArray(sequence) && sequence.length > 0 ? sequence : null;
 }
+
+// Placeholder shown for Epiphanies that have no sequence yet, so every
+// Understand click still plays a (short) sequence.
+const TEMP_LAYOUTS = [
+  { top: "10%", left: "6%", width: "36%", rotate: "-1deg" },
+  { top: "14%", right: "6%", width: "36%", rotate: "1.2deg" },
+  { bottom: "12%", left: "30%", width: "36%", rotate: "-0.5deg" },
+];
+
+export function getTempVitalArticleSequence(label) {
+  return TEMP_LAYOUTS.map((layout, index) => ({
+    id: `temp-${label}-${index}`,
+    type: "quote",
+    paragraphs: [[{ text: "Temp" }]],
+    layout,
+  }));
+}

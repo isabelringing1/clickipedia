@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EVENT_CHANCE } from "./game/civilization.js";
 import { ROOMS_REVEAL_AUTOS } from "./game/autoRooms.js";
 
 const isLocalHost = () => {
@@ -17,19 +18,44 @@ function Debug({
   setKnowledge,
   wisdom,
   setWisdom,
-  activeView,
-  onToggleVitalArticles,
   showDonationBanner,
   onToggleDonationBanner,
   onGiveCurrency,
+  // Puts the save where a player is when Geneses unlocks.
+  onSkipToGeneses,
+  // Sets every category currency (Reconstructions' currencies) to a value.
+  setCurrency,
+  onStartEvent,
+  // Brings a catastrophe to the civilization playing on Geneses.
+  onForceCatastrophe,
+  // Shows every written Reconstruction event in order on Geneses.
+  onPreviewEvents,
   forceReconstructions,
   onToggleReconstructions,
+  activeView,
+  onToggleVitalArticles,
+  genesisSpeed,
+  setGenesisSpeed,
+  // The debug chance, in percent, of a Reconstruction's event on its year,
+  // or null for the game's.
+  genesisEventChance,
+  setGenesisEventChance,
 }) {
   const [showDebug, setShowDebug] = useState(false);
   const [autosInput, setAutosInput] = useState(String(autos));
   // Left blank: whatever is entered replaces the current Knowledge.
   const [knowledgeInput, setKnowledgeInput] = useState("");
+  // Left blank too: whatever is entered becomes every category currency.
+  const [currencyInput, setCurrencyInput] = useState("");
   const [wisdomInput, setWisdomInput] = useState(String(wisdom));
+  // Blank uses each era's own speed.
+  const [genesisSpeedInput, setGenesisSpeedInput] = useState(
+    genesisSpeed ? String(genesisSpeed) : "",
+  );
+  // Blank uses the game's chance.
+  const [eventChanceInput, setEventChanceInput] = useState(
+    genesisEventChance === null ? "" : String(genesisEventChance),
+  );
   const enabled = isLocalHost();
 
   useEffect(() => {
@@ -39,6 +65,16 @@ function Debug({
   useEffect(() => {
     setWisdomInput(String(wisdom));
   }, [wisdom]);
+
+  useEffect(() => {
+    setGenesisSpeedInput(genesisSpeed ? String(genesisSpeed) : "");
+  }, [genesisSpeed]);
+
+  useEffect(() => {
+    setEventChanceInput(
+      genesisEventChance === null ? "" : String(genesisEventChance),
+    );
+  }, [genesisEventChance]);
 
   useEffect(() => {
     if (!enabled) {
@@ -85,12 +121,38 @@ function Debug({
     }
   };
 
+  const applyCurrency = (event) => {
+    event.preventDefault();
+    if (currencyInput.trim() === "") return;
+    const nextCurrency = Number(currencyInput);
+    if (Number.isFinite(nextCurrency) && nextCurrency >= 0) {
+      setCurrency(nextCurrency);
+      setCurrencyInput("");
+    }
+  };
+
   const applyWisdom = (event) => {
     event.preventDefault();
     const nextWisdom = Number(wisdomInput);
     if (Number.isFinite(nextWisdom) && nextWisdom >= 0) {
       setWisdom(nextWisdom);
     }
+  };
+
+  const applyGenesisSpeed = (event) => {
+    event.preventDefault();
+    const nextSpeed = Number(genesisSpeedInput);
+    // Blank or 0 goes back to each era's own speed.
+    if (Number.isFinite(nextSpeed) && nextSpeed >= 0) {
+      setGenesisSpeed(nextSpeed);
+    }
+  };
+
+  const applyEventChance = (event) => {
+    event.preventDefault();
+    // Blank goes back to the game's chance.
+    const text = eventChanceInput.trim();
+    setGenesisEventChance(text === "" ? null : Number(text));
   };
 
   return (
@@ -119,6 +181,18 @@ function Debug({
         />
         <button type="submit">Set</button>
       </form>
+      <form className="debug-entry" onSubmit={applyCurrency}>
+        <label htmlFor="debug-currency">Currencies</label>
+        <input
+          id="debug-currency"
+          type="number"
+          min="0"
+          step="1"
+          value={currencyInput}
+          onChange={(event) => setCurrencyInput(event.target.value)}
+        />
+        <button type="submit">Set</button>
+      </form>
       <form className="debug-entry" onSubmit={applyWisdom}>
         <label htmlFor="debug-wisdom">Wisdom</label>
         <input
@@ -128,6 +202,33 @@ function Debug({
           step="0.01"
           value={wisdomInput}
           onChange={(event) => setWisdomInput(event.target.value)}
+        />
+        <button type="submit">Set</button>
+      </form>
+      <form className="debug-entry" onSubmit={applyGenesisSpeed}>
+        <label htmlFor="debug-genesis-speed">Geneses years/sec</label>
+        <input
+          id="debug-genesis-speed"
+          type="number"
+          min="0"
+          placeholder="By era"
+          step="any"
+          value={genesisSpeedInput}
+          onChange={(event) => setGenesisSpeedInput(event.target.value)}
+        />
+        <button type="submit">Set</button>
+      </form>
+      <form className="debug-entry" onSubmit={applyEventChance}>
+        <label htmlFor="debug-genesis-event-chance">Event chance %</label>
+        <input
+          id="debug-genesis-event-chance"
+          type="number"
+          min="0"
+          max="100"
+          step="any"
+          placeholder={String(EVENT_CHANCE * 100)}
+          value={eventChanceInput}
+          onChange={(event) => setEventChanceInput(event.target.value)}
         />
         <button type="submit">Set</button>
       </form>
@@ -141,13 +242,6 @@ function Debug({
       <button
         className="debug-navigation"
         type="button"
-        onClick={onToggleVitalArticles}
-      >
-        {activeView === "vital" ? "Show Categories" : "Show Epiphanies"}
-      </button>
-      <button
-        className="debug-navigation"
-        type="button"
         onClick={onToggleDonationBanner}
       >
         {showDonationBanner ? "Hide Banner" : "Show Banner"}
@@ -155,9 +249,50 @@ function Debug({
       <button
         className="debug-navigation"
         type="button"
+        onClick={onSkipToGeneses}
+      >
+        Skip to Geneses
+      </button>
+      <button
+        className="debug-navigation"
+        type="button"
         onClick={onGiveCurrency}
       >
         +10,000 Each Currency
+      </button>
+      {onStartEvent && (
+        <button
+          className="debug-navigation"
+          type="button"
+          onClick={onStartEvent}
+        >
+          Start Event
+        </button>
+      )}
+      {onForceCatastrophe && (
+        <button
+          className="debug-navigation"
+          type="button"
+          onClick={onForceCatastrophe}
+        >
+          Force Catastrophe
+        </button>
+      )}
+      {onPreviewEvents && (
+        <button
+          className="debug-navigation"
+          type="button"
+          onClick={onPreviewEvents}
+        >
+          Preview Moments
+        </button>
+      )}
+      <button
+        className="debug-navigation"
+        type="button"
+        onClick={onToggleVitalArticles}
+      >
+        {activeView === "vital" ? "Show Categories" : "Show Epiphanies"}
       </button>
       <button
         className="debug-navigation"

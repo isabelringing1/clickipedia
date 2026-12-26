@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   VITAL_ARTICLE_SEQUENCES,
+  getTempVitalArticleSequence,
   getVitalArticleSequence,
 } from "./vitalArticleSequences.js";
 
@@ -33,5 +34,13 @@ describe("vital article sequences", () => {
     expect(getVitalArticleSequence("Science")).toBeNull();
     expect(VITAL_ARTICLE_SEQUENCES.Science).toBeUndefined();
   });
-});
 
+  it("builds a three-box Temp placeholder", () => {
+    const sequence = getTempVitalArticleSequence("Science");
+    expect(sequence).toHaveLength(3);
+    for (const item of sequence) {
+      expect(item.type).toBe("quote");
+      expect(item.paragraphs).toEqual([[{ text: "Temp" }]]);
+    }
+  });
+});

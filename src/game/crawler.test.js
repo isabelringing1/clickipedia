@@ -66,9 +66,34 @@ describe("Crawler", () => {
       opened.push(...result.opened);
       if (result.exhausted) break;
     }
-    expect(opened).toEqual([0]);
+    // Article 0, its only article in the topic, is the start article and is
+    // already open, so the room opens nothing.
+    expect(opened).toEqual([]);
     expect(session.rooms["video-games"].visited.has(3)).toBe(false);
     expect(session.rooms["video-games"].visited.has(7)).toBe(false);
+  });
+
+  it("never auto-opens an article opened in another room", async () => {
+    const session = await start({}, { jumpWhenStuck: true });
+    for (;;) {
+      const result = await session.crawler.run(10);
+      if (result.exhausted) break;
+    }
+    const openedBefore = visitedSet(session);
+    const room = session.addAutoRoom(() => 0);
+    room.choices[0] = { category: "video-games", title: "Cookie Clicker" };
+    await session.chooseRoomCategory(room.id, "video-games");
+    const crawler = session.crawlers.get("video-games");
+    const opened = [];
+    for (;;) {
+      const result = await crawler.run(10);
+      opened.push(...result.opened);
+      if (result.exhausted) break;
+    }
+    for (const ordinal of opened) {
+      expect(openedBefore.has(ordinal)).toBe(false);
+    }
+    expect(opened).toEqual([]);
   });
 
   it("opens exactly the articles reachable from the start", async () => {

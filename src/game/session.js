@@ -40,7 +40,7 @@ import {
   ARTICLES_PER_CURRENCY,
   rollCategoryChoices,
 } from "./categoryChoices.js";
-import { categoryLevel } from "./categoryLevels.js";
+import { categoryOutput } from "./categoryLevels.js";
 
 const CATEGORY_HISTORY_LIMIT = 200;
 const TOPIC_ROOMS = topicCatalog.topics.map((topic, topicIndex) => ({
@@ -319,7 +319,12 @@ export class Session {
     return room;
   }
 
+  // Autos open only articles nobody has opened yet, in any room or by hand:
+  // a room's crawl skips links to articles opened elsewhere, and its jumps
+  // land only on unopened ones. A room is idle once every article of its
+  // category is open.
   attachCrawler(room) {
+    const { globalVisited } = this.state;
     const crawler = new Crawler({
       graph: this.graph,
       visited: room.visited,
@@ -327,8 +332,10 @@ export class Session {
       automation: room.automation,
       acceptTarget:
         room.topicIndex === null
-          ? () => true
-          : (ordinal) => this.graph.hasTopic(ordinal, room.topicIndex),
+          ? (ordinal) => !globalVisited.has(ordinal)
+          : (ordinal) =>
+              !globalVisited.has(ordinal) &&
+              this.graph.hasTopic(ordinal, room.topicIndex),
       onVisit: (ordinal) => {
         this.automationNovelty.set(
           `${room.id}:${ordinal}`,
@@ -360,8 +367,8 @@ export class Session {
     return room;
   }
 
-  // Records a category-level event (entering or unlocking a room,
-  // or learning a Wisdom entry)
+  // Records a category-level event (entering, leaving or unlocking a room,
+  // learning a Wisdom entry or understanding a Vital Article)
   // for the history shown on the categories page.
   addCategoryHistory(kind, room) {
     const history = (this.game.categoryHistory ??= []);
@@ -478,9 +485,10 @@ export class Session {
     return globalNew;
   }
 
-  // Each article a category's rooms open earns level/ARTICLES_PER_CURRENCY
-  // of its column's currency, `level` being the column's level. Everything
-  // earns none.
+  // Each article a category's rooms open earns output/ARTICLES_PER_CURRENCY
+  // of its column's currency, `output` following the column's level (see
+  // categoryLevels.js), times the Vital Articles' multiplier (see
+  // vitalArticles.js). Everything earns none.
   countRoomOpen(room) {
     const currency =
       room.topicIndex === null ? null : CURRENCY_BY_TOPIC_INDEX[room.topicIndex];
@@ -491,13 +499,13 @@ export class Session {
     const balances = (this.game.currencies ??= {});
     balances[currency] = roundCurrency(
       (balances[currency] ?? 0) +
-        (carried * categoryLevel(currency, this.game.purchasedItems)) /
+        (carried * categoryOutput(currency, this.game.purchasedItems)) /
           ARTICLES_PER_CURRENCY,
     );
   }
 
-  // A newly opened article earns 1 Knowledge, whatever room opened it.
-  // (Category currencies are not earned for now.)
+  // A newly opened article earns 1 Knowledge, whatever room opened it. (Category currencies are earned in
+  // countRoomOpen.)
   // eslint-disable-next-line no-unused-vars
   earnForNewArticle(room) {
     this.game.articles += 1;

@@ -1,11 +1,17 @@
+import { Fragment, useState } from "react";
 import Log from "./Log";
 import Progress, { CurrencyStats } from "./Progress";
 import { WISDOM_CARDS } from "./wisdomCards.js";
 import Quests from "./Quests";
+import Events from "./Events";
 import { shopOffers } from "./Shop";
 import ScrollRegion from "./ScrollRegion";
 import { categoryCurrency } from "./game/categoryChoices.js";
 import { categoryRoomName } from "./Rooms";
+import { VITAL_ARTICLE_BOOST_TEXT } from "./game/vitalArticles.js";
+import { historyLines } from "./game/geneses.js";
+import { defaultCivilizationName } from "./game/civilization.js";
+import { formatNumber } from "./format.js";
 
 function Menu(props) {
   const {
@@ -50,6 +56,13 @@ function Menu(props) {
 
 // "Room 2 (Architecture)" -> a link to Room 2, then " (Architecture)".
 // Category rooms ("Architecture Room") link to their category's room.
+// Older saves named the Starting Room "General".
+function historyLabel(entry) {
+  return entry.roomId === "general" && entry.label === "General"
+    ? "Starting Room"
+    : entry.label;
+}
+
 function RoomLabel({ label, roomId, onOpenRoom, onOpenCategoryRoom }) {
   const match = /^Room (\d+)(.*)$/.exec(label);
   if (match && onOpenRoom) {
@@ -88,43 +101,59 @@ function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
         <ScrollRegion className="history-scroll-region">
           <div id="log">
             {[...entries].reverse().map((entry) => (
-              <div
-                className={`log-entry${
-                  entry.kind === "unlock" ? " category-unlock-entry" : ""
-                }${
-                  entry.kind === "capacity" || entry.kind === "level"
-                    ? " room-change-entry"
-                    : ""
-                }`}
-                key={"category-log-" + entry.seq}
-              >
-                {entry.kind === "capacity" ? (
-                  <>Room Capacity Increased</>
-                ) : entry.kind === "unlock" ? (
-                  <>
-                    &gt; Created{" "}
-                    <RoomLabel
-                      label={categoryRoomName(entry.label)}
-                      roomId={entry.roomId}
-                      onOpenCategoryRoom={onOpenCategoryRoom}
-                    />
-                  </>
-                ) : entry.kind === "level" ? (
-                  <>{entry.label} Reached</>
-                ) : entry.kind === "learn" ? (
-                  <>&gt; Learned {entry.label}</>
-                ) : (
-                  <>
-                    &gt; Entered{" "}
-                    <RoomLabel
-                      label={entry.label}
-                      roomId={entry.roomId}
-                      onOpenRoom={onOpenRoom}
-                      onOpenCategoryRoom={onOpenCategoryRoom}
-                    />
-                  </>
+              <Fragment key={"category-log-" + entry.seq}>
+                <div
+                  className={`log-entry${
+                    entry.kind === "unlock" ? " category-unlock-entry" : ""
+                  }${entry.kind === "capacity" ? " room-change-entry" : ""}`}
+                >
+                  {entry.kind === "capacity" ? (
+                    <>Room Capacity Increased</>
+                  ) : entry.kind === "unlock" ? (
+                    <>
+                      &gt; Created{" "}
+                      <RoomLabel
+                        label={categoryRoomName(entry.label)}
+                        roomId={entry.roomId}
+                        onOpenCategoryRoom={onOpenCategoryRoom}
+                      />
+                    </>
+                  ) : entry.kind === "level" ? (
+                    <>&gt; Reached {entry.label}</>
+                  ) : entry.kind === "learn" ? (
+                    <>&gt; Learned {entry.label}</>
+                  ) : entry.kind === "understand" ? (
+                    <>&gt; Understood {entry.label}</>
+                  ) : entry.kind === "leave" ? (
+                    <>
+                      &gt; Left{" "}
+                      <RoomLabel
+                        label={historyLabel(entry)}
+                        roomId={entry.roomId}
+                        onOpenRoom={onOpenRoom}
+                        onOpenCategoryRoom={onOpenCategoryRoom}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      &gt; Entered{" "}
+                      <RoomLabel
+                        label={historyLabel(entry)}
+                        roomId={entry.roomId}
+                        onOpenRoom={onOpenRoom}
+                        onOpenCategoryRoom={onOpenCategoryRoom}
+                      />
+                    </>
+                  )}
+                </div>
+                {/* What understanding a Vital Article did, under it in the
+                    style of a completed quest. */}
+                {entry.kind === "understand" && (
+                  <div className="log-entry quest-complete-entry purple">
+                    {VITAL_ARTICLE_BOOST_TEXT}!
+                  </div>
                 )}
-              </div>
+              </Fragment>
             ))}
           </div>
         </ScrollRegion>
@@ -170,6 +199,8 @@ export function GlobalMenu({
   currencies,
   currencyRates,
   unlockedCategories,
+  // Vital Articles' multiplier on how fast Autos open articles.
+  rateMultiplier = 1,
   activeView,
   // The Rooms-tab room the Article tab is showing; Autos bought there go
   // into it.
@@ -179,34 +210,52 @@ export function GlobalMenu({
   // The current room's name, shown above the stats on the Article tab when
   // the player is in a room other than the Starting Room.
   roomTitle = null,
-  showEffortUpgrades = false,
-  effort = null,
-  // Vital Articles' multiplier on every production rate.
-  rateMultiplier = 1,
+  showReasoningUpgrades = false,
+  reasoning = null,
+  // { thinker, expand }: whether the next of each Reasoning upgrade is
+  // offered.
+  revealedReasoning = { thinker: true, expand: true },
+  // Called with a Reasoning upgrade's card once it is bought.
+  onReasoningUpgrade,
+  // The Think button's handler: one Reasoning.
+  onThink,
+  // The next Mastery, as shop offers, once the Geneses tab is
+  // open; else null.
+  genesisOffers = null,
 }) {
   // The Articles tab shows the current room's Autos out of its limit, once it
-  // has one; every other tab (Rooms, Reconstructions, Epiphanies) shows every
+  // has one; every other tab (Rooms, Reconstructions, Epiphanies, Geneses) shows every
   // Auto bought, with no limit.
-  const onRooms = activeView === "topics";
+  // Outside a room (the Rooms, Reconstructions, Epiphanies and Geneses tabs), Autos
+  // bought go to the unassigned pool.
+  const outsideRoom = activeView !== "articles";
   const showTotalAutos = activeView !== "articles";
   const showAutoCount = showTotalAutos ? autos > 0 : roomAutos > 0;
+  // In a room (the Articles tab) at its limit, no Auto can be bought.
+  const roomFull =
+    !showTotalAutos && roomAutoLimit != null && roomAutos >= roomAutoLimit;
   const offers = shopOffers({
+    articles,
     knowledge,
     setKnowledge,
-    // Autos bought on the Rooms page wait unassigned for the player to put
-    // them in rooms, unless the starting room is the only one, when they go
-    // straight into it; bought in a room, they go into that room.
+    // Autos bought outside a room (the Rooms, Reconstructions, Epiphanies or Geneses
+    // tab) wait unassigned for the player to put them in rooms, unless the
+    // starting room is the only one, when they go straight into it; bought in
+    // a room, they go into that room.
     setAutos: (update) =>
-      onRooms
+      outsideRoom
         ? onlyAutoRoomId !== null
           ? setAutos(update, { roomId: onlyAutoRoomId })
           : setAutos(update, { assign: false })
         : setAutos(update, { roomId: currentAutoRoomId }),
     autos,
     autoCapacity,
+    roomFull,
     purchasedItems,
     setPurchasedItems,
-    showEffortUpgrades,
+    showReasoningUpgrades,
+    revealedReasoning,
+    onReasoningUpgrade,
   });
   return (
     <>
@@ -223,6 +272,7 @@ export function GlobalMenu({
             rateMultiplier={rateMultiplier}
           />
           <CurrencyStats
+            rateMultiplier={rateMultiplier}
             currencies={currencies}
             currencyRates={currencyRates}
             earnedCurrencies={earnedCurrencies(
@@ -233,14 +283,116 @@ export function GlobalMenu({
             showAutoCount={showAutoCount}
             roomAutos={showTotalAutos ? autos : roomAutos}
             roomAutoLimit={showTotalAutos ? null : roomAutoLimit}
-            effort={effort}
+            reasoning={reasoning}
             autoOffer={offers.auto}
-            effortOffers={offers.effort}
-            rateMultiplier={rateMultiplier}
+            reasoningOffers={offers.reasoning}
+            onThink={onThink}
+            genesisOffers={genesisOffers}
           />
         </section>
       </aside>
     </>
+  );
+}
+
+const HARVEST_TEXT = {
+  g: "The harvest was good.",
+  p: "The harvest was poor.",
+  j: "The harvest was just enough.",
+};
+// The last year, when every cell has died, or when a civilization won.
+const COLLAPSE_TEXT = "The civilization collapsed.";
+const WIN_TEXT = "The civilization endured.";
+
+// A line summing up several years' harvests, e.g. "6 good, 3 poor and
+// 1 just enough harvests."
+function harvestSummary({ g, j, p }) {
+  const parts = [
+    [g, "good"],
+    [p, "poor"],
+    [j, "just enough"],
+  ]
+    .filter(([count]) => count > 0)
+    .map(([count, kind]) => `${formatNumber(count)} ${kind}`);
+  const joined =
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+      : parts[0];
+  return `${joined} harvests.`;
+}
+
+// One line of a civilization's history (see historyLines).
+function historyLineText(line, won) {
+  if (line.end) return won ? WIN_TEXT : COLLAPSE_TEXT;
+  if (line.from === line.to) {
+    const kind = Object.keys(line.harvests).find((key) => line.harvests[key]);
+    return HARVEST_TEXT[kind];
+  }
+  return harvestSummary(line.harvests);
+}
+
+// The Geneses tab's history: a line for each civilization, newest first,
+// that opens to its years, latest first: one line a year for the first 100, then one per
+// 10 years, then one per 1,000 past year 1,000 (see historyLines). The
+// newest is open unless closed; while a civilization plays (`live`), only
+// the years it has reached are listed.
+function GenesisHistoryMenu({ entries, live }) {
+  // Civilizations opened or closed by hand, away from their default.
+  const [toggled, setToggled] = useState(() => new Set());
+  const newest = entries.at(-1)?.number;
+  const toggle = (number) =>
+    setToggled((current) => {
+      const next = new Set(current);
+      if (!next.delete(number)) next.add(number);
+      return next;
+    });
+  return (
+    <div id="menu">
+      <section className="menu-panel history-panel">
+        <div className="history-heading">
+          <h2>History</h2>
+        </div>
+        <ScrollRegion className="history-scroll-region">
+          <div id="log">
+            {[...entries].reverse().map((entry) => {
+              const open = (entry.number === newest) !== toggled.has(entry.number);
+              const playing = live?.number === entry.number;
+              // Latest year first, under the civilization's line.
+              const lines = open
+                ? (playing
+                    ? historyLines(live.harvests, live.year, false)
+                    : historyLines(entry.harvests)
+                  ).reverse()
+                : [];
+              return (
+                <Fragment key={"genesis-log-" + entry.number}>
+                  <button
+                    type="button"
+                    className={`log-entry genesis-log-civ${open ? " open" : ""}`}
+                    aria-expanded={open}
+                    onClick={() => toggle(entry.number)}
+                  >
+                    <span className="genesis-log-marker" aria-hidden="true">
+                      &gt;
+                    </span>{" "}
+                    Started {entry.name ?? defaultCivilizationName(entry.number)}
+                  </button>
+                  {lines.map((line) => (
+                    <div key={line.from} className="log-entry genesis-log-year">
+                      -{" "}
+                      {line.from === line.to
+                        ? `Year ${formatNumber(line.from)}`
+                        : `Years ${formatNumber(line.from)}–${formatNumber(line.to)}`}
+                      : {historyLineText(line, entry.won)}
+                    </div>
+                  ))}
+                </Fragment>
+              );
+            })}
+          </div>
+        </ScrollRegion>
+      </section>
+    </div>
   );
 }
 
@@ -254,9 +406,16 @@ export function SharedMenu(props) {
     setShowAutos,
     resurfaceArticle,
     quests,
+    questStart = null,
+    onClaimQuest,
+    runningEvent = null,
+    eventStart = null,
     showHistory,
     categoryHistory = [],
     showCategoryHistory = false,
+    genesisHistory = [],
+    genesisLive = null,
+    showGenesisHistory = false,
     onOpenRoom,
     onOpenCategoryRoom,
   } = props;
@@ -281,7 +440,11 @@ export function SharedMenu(props) {
           onOpenCategoryRoom={onOpenCategoryRoom}
         />
       )}
-      <Quests quests={quests} />
+      {showGenesisHistory && (
+        <GenesisHistoryMenu entries={genesisHistory} live={genesisLive} />
+      )}
+      <Quests quests={quests} start={questStart} onClaim={onClaimQuest} />
+      <Events running={runningEvent} start={eventStart} />
     </aside>
   );
 }

@@ -3,71 +3,88 @@
 // scrubbable time cursor. Bundled into one HTML file by ../build.mjs.
 
 import { PROFILES, analyze, defaultRules, deps, simulate, withOverrides } from "../journey.js";
+import { GAME_OVERRIDES } from "../rules.js";
 import { fmtH, milestones } from "../analyze.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const FLAT10 = Array(10).fill(10);
 const SCENARIOS = {
-  shipped: { name: "Shipped game (with the new Vital Articles)", overrides: {} },
-  before: {
-    name: "Shipped game, Vital Articles as before (1 Wisdom a card, 10 each, no boost)",
-    // A tiny scale rounds every reward to the old 1 Wisdom a card.
-    overrides: { "vital.costs": FLAT10, "vital.boost": 0, wisdomRewardScale: 0.000001 },
+  shipped: { name: "The game: civilizations grant Wisdom for Geneses upgrades", overrides: {} },
+  noCatastrophes: {
+    name: "Geneses without catastrophes",
+    overrides: { "geneses.catastropheRate": 0 },
   },
-  suggested: {
-    name: "Suggested tuning (multiplicative upgrades)",
-    overrides: {
-      "auto.mult": 1.2,
-      "effort.maxMode": "multiply",
-      "effort.maxMult": 3,
-      "effort.max.start": 1000,
-      "effort.max.mult": 2.5,
-      "effort.gainMode": "multiply",
-      "effort.gainMult": 1.6,
-      levelMode: "multiply",
-      levelMult: 1.9,
-      "level.mult": 1.5,
-      "wisdomEffort.mult": 1.11,
-    },
+  before: {
+    name: "The game before Geneses (Reconstructions grant Wisdom, +10% Vital Articles)",
+    overrides: GAME_OVERRIDES,
+  },
+  fewClicks: {
+    name: "Rarely presses Think (a tenth of its active time)",
+    overrides: { "reasoning.clickShare": 0.1 },
+  },
+  alwaysClick: {
+    name: "Presses Think up to capacity, half of its active time",
+    overrides: { "reasoning.clickUntil": "cap", "reasoning.clickShare": 0.5 },
   },
   custom: { name: "Custom (the levers below)", overrides: null },
 };
 
 const LEVERS = [
-  ["auto.start", "Auto: first price", "Knowledge"],
+  ["auto.start", "Auto: price of #3", "Knowledge; #1 and #2 are set"],
   ["auto.mult", "Auto: price × each", ""],
   ["room.start", "Room: first price", "Knowledge"],
   ["room.mult", "Room: price × each", ""],
   ["room.baseLimit", "Room: Autos it holds", ""],
   ["roomCapacity.start", "Room Capacity: first price", "Knowledge, per room"],
   ["roomCapacity.mult", "Room Capacity: price × each", ""],
-  ["effort.rate", "Effort: base fill per second", ""],
-  ["effort.startMax", "Effort: starting maximum", ""],
-  ["effort.maxMode", "Max Effort upgrade", "add a step, or multiply", ["add", "multiply"]],
-  ["effort.maxStep", "Max Effort: + per upgrade", "when adding"],
-  ["effort.maxMult", "Max Effort: × per upgrade", "when multiplying"],
-  ["effort.max.start", "Max Effort: first price", "Knowledge"],
-  ["effort.max.mult", "Max Effort: price × each", ""],
-  ["effort.gainMode", "Effort Gain upgrade", "add a step, or multiply", ["add", "multiply"]],
-  ["effort.gainStep", "Effort Gain: + per upgrade", "when adding"],
-  ["effort.gainMult", "Effort Gain: × per upgrade", "when multiplying"],
-  ["effort.gain.start", "Effort Gain: first price", "Knowledge"],
-  ["effort.gain.mult", "Effort Gain: price × each", ""],
+  ["reasoning.clicksPerSecond", "Think: presses per second", "while pressing; 0 = never"],
+  ["reasoning.clickShare", "Think: share of active time pressing", "only while Reasoning is what it waits on"],
+  ["reasoning.clickUntil", "Think: presses up to", "the next card's Reasoning, or capacity", ["card", "cap"]],
+  ["reasoning.thinkAmount", "Think: Reasoning per press", ""],
+  ["reasoning.startMax", "Reasoning: starting capacity", ""],
+  ["reasoning.expandMode", "Expand: capacity grows by", "a step (add) or a factor (multiply)", ["add", "multiply"]],
+  ["reasoning.expandStep", "Expand: + capacity each", "when adding"],
+  ["reasoning.expandMult", "Expand: capacity × each", "when multiplying"],
+  ["reasoning.expand.start", "Expand: first price", "Knowledge"],
+  ["reasoning.expand.mult", "Expand: price × each", ""],
+  ["reasoning.expandCooldown", "Expand: cooldown", "seconds before the next is offered"],
+  ["reasoning.thinkerRate", "Auto Thinker: Reasoning per second", "each, before the Epiphanies' boost"],
+  ["reasoning.thinker.start", "Auto Thinker: first price", "Knowledge"],
+  ["reasoning.thinker.mult", "Auto Thinker: price × each", ""],
+  ["reasoning.revealShare", "Reasoning upgrades: shown from", "share of their price held in Reasoning"],
+  ["reasoning.unlockCards", "Reasoning: appears after", "Reconstructions bought"],
+  ["reasoning.thinkerRevealReasoning", "Auto Thinker: shown from", "Reasoning first held (0: by Knowledge share)"],
   ["levelMode", "Category level output", "level L earns L, or mult^(L−1)", ["add", "multiply"]],
   ["levelMult", "Category level: × per level", "when multiplying"],
-  ["level.start", "Category level: first price", "Effort"],
-  ["level.mult", "Category level: price × each", ""],
-  ["wisdomEffort.start", "Wisdom cards: first Effort price", ""],
-  ["wisdomEffort.mult", "Wisdom cards: Effort × each card", ""],
+  ["level.mode", "Category level: price grows", "by a step or a factor", ["linear", "geometric"]],
+  ["level.start", "Category level: first price", "Reasoning"],
+  ["level.step", "Category level: price + each", "per column, when linear"],
+  ["level.mult", "Category level: price × each", "per column, when geometric"],
+  ["wisdomReasoning.mode", "Wisdom cards: Reasoning prices grow", "by a step or a factor", ["linear", "geometric"]],
+  ["wisdomReasoning.start", "Wisdom cards: first Reasoning price", ""],
+  ["wisdomReasoning.step", "Wisdom cards: Reasoning + each card", "when linear"],
+  ["wisdomReasoning.mult", "Wisdom cards: Reasoning × each card", "when geometric"],
+  ["wisdomReasoningScale", "Wisdom cards: Reasoning prices ×", "every card"],
   ["wisdomCurrency.mode", "Wisdom cards: currency prices", "the game's list, or a curve", ["game", "curve"]],
   ["wisdomCurrency.start", "Currency curve: first card's total", "when a curve"],
   ["wisdomCurrency.mult", "Currency curve: × each card", "when a curve (game ≈ 1.21)"],
   ["wisdomCurrencyScale", "Wisdom cards: currency prices ×", "every card"],
-  ["wisdomRewardScale", "Wisdom cards: Wisdom reward ×", "every card (rewards grow ×1.3 every 5 cards)"],
-  ["vital.boost", "Vital Article: production boost", "0.1 = +10% each, compounding"],
-  ["vital.costs", "Vital Articles: Wisdom prices", "comma separated, in order", "list"],
+  ["cardWisdom", "Wisdom cards grant Wisdom", "the game before Geneses", [false, true]],
+  ["wisdomRewardScale", "Wisdom cards: Wisdom reward ×", "every card, when they grant it"],
+  ["cardKnowledge.start", "Wisdom cards: first Knowledge reward", "0 = none"],
+  ["cardKnowledge.mult", "Wisdom cards: Knowledge reward × each card", ""],
+  ["epiphany.yield", "Epiphany: × what each article yields", "Knowledge and currency, compounding"],
+  ["epiphany.speed", "Epiphany: × how fast Autos open articles", "compounding"],
+  ["epiphany.reasoning", "Epiphany: × Auto Thinkers' Reasoning", "compounding; not capacity"],
+  ["epiphany.costs", "Epiphanies: Wisdom prices", "comma separated, in order", "list"],
+  ["geneses.enabled", "Geneses tab", "civilizations grant Wisdom; winning ends the game", [true, false]],
+  ["geneses.skillPrice", "Geneses: skill price", "of its currency, per skill, at first"],
+  ["geneses.wisdomPerYear", "Geneses: Wisdom per year lasted", ""],
+  ["geneses.eventChance", "Geneses: Reconstruction event chance", "on its year, 0 to 1"],
+  ["geneses.eventChance", "Geneses: Reconstruction events", "share of each era's, 0 to 1"],
+  ["geneses.catastropheRate", "Geneses: catastrophe rate", "1 = two an era"],
+  ["epiphany.count", "Epiphanies", "0 = none; the game has 10"],
   ["quests.rewardMinutes", "Quest reward", "0 = an eighth of every article opened; else minutes of Autos' Knowledge"],
   ["totalArticles", "Articles in the snapshot", ""],
 ];
@@ -83,7 +100,7 @@ function renderLevers(overrides) {
     const changed = JSON.stringify(value) !== JSON.stringify(get(BASE, path));
     const id = `lv-${path.replace(/\./g, "-")}`;
     const input = Array.isArray(kind)
-      ? `<select id="${id}" data-path="${path}">${kind.map((k) => `<option${k === value ? " selected" : ""}>${k}</option>`).join("")}</select>`
+      ? `<select id="${id}" data-path="${path}">${kind.map((k) => `<option${k === value ? " selected" : ""}>${String(k)}</option>`).join("")}</select>`
       : kind === "list"
         ? `<input id="${id}" data-path="${path}" data-list value="${esc(value.join(", "))}">`
         : `<input id="${id}" data-path="${path}" type="number" step="any" value="${esc(value)}">`;
@@ -96,7 +113,7 @@ function readLevers() {
   for (const el of $("levers").querySelectorAll("[data-path]")) {
     const path = el.dataset.path;
     let value;
-    if (el.tagName === "SELECT") value = el.value;
+    if (el.tagName === "SELECT") value = el.value === "true" ? true : el.value === "false" ? false : el.value;
     else if ("list" in el.dataset) value = el.value.split(/[,\s]+/).filter(Boolean).map(Number);
     else value = Number(el.value);
     if (JSON.stringify(value) !== JSON.stringify(get(BASE, path))) overrides[path] = value;
@@ -122,9 +139,9 @@ async function run(overrides) {
   const hours = Math.max(1, Math.min(30, Number($("hours").value) || 12));
   $("run").disabled = true;
   const rules = withOverrides(BASE, overrides);
-  // Vital costs must cover every Vital Article.
-  if (rules.vital.costs.length < rules.vital.count) {
-    rules.vital.costs = [...rules.vital.costs, ...Array(rules.vital.count - rules.vital.costs.length).fill(rules.vital.costs.at(-1) ?? 10)];
+  // Epiphany costs must cover every Epiphany.
+  if (rules.epiphany.costs.length < rules.epiphany.count) {
+    rules.epiphany.costs = [...rules.epiphany.costs, ...Array(rules.epiphany.count - rules.epiphany.costs.length).fill(rules.epiphany.costs.at(-1) ?? 10)];
   }
   const runsByProfile = {};
   const total = PROFILES.length * players;
@@ -165,15 +182,18 @@ function panels(rules) {
   const pick = (balance, rate, earned) => (s) => (mode === "balance" ? balance(s) : mode === "rate" ? rate(s) : earned(s));
   return [
     { id: "knowledge", name: "Knowledge", log: true, read: pick((s) => s.knowledge, (s) => s.rates.knowledge, (s) => s.earned.knowledge) },
-    { id: "effort", name: "Effort", log: true, read: pick((s) => s.effort, (s) => s.rates.effort, (s) => s.earned.effort) },
+    { id: "reasoning", name: "Reasoning", log: true, read: pick((s) => s.reasoning, (s) => s.rates.reasoning, (s) => s.earned.reasoning) },
     ...rules.currencies.map((c) => ({
       id: c.id,
       name: c.name,
       log: true,
       read: pick((s) => s.cur[c.id], (s) => s.rates[c.id], (s) => s.earned[c.id]),
     })),
-    { id: "cards", name: "Wisdom cards bought", log: false, fixed: true, max: rules.wisdomCards.length, read: (s) => s.cards },
-    { id: "mult", name: "Production × (Vital Articles)", log: false, fixed: true, read: (s) => s.mult, fmt: (v) => `×${v.toFixed(2)}` },
+    { id: "cards", name: "Reconstructions bought", log: false, fixed: true, max: rules.wisdomCards.length, read: (s) => s.cards },
+    ...(rules.geneses.enabled
+      ? [{ id: "record", name: "Geneses record (years)", log: true, read: (s) => s.record }]
+      : []),
+    { id: "mult", name: "Yield × speed (Epiphanies)", log: true, read: (s) => s.mult, fmt: (v) => `×${compact(v)}` },
   ];
 }
 
@@ -249,10 +269,7 @@ function drawChart(fig) {
     ticks = [];
     for (let e = Math.log10(lo); e <= Math.log10(hi) + 1e-9; e += every) ticks.push(10 ** e);
   } else {
-    if (panel.id === "mult") {
-      lo = 1;
-      hi = Math.max(hi, 1.1);
-    }
+
     y = (v) => H - PAD.b - ((v - lo) / (hi - lo || 1)) * (H - PAD.t - PAD.b);
     ticks = [lo, lo + (hi - lo) / 2, hi];
   }
@@ -303,8 +320,9 @@ function drawStrip() {
     for (const e of run.events) {
       const x = xOf(e.t, W).toFixed(1);
       if (e.kind === "card") out.push(`<line x1="${x}" x2="${x}" y1="${yc - 6}" y2="${yc + 6}" stroke="var(--p-${p.id})" stroke-width="1.5"><title>${esc(`Card ${e.index}: ${e.label} at ${fmtH(e.t)}`)}</title></line>`);
-      if (e.kind === "vital") out.push(`<path d="M${x},${yc - 7}l6,7l-6,7l-6,-7z" fill="var(--p-${p.id})" stroke="var(--bg)" stroke-width="1.5"><title>${esc(`${e.label} at ${fmtH(e.t)}`)}</title></path>`);
-      if (e.kind === "effortMax") out.push(`<text x="${x}" y="${yc - 9}" text-anchor="middle" font-size="12" fill="var(--ink)">★<title>${esc(`${e.label} at ${fmtH(e.t)}`)}</title></text>`);
+      if (e.kind === "civ") out.push(`<circle cx="${x}" cy="${yc + 7}" r="2" fill="var(--mute)"><title>${esc(`${e.label} at ${fmtH(e.t)}`)}</title></circle>`);
+      if (e.kind === "epiphany") out.push(`<path d="M${x},${yc - 7}l6,7l-6,7l-6,-7z" fill="var(--p-${p.id})" stroke="var(--bg)" stroke-width="1.5"><title>${esc(`${e.label} at ${fmtH(e.t)}`)}</title></path>`);
+      if (e.kind === "expand") out.push(`<text x="${x}" y="${yc - 9}" text-anchor="middle" font-size="12" fill="var(--ink)">★<title>${esc(`${e.label} at ${fmtH(e.t)}`)}</title></text>`);
     }
   });
   const cx = xOf(cursor, W);
@@ -347,14 +365,15 @@ function renderNow() {
   $("now").innerHTML = `<caption>At ${fmtH(cursor)} of play</caption>
 <tr><th></th>${rows.map(({ p }) => `<th class="n"><span class="dot" style="background:var(--p-${p.id})"></span>${esc(p.name)}</th>`).join("")}</tr>
 ${line("Status", ({ s, done }) => (done ? "Finished" : s.mode === "active" ? "Playing" : s.mode === "away" ? "AFK" : "–"))}
-${line("Wisdom cards", ({ s }) => `${s.cards}/${r.wisdomCards.length}`)}
-${line("Vital Articles", ({ s }) => `${s.vitals}/${r.vital.count}<br><small>×${s.mult.toFixed(2)}</small>`)}
+${line("Reconstructions", ({ s }) => `${s.cards}/${r.wisdomCards.length}`)}
+${r.geneses.enabled ? line("Civilizations / record", ({ s }) => `${s.civs} / ${compact(s.record)}<small> yrs</small>`) : ""}
+${r.epiphany.count > 0 ? line("Epiphanies", ({ s }) => `${s.epiphanies}/${r.epiphany.count}<br><small>×${compact(s.mult)}</small>`) : ""}
 ${line("Wisdom held", ({ s }) => compact(s.wisdom))}
 ${line("Knowledge", ({ s }) => compact(s.knowledge) + rate(s.rates.knowledge))}
-${line("Effort", ({ s }) => `${compact(s.effort)}<small>/${compact(s.effortMax)}</small>` + rate(s.rates.effort))}
+${line("Reasoning", ({ s }) => `${compact(s.reasoning)}<small>/${compact(s.reasoningMax)}</small>` + rate(s.rates.reasoning))}
 ${r.currencies.map((c) => line(c.name, ({ s }) => `${compact(s.cur[c.id])}<small> L${s.levels[c.id]}</small>` + rate(s.rates[c.id]))).join("")}
 ${line("Autos / rooms", ({ s }) => `${s.autos} / ${s.rooms}`)}
-${line("Max / Gain upgrades", ({ s }) => `${s.effortMaxBought} / ${s.effortGainBought}`)}
+${line("Expands / Auto Thinkers", ({ s }) => `${s.expandsBought} / ${s.thinkersBought}`)}
 ${line("Calendar day", ({ s }) => `${(s.clock / 86400 + 1).toFixed(1)}`)}`;
   for (const p of panels(r)) {
     const el = $(`v-${p.id}`);
@@ -399,15 +418,15 @@ function renderFindings() {
     .join("")}`;
   const log = analysis.summaries.regular.cardLog;
   const most = Math.max(1, ...log.map((c) => c.heldBack));
-  const curName = (id) => (id === "effort" ? "Effort" : rules.currencies.find((c) => c.id === id)?.name ?? "–");
+  const curName = (id) => (id === "reasoning" ? "Reasoning" : rules.currencies.find((c) => c.id === id)?.name ?? "–");
   $("cards").innerHTML = `<tr><th class="n">#</th><th>Card</th><th class="n">Bought</th><th>Last met</th><th>Held back</th></tr>${log
     .map(
-      (c) => `<tr><td class="n">${c.index}</td><td>${esc(c.skill)}</td><td class="n">${fmtH(c.t)}</td><td>${esc(curName(c.binding))}${c.blockedByMax > 0 ? " <small>(over max)</small>" : ""}</td><td style="white-space:nowrap"><span class="bar" style="width:${Math.round((c.heldBack / most) * 90)}px;background:var(--p-regular)"></span>${fmtH(c.heldBack)}</td></tr>`,
+      (c) => `<tr><td class="n">${c.index}</td><td>${esc(c.skill)}</td><td class="n">${fmtH(c.t)}</td><td>${esc(curName(c.binding))}${c.blockedByMax > 0 ? " <small>(over capacity)</small>" : ""}</td><td style="white-space:nowrap"><span class="bar" style="width:${Math.round((c.heldBack / most) * 90)}px;background:var(--p-regular)"></span>${fmtH(c.heldBack)}</td></tr>`,
     )
     .join("")}`;
   $("profiles").innerHTML = `<div class="profiles">${PROFILES.map((p) => {
     const s = analysis.summaries[p.id];
-    return `<div><b><span class="dot" style="background:var(--p-${p.id})"></span>${esc(p.name)}</b><p>${esc(p.about)}</p><p class="note">${s.sessions} sessions over ${s.calendarDays.toFixed(1)} days · ${s.questsDone} quests found, ${s.questsMissed} missed</p></div>`;
+    return `<div><b><span class="dot" style="background:var(--p-${p.id})"></span>${esc(p.name)}</b><p>${esc(p.about)}</p><p class="note">${s.sessions} sessions over ${s.calendarDays.toFixed(1)} days · ${s.questsDone} quests found, ${s.questsMissed} missed · ${Math.round(s.cardKnowledgeShare * 100)}% of Knowledge from Reconstructions${rules.geneses.enabled ? ` · civilizations last ${Math.round(s.civYearsMedian ?? 0)} years (median), record ${Math.round(s.recordAtEnd).toLocaleString("en")} · ${Math.round(s.catastropheSkillShare * 100)}% of catastrophes paid in skills` : ""}</p></div>`;
   }).join("")}</div>`;
 }
 

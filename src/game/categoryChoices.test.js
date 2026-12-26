@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import topicCatalog from "../../topic-catalog.json";
 import {
-  ALL_DIFFERENT_CHANCE,
   CATEGORY_START_ARTICLES,
   categoryCurrency,
   rollCategoryChoices,
@@ -55,24 +54,86 @@ describe("category choices", () => {
     }
   });
 
-  it("mixes currencies: usually all different, otherwise two and one", () => {
+  it("offers three different currencies while three have locked categories", () => {
     let seed = 1;
     const random = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
-    const runs = 4000;
-    let allDifferent = 0;
-    for (let n = 0; n < runs; n += 1) {
-      const choices = rollCategoryChoices(new Set(), { random });
-      expect(new Set(choices.map((choice) => choice.category)).size).toBe(3);
-      const currencies = new Set(
-        choices.map((choice) => categoryCurrency(choice.category).id),
-      );
-      expect(currencies.size).toBeGreaterThan(1);
-      if (currencies.size === 3) allDifferent += 1;
+    // Every Culture category but Music unlocked: Culture still has one left.
+    const allButMusic = new Set(
+      topicCatalog.topics
+        .map((topic) => topic.id)
+        .filter((id) => categoryCurrency(id)?.id === "culture" && id !== "music"),
+    );
+    for (const unlocked of [new Set(), new Set(["films"]), allButMusic]) {
+      for (let n = 0; n < 500; n += 1) {
+        const choices = rollCategoryChoices(unlocked, { random });
+        expect(new Set(choices.map((choice) => choice.category)).size).toBe(3);
+        const currencies = new Set(
+          choices.map((choice) => categoryCurrency(choice.category).id),
+        );
+        expect(currencies.size).toBe(3);
+      }
     }
-    expect(allDifferent / runs).toBeCloseTo(ALL_DIFFERENT_CHANCE, 1);
+  });
+
+  it("offers three different currencies even when another room offers some", () => {
+    // STEM and Geography categories are all offered by another room.
+    const exclude = new Set(
+      topicCatalog.topics
+        .map((topic) => topic.id)
+        .filter((id) => ["stem", "geography"].includes(categoryCurrency(id)?.id)),
+    );
+    const choices = rollCategoryChoices(new Set(["films", "physics", "east-asia", "history"]), {
+      exclude,
+    });
+    const currencies = new Set(
+      choices.map((choice) => categoryCurrency(choice.category).id),
+    );
+    expect(currencies.size).toBe(3);
+  });
+
+  it("always offers the currencies the player has no category of", () => {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    const currenciesOf = (choices) =>
+      new Set(choices.map((choice) => categoryCurrency(choice.category).id));
+    for (let n = 0; n < 500; n += 1) {
+      // Culture owned: Geography, H&S and STEM are all offered.
+      expect(
+        [...currenciesOf(rollCategoryChoices(new Set(["general", "films"]), { random }))].sort(),
+      ).toEqual(["geography", "history", "stem"]);
+      // Culture and STEM owned: Geography and H&S are both offered.
+      const two = currenciesOf(
+        rollCategoryChoices(new Set(["films", "physics"]), { random }),
+      );
+      expect(two.has("geography") && two.has("history")).toBe(true);
+      // Only H&S missing.
+      expect(
+        currenciesOf(
+          rollCategoryChoices(new Set(["films", "physics", "east-asia"]), {
+            random,
+          }),
+        ).has("history"),
+      ).toBe(true);
+    }
+  });
+
+  it("offers a missing currency even when another room offers its categories", () => {
+    const unlocked = new Set(["films", "physics", "east-asia"]);
+    const historyIds = topicCatalog.topics
+      .map((topic) => topic.id)
+      .filter((id) => categoryCurrency(id)?.id === "history");
+    const choices = rollCategoryChoices(unlocked, {
+      exclude: new Set(historyIds),
+    });
+    expect(
+      choices.some((choice) => categoryCurrency(choice.category).id === "history"),
+    ).toBe(true);
   });
 
   it("falls back to the other mix when the rolled one can't be made", () => {

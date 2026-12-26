@@ -5,7 +5,7 @@ import {
   ARTICLES_PER_CURRENCY,
   categoryCurrency,
 } from "./game/categoryChoices.js";
-import { categoryLevel } from "./game/categoryLevels.js";
+import { categoryOutput } from "./game/categoryLevels.js";
 import { formatTopic } from "./util.js";
 
 const LABEL_BY_ID = new Map(
@@ -49,7 +49,7 @@ function RoomCategoryPicker({ room, purchasedItems, onPick }) {
         aria-modal="true"
         aria-labelledby="room-picker-title"
       >
-        <h2 id="room-picker-title">Pick a category to unlock</h2>
+        <h2 id="room-picker-title">Pick a room to unlock</h2>
         <div className="room-picker-options">
           {room.choices.map(({ category, title }) => {
             const currency = categoryCurrency(category);
@@ -63,7 +63,7 @@ function RoomCategoryPicker({ room, purchasedItems, onPick }) {
               >
                 <span className="room-picker-name">
                   <LockIcon />
-                  {LABEL_BY_ID.get(category) ?? category}
+                  {LABEL_BY_ID.get(category) ?? category} room
                 </span>
                 <span className="room-picker-detail">
                   Starting article: <em>{formatTopic(title)}</em>
@@ -73,7 +73,7 @@ function RoomCategoryPicker({ room, purchasedItems, onPick }) {
                     className="room-picker-currency"
                     style={{ background: currency.color }}
                   >
-                    +{categoryLevel(currency.id, purchasedItems)} {currency.name} every {ARTICLES_PER_CURRENCY} articles
+                    +{categoryOutput(currency.id, purchasedItems)} {currency.name} every {ARTICLES_PER_CURRENCY} articles
                   </span>
                 )}
               </button>

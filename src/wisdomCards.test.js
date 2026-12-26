@@ -5,14 +5,17 @@ import {
   WISDOM_CARDS,
   canAffordCurrencies,
   nextWisdomCards,
+  cardVerbs,
+  timelineName,
 } from "./wisdomCards.js";
+import { cardEra, ERAS } from "./game/civilization.js";
 
 const currencyIds = new Set(CURRENCIES.map(({ id }) => id));
 
 describe("Wisdom shop entries", () => {
-  it("has 50 distinct entries priced only in category currencies", () => {
-    expect(WISDOM_CARDS).toHaveLength(50);
-    expect(new Set(WISDOM_CARDS.map((card) => card.id)).size).toBe(50);
+  it("has 30 distinct entries priced only in category currencies", () => {
+    expect(WISDOM_CARDS).toHaveLength(30);
+    expect(new Set(WISDOM_CARDS.map((card) => card.id)).size).toBe(30);
     for (const card of WISDOM_CARDS) {
       const entries = Object.entries(card.cost);
       expect(entries.length).toBeGreaterThan(0);
@@ -20,6 +23,14 @@ describe("Wisdom shop entries", () => {
         expect(currencyIds.has(currency)).toBe(true);
         expect(Number.isInteger(amount) && amount > 0).toBe(true);
       }
+    }
+  });
+
+  it("lists entries in chronological order, cheapest first", () => {
+    const total = (card) => Object.values(card.cost).reduce((a, b) => a + b, 0);
+    for (let i = 1; i < WISDOM_CARDS.length; i += 1) {
+      expect(WISDOM_CARDS[i].year).toBeGreaterThanOrEqual(WISDOM_CARDS[i - 1].year);
+      expect(total(WISDOM_CARDS[i])).toBeGreaterThan(total(WISDOM_CARDS[i - 1]));
     }
   });
 
@@ -35,11 +46,21 @@ describe("Wisdom shop entries", () => {
     expect(nextWisdomCards(allBought)).toEqual([]);
   });
 
-  it("raises the Effort cost with every entry", () => {
-    const costs = WISDOM_CARDS.map((card) => card.effort);
-    expect(costs[0]).toBe(500);
-    for (let i = 1; i < costs.length; i += 1) {
+  it("asks no Reasoning for the first two, then raises it with every entry", () => {
+    const costs = WISDOM_CARDS.map((card) => card.reasoning);
+    expect(costs.slice(0, 3)).toEqual([0, 0, 50]);
+    expect(costs[costs.length - 1]).toBe(30_000);
+    for (let i = 3; i < costs.length; i += 1) {
       expect(costs[i]).toBeGreaterThan(costs[i - 1]);
+    }
+  });
+
+  it("grants a Knowledge reward that never falls", () => {
+    const rewards = WISDOM_CARDS.map((card) => card.knowledge);
+    expect(rewards[0]).toBe(1000);
+    expect(rewards[rewards.length - 1]).toBe(200_000);
+    for (let i = 1; i < rewards.length; i += 1) {
+      expect(rewards[i]).toBeGreaterThanOrEqual(rewards[i - 1]);
     }
   });
 
@@ -47,9 +68,29 @@ describe("Wisdom shop entries", () => {
     expect(WISDOM_CARDS.find((card) => card.skill === "The Wheel").article).toBe(
       "Wheel",
     );
-    expect(WISDOM_CARDS.find((card) => card.skill === "Cinema").article).toBe(
-      "Film",
+    expect(WISDOM_CARDS.find((card) => card.skill === "Space Travel").article).toBe(
+      "Spaceflight",
     );
+  });
+
+  it("names the timeline Extrapolations once the Modern Era's last entry is bought", () => {
+    const index = WISDOM_CARDS.findIndex((card) => card.skill === "Space Travel");
+    const modern = ERAS.findIndex((era) => era.id === "modern");
+    expect(cardEra(index)).toBe(modern);
+    expect(cardEra(index + 1)).toBe(modern + 1);
+    const before = Object.fromEntries(
+      WISDOM_CARDS.slice(0, index).map((card) => [card.id, true]),
+    );
+    expect(timelineName({})).toBe("Reconstructions");
+    expect(timelineName(before)).toBe("Reconstructions");
+    expect(timelineName({ ...before, [WISDOM_CARDS[index].id]: true })).toBe("Extrapolations");
+  });
+
+  it("words the entries after the Modern Era as Extrapolations", () => {
+    const index = WISDOM_CARDS.findIndex((card) => card.skill === "Space Travel");
+    WISDOM_CARDS.forEach((card, i) => expect(card.future).toBe(i > index));
+    expect(cardVerbs(WISDOM_CARDS[index])).toEqual({ verb: "Reconstruct", done: "Reconstructed" });
+    expect(cardVerbs(WISDOM_CARDS[index + 1])).toEqual({ verb: "Extrapolate", done: "Extrapolated" });
   });
 
   it("checks every currency in a cost", () => {

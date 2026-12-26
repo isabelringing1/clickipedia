@@ -2,10 +2,10 @@
 // not decide, named here so it can be argued with. Times are in seconds of
 // the game being open unless they say minutes or hours.
 //
-// Clickipedia only runs while its tab is open (automation and Effort stop
+// Clickipedia only runs while its tab is open (automation and Reasoning stop
 // when it is hidden or closed), so a player's time is split three ways:
-//   active  at the screen: clicks links, does quests, buys things
-//   away    the tab is open but nobody is looking (AFK): Autos and Effort run,
+//   active  at the screen: clicks links, presses Think, does quests, buys things
+//   away    the tab is open but nobody is looking (AFK): Autos and Auto Thinkers run,
 //           nothing is bought and announced quests wait
 //   closed  between sessions: nothing happens at all
 // "Played time" is active + away: the time the game is open.
@@ -33,6 +33,9 @@ export const PROFILES = [
     // the next Wisdom cards; "first" buys the first thing it can afford.
     style: "plan",
     lookahead: 2,
+    // Wisdom cards ahead it weighs an Auto Thinker against (it pays back
+    // slowly, so a short lookahead would never buy one).
+    thinkerLookahead: 8,
     // Noise on its estimates (0: perfect within its lookahead).
     misjudge: 0.08,
     // Chance a check-in it also buys something on impulse.
@@ -66,6 +69,7 @@ export const PROFILES = [
     questSeconds: 120,
     style: "plan",
     lookahead: 1,
+    thinkerLookahead: 5,
     misjudge: 0.35,
     impulse: 0.15,
     rebalance: 0.25,

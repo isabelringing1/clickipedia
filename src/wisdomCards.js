@@ -1,119 +1,143 @@
-// Entries on the Reconstructions timeline that each grant Wisdom (more for
-// each later entry; see wisdomReward), paid for in category currencies.
-// Each is [skill, cost, flavor text]; the flavor text is the Wikipedia short
-// description of the skill's article. Currencies:
-//   culture    Bitcoins (Culture)
-//   geography  Globes (Geography)
-//   history    Coins (History and Society)
-//   stem       Cells (STEM)
+// Entries on the Reconstructions timeline, paid for in category currencies
+// and Reasoning. Each grants Knowledge (see knowledgeReward), and owning one
+// lets a civilization on the Geneses tab pass its event (see
+// civilization.js); Wisdom comes from those civilizations, not from the
+// entries.
+// Each is [skill, year, cost, flavor text]; the year is when it arrived
+// (negative for BCE; a guess for the future ones), and the flavor text is
+// the Wikipedia short description of the skill's article. Currencies (see
+// game/currencies.js):
+//   culture    Culture
+//   geography  Geography
+//   history    H&S (History and Society)
+//   stem       STEM
 //
-// They are in chronological order, from Fire to the present day, and are
+// They are in chronological order, from Fire to Interstellar Travel, three to
+// each era of the Geneses tab (see cardEra in civilization.js), and are
 // bought in that order: only the first not yet bought can be bought. Keep the
-// list roughly cheapest first. Renaming an entry is safe; changing
-// its id forgets whether a save already bought it.
+// list cheapest first. Renaming an entry is safe; changing its id forgets
+// whether a save already bought it.
+//
+// Each entry's currency prices total about 17 × 1.5^(index − 2) (about
+// 960,000 for the last), except the first two, cheaper so the first
+// Reconstructions come quickly (3 for Fire, 8 for Oral tradition), rounded
+// to two significant figures: Epiphanies speed up every Auto
+// and category levels multiply it too, so prices climb steeply to stay a
+// decision. They stop short of what a player earns in all: every category's
+// rooms run dry in the end (see vitalArticles.js), so the whole list costs
+// about two thirds of a regular player's lifetime currency, leaving the rest
+// for Geneses skills.
+//
+// Each entry asks for one or two currencies, following its theme; only three
+// (The Printing Press, Space Travel, Interstellar Travel) ask for three, and
+// none for all four. Asking for fewer currencies piles more onto each, which
+// is why the curve above sits a little lower than an even four-way split
+// would need. Together, the entries up to any point ask for the currencies
+// in about the shares rooms earn them.
+// Through the Classical Era that is about even: rooms are offered a
+// currency at a time, so every currency grows alike. From the Modern Era on,
+// when the last entries ask for most of the game's currency and categories
+// run dry, it follows how many articles each currency has left to open:
+// about 36% Culture, 26% Geography, 24% STEM and 14% H&S. Culture and
+// Geography have over 20 categories each; STEM has 12 and H&S 7, with the
+// fewest articles, so their rooms run dry first. The journey model
+// (tools/journey) is where these curves are tuned.
 
 export const WISDOM_CARDS_SHOWN = 2;
 
-// Wisdom granted by the entry at `index`: WISDOM_REWARD_START, growing
-// ×1.3 every five entries, the same ×1.3 as each Vital Article's price
-// (game/vitalArticles.js), so one comes within reach about every five
-// entries. 2 for the first entries, 26 for the last; 473 in all.
-export const WISDOM_REWARD_START = 2;
-const WISDOM_REWARD_GROWTH = 1.3 ** (1 / 5);
+// Knowledge granted by the entry at `index`: a boost toward the next
+// Knowledge purchase (an Auto, a room, a Reasoning upgrade) without buying it
+// outright. Starts at KNOWLEDGE_REWARD_START and grows ×KNOWLEDGE_REWARD_GROWTH
+// an entry: 1,000 for Fire, 200,000 for the last. Rounded to two significant
+// figures.
+export const KNOWLEDGE_REWARD_START = 1000;
+export const KNOWLEDGE_REWARD_GROWTH = 1.2;
 
-export function wisdomReward(index) {
-  return Math.max(1, Math.round(WISDOM_REWARD_START * WISDOM_REWARD_GROWTH ** index));
+export function knowledgeReward(index) {
+  return twoFigures(KNOWLEDGE_REWARD_START * KNOWLEDGE_REWARD_GROWTH ** index);
+}
+
+function twoFigures(raw) {
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 1);
+  return Math.round(raw / unit) * unit;
 }
 
 const ENTRIES = [
-  ["Fire", { history: 5 }, "Rapid and hot oxidation of a material."],
-  ["Oral tradition", { culture: 5, history: 2 }, "Culture preserved through speech and song."],
-  ["Units of Measurement", { stem: 7 }, "Quantity standard."],
-  ["Counting", { stem: 9 }, "Finding the number of elements of a finite set."],
-  ["Cave Painting", { culture: 6, history: 4 }, "Paintings, often prehistoric, on cave walls and ceilings."],
-  ["Agriculture", { geography: 6, stem: 6 }, "Cultivation of plants and animals to produce foods, fibers, fuels, and raw materials."],
-  ["The Wheel", { stem: 9, history: 6 }, "Circular component rotating on an axle."],
-  ["Pottery", { culture: 11, stem: 7 }, "Craft of making objects from clay."],
-  ["Sign Language", { culture: 15, history: 7 }, "Language that uses manual communication and body language to convey meaning."],
-  ["Writing", { history: 16, culture: 12 }, "Persistent representation of language."],
-  ["Astronomy", { stem: 25, geography: 9 }, "Scientific study of celestial objects."],
-  ["Sailing", { geography: 30, stem: 11 }, "Propulsion of a vehicle by wind power."],
-  ["Money", { history: 35, culture: 12 }, "Object or record accepted as payment."],
-  ["Cartography", { geography: 45, stem: 13 }, "Study and practice of making maps."],
-  ["Philosophy", { culture: 40, history: 30 }, "Study of general and fundamental questions."],
-  ["Geometry", { stem: 75, history: 9 }, "Branch of mathematics."],
-  ["Democracy", { history: 85, culture: 18 }, "Government system where political power lies with the people."],
-  ["Medicine", { stem: 90, history: 35 }, "Diagnosis, treatment, and prevention of illness."],
-  ["Theater", { culture: 120, history: 25 }, "Collaborative form of performing art."],
-  ["The Calendar", { stem: 90, history: 60, geography: 30 }, "System for organizing days."],
-  ["The Silk Road", { geography: 120, history: 65, culture: 25 }, "Historical network of Eurasian trade routes."],
-  ["Algebra", { stem: 220, history: 35 }, "Branch of mathematics."],
-  ["Libraries", { culture: 160, history: 160 }, "Collection of books, materials and media."],
-  ["The Printing Press", { history: 170, stem: 130, culture: 85 }, "Device to apply ink under pressure."],
-  ["Circumnavigation", { geography: 330, history: 120 }, "Complete navigation around the Earth."],
-  ["The Telescope", { stem: 450, geography: 95 }, "Instrument that makes distant objects appear magnified."],
-  ["Gravity", { stem: 660 }, "Attraction of masses and energy."],
-  ["Opera", { culture: 640, history: 160 }, "Art form combining sung text and musical score in a theatrical setting."],
-  ["Space Travel", { stem: 800, history: 160 }, "Flight into or through outer space."],
-  ["Vaccination", { stem: 870, history: 290 }, "Administration of a vaccine to protect against disease."],
-  ["Evolution", { stem: 1100, geography: 320 }, "Change in the heritable characteristics of populations."],
-  ["The Encyclopedia", { culture: 420, history: 420, stem: 420, geography: 420 }, "Type of reference work."],
-  ["The Steam Engine", { stem: 1300, history: 790 }, "Engine that uses steam to perform mechanical work."],
-  ["Photography", { culture: 1400, stem: 1000 }, "Art and practice of creating images by recording light."],
-  ["Abolition", { history: 2400, culture: 600 }, "Movement to end slavery."],
-  ["Electricity", { stem: 3600 }, "Phenomena related to electric charge."],
-  ["The Telephone", { stem: 2700, culture: 1100, geography: 540 }, "Telecommunications device."],
-  ["Flight", { stem: 3700, geography: 1500 }, "Movement of an object through air."],
-  ["Jazz", { culture: 5200, history: 1100 }, "Music genre."],
-  ["Polar Exploration", { geography: 6400, stem: 1200 }, "Scientific exploration and research of Arctic and/or Antarctic regions."],
-  ["Relativity", { stem: 9200 }, "Two interrelated physics theories by Albert Einstein."],
-  ["Cinema", { culture: 8900, stem: 2200 }, "Visual art consisting of moving images."],
-  ["Antibiotics", { stem: 11000, history: 2400 }, "Antimicrobial substance active against bacteria."],
-  ["Human Rights", { history: 11000, culture: 3200, geography: 2200 }, "Fundamental rights belonging to all humans."],
-  ["Computing", { stem: 17000, culture: 2200 }, "Activity involving calculations or computing machinery."],
-  ["Plate Tectonics", { geography: 16000, stem: 7900 }, "Movement of Earth's lithosphere."],
-  ["DNA Sequencing", { stem: 25000, history: 3200 }, "Process of determining the nucleic acid sequence."],
-  ["The Internet", { stem: 21000, culture: 9000, geography: 4500 }, "Global system of connected computer networks."],
-  ["The Moon Landing", { stem: 28000, geography: 6500, history: 6500 }, "Arrival of a spacecraft on the Moon's surface."],
-  ["Machine Translation", { culture: 23000, stem: 19000, geography: 7700 }, "Computerized translation between natural languages."],
+  // Prehistory
+  ["Fire", -1_000_000, { history: 3 }, "Rapid and hot oxidation of a material."],
+  ["Oral tradition", -50_000, { culture: 6, history: 2 }, "Culture preserved through speech and song."],
+  ["Counting", -20_000, { stem: 20 }, "Finding the number of elements of a finite set."],
+  // Stone Age
+  ["Bow and Arrow", -10_000, { history: 14, culture: 11 }, "Ranged weapon system."],
+  ["Agriculture", -9500, { geography: 27, stem: 12 }, "Cultivation of plants and animals to produce foods, fibers, fuels, and raw materials."],
+  ["The Wheel", -3500, { stem: 35, culture: 23 }, "Circular component rotating on an axle."],
+  // Bronze Age
+  ["Writing", -3400, { culture: 52, history: 34 }, "Persistent representation of language."],
+  ["Money", -2150, { history: 84, culture: 45 }, "Object or record accepted as payment."],
+  ["Astronomy", -1200, { geography: 94, stem: 94 }, "Scientific study of celestial objects."],
+  // Classical Era
+  ["Democracy", -508, { history: 200, culture: 100 }, "Government system where political power lies with the people."],
+  ["Geometry", -300, { geography: 220, culture: 210 }, "Branch of mathematics."],
+  ["Libraries", -285, { culture: 330, history: 320 }, "Collection of books, materials and media."],
+  // Middle Ages
+  ["Algebra", 820, { stem: 780, history: 200 }, "Branch of mathematics."],
+  ["Medicine", 1025, { stem: 1000, history: 450 }, "Diagnosis, treatment, and prevention of illness."],
+  ["The Printing Press", 1440, { culture: 850, history: 660, geography: 700 }, "Device to apply ink under pressure."],
+  // Renaissance
+  ["Circumnavigation", 1522, { geography: 1700, history: 1600 }, "Complete navigation around the Earth."],
+  ["The Telescope", 1608, { stem: 2500, geography: 2500 }, "Instrument that makes distant objects appear magnified."],
+  ["Gravity", 1687, { stem: 3700, culture: 3700 }, "Attraction of masses and energy."],
+  // Industrial Age
+  ["The Steam Engine", 1712, { stem: 5600, history: 5500 }, "Engine that uses steam to perform mechanical work."],
+  ["Vaccination", 1796, { stem: 11_000, history: 5800 }, "Administration of a vaccine to protect against disease."],
+  ["Photography", 1826, { culture: 14_000, geography: 12_000 }, "Art and practice of creating images by recording light."],
+  // Modern Era
+  ["Relativity", 1905, { stem: 21_000, culture: 17_000 }, "Two interrelated physics theories by Albert Einstein."],
+  ["Computing", 1945, { culture: 46_000, history: 11_000 }, "Activity involving calculations or computing machinery."],
+  ["Space Travel", 1957, { geography: 43_000, stem: 30_000, history: 13_000 }, "Flight into or through outer space."],
+  // Transhumanist Age
+  ["Artificial General Intelligence", 2040, { culture: 71_000, history: 57_000 }, "Machine intelligence matching or surpassing a human's."],
+  ["Genetic Engineering", 2060, { stem: 94_000, culture: 99_000 }, "Manipulation of an organism's genome."],
+  ["Molecular Nanotechnology", 2080, { geography: 220_000, stem: 69_000 }, "Building structures atom by atom."],
+  // Interstellar Era
+  ["Cryonics", 2200, { culture: 220_000, history: 210_000 }, "Preservation of people at very low temperatures."],
+  ["Dyson Sphere", 2400, { culture: 360_000, stem: 290_000 }, "Hypothetical megastructure around a star."],
+  ["Interstellar Travel", 2600, { geography: 550_000, stem: 240_000, culture: 170_000 }, "Travel between stars or planetary systems."],
 ];
 
 // Wikipedia articles whose title differs from the skill's, for the card's
 // image on the Reconstructions timeline. Others use the skill minus "The".
 const ARTICLES = {
-  "Units of Measurement": "Unit of measurement",
-  "Cave Painting": "Cave painting",
-  "Sign Language": "Sign language",
-  Theater: "Theatre",
+  "Bow and Arrow": "Bow and arrow",
   Libraries: "Library",
   "The Printing Press": "Printing press",
-  "Space Travel": "Spaceflight",
-  Abolition: "Abolitionism",
   "The Steam Engine": "Steam engine",
-  "Polar Exploration": "Polar exploration",
   Relativity: "Theory of relativity",
-  Cinema: "Film",
-  Antibiotics: "Antibiotic",
-  "Human Rights": "Human rights",
-  "Plate Tectonics": "Plate tectonics",
-  "DNA Sequencing": "DNA sequencing",
-  "The Moon Landing": "Moon landing",
-  "Machine Translation": "Machine translation",
+  "Space Travel": "Spaceflight",
+  "Genetic Engineering": "Genetic engineering",
+  "Artificial General Intelligence": "Artificial general intelligence",
+  "Molecular Nanotechnology": "Molecular nanotechnology",
+  "Interstellar Travel": "Interstellar travel",
+  "Dyson Sphere": "Dyson sphere",
 };
 
-// Each entry also costs Effort, rising by
-// EFFORT_GROWTH per entry from EFFORT_FIRST_COST and
-// rounded to two significant figures: 500 for Fire up to 1,100,000 for the
-// last.
-// Later costs pass the starting Effort maximum (1,000) on purpose;
-// upgrades are to raise it.
-const EFFORT_FIRST_COST = 500;
-const EFFORT_GROWTH = 1.17;
+// Each entry from the third on also costs Reasoning, which stays hidden until
+// the player has reconstructed REASONING_FREE_CARDS entries (see
+// reasoningUnlocked in App.jsx). The first ones ask little
+// (EARLY_REASONING_COSTS) and climb to the curve: from the fifth on,
+// REASONING_FIRST_COST × REASONING_GROWTH^index, two significant figures, up
+// to about 30,000 for the last. Expands multiply the capacity to keep up
+// (see reasoning.js), and Epiphanies speed Auto Thinkers up +50% each, so
+// the curve is gentle enough that Reasoning holds back few of the last
+// entries (see the journey model, tools/journey).
+export const REASONING_FREE_CARDS = 2;
+export const EARLY_REASONING_COSTS = [0, 0, 50, 130];
+export const REASONING_FIRST_COST = 150;
+export const REASONING_GROWTH = 1.2;
 
-export function effortCost(index) {
-  const raw = EFFORT_FIRST_COST * EFFORT_GROWTH ** index;
-  const unit = 10 ** Math.max(0, Math.floor(Math.log10(raw)) - 1);
-  return Math.round(raw / unit) * unit;
+export function reasoningCost(index) {
+  if (index < EARLY_REASONING_COSTS.length) return EARLY_REASONING_COSTS[index];
+  return twoFigures(REASONING_FIRST_COST * REASONING_GROWTH ** index);
 }
 
 const slug = (title) =>
@@ -122,17 +146,42 @@ const slug = (title) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-export const WISDOM_CARDS = ENTRIES.map(([skill, cost, desc], index) => ({
+// The last entry of the Modern Era: once it is bought the rest lie in the
+// future, and the timeline's tab is named Extrapolations instead of
+// Reconstructions (see timelineName).
+export const LAST_PRESENT_CARD = "Space Travel";
+
+// The index of the last entry of the Modern Era (see LAST_PRESENT_CARD);
+// those after it are Extrapolations.
+const LAST_PRESENT_INDEX = ENTRIES.findIndex(([skill]) => skill === LAST_PRESENT_CARD);
+
+export const WISDOM_CARDS = ENTRIES.map(([skill, year, cost, desc], index) => ({
   id: `wisdom-${slug(skill)}`,
   skill,
+  year,
+  // Past the present day: bought by extrapolating, not reconstructing.
+  future: index > LAST_PRESENT_INDEX,
   article: ARTICLES[skill] ?? skill.replace(/^The /, ""),
-  title: `${skill} (+${wisdomReward(index)} Wisdom)`,
+  title: skill,
   category: "wisdom",
   desc,
   cost,
-  effort: effortCost(index),
-  wisdom: wisdomReward(index),
+  reasoning: reasoningCost(index),
+  knowledge: knowledgeReward(index),
 }));
+
+// How an entry's buying is worded: Reconstruct / Reconstructed for the
+// past, Extrapolate / Extrapolated for the future.
+export function cardVerbs(card) {
+  return card?.future
+    ? { verb: "Extrapolate", done: "Extrapolated" }
+    : { verb: "Reconstruct", done: "Reconstructed" };
+}
+
+export function timelineName(purchasedItems = {}) {
+  const last = WISDOM_CARDS.find((card) => card.skill === LAST_PRESENT_CARD);
+  return last && purchasedItems[last.id] ? "Extrapolations" : "Reconstructions";
+}
 
 // The next entries not yet bought, in list order.
 export function nextWisdomCards(purchasedItems = {}, limit = WISDOM_CARDS_SHOWN) {

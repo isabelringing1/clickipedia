@@ -1,70 +1,13 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import HumanIcon from "./assets/vital-human.png";
-import LifeIcon from "./assets/vital-life.png";
-import HumanHistoryIcon from "./assets/vital-human-history.png";
-import MathematicsIcon from "./assets/vital-mathematics.png";
-import SocietyIcon from "./assets/vital-society.png";
-import EarthIcon from "./assets/vital-earth.png";
-import TechnologyIcon from "./assets/vital-technology.png";
-import PhilosophyIcon from "./assets/vital-philosophy.png";
-import CultureIcon from "./assets/vital-culture.png";
-import ScienceIcon from "./assets/vital-science.png";
+import { VITAL_ARTICLES } from "./vitalArticleList.js";
 import {
-  VITAL_BOOST_PER_ARTICLE,
-  productionMultiplier,
+  VITAL_ARTICLE_BOOST_TEXT,
   understoodCount,
   vitalArticleCost,
 } from "./game/vitalArticles.js";
 import { formatNumber } from "./format.js";
-
-const VITAL_ARTICLES = [
-  { label: "Human", color: "#ff4f5c", icon: HumanIcon, iconFillsNode: true },
-  {
-    label: "Human History",
-    color: "#ff6900",
-    icon: HumanHistoryIcon,
-    iconFillsNode: true,
-  },
-  {
-    label: "Philosophy",
-    color: "#aaa500",
-    icon: PhilosophyIcon,
-    iconFillsNode: true,
-  },
-  { label: "Life", color: "#00b800", icon: LifeIcon, iconFillsNode: true },
-  {
-    label: "Science",
-    color: "#09aa96",
-    icon: ScienceIcon,
-    iconFillsNode: true,
-  },
-  { label: "Earth", color: "#129bea", icon: EarthIcon, iconFillsNode: true },
-  {
-    label: "Technology",
-    color: "#7385f2",
-    icon: TechnologyIcon,
-    iconFillsNode: true,
-  },
-  {
-    label: "Culture",
-    color: "#ea5fea",
-    icon: CultureIcon,
-    iconFillsNode: true,
-  },
-  {
-    label: "Society",
-    color: "#ae6aeb",
-    icon: SocietyIcon,
-    iconFillsNode: true,
-  },
-  {
-    label: "Mathematics",
-    color: "#fc388c",
-    icon: MathematicsIcon,
-    iconFillsNode: true,
-  },
-];
+import { CostPart } from "./ShopCard.jsx";
 
 const CENTER = { x: 400, y: 330 };
 const RADIUS = 235;
@@ -98,10 +41,13 @@ function VitalArticleTooltip({ tooltip }) {
       {!tooltip.understood && (
         <>
           <div className="shop-card-cost shop-text">
-            Cost: {formatNumber(tooltip.cost)} Wisdom
+            Cost:{" "}
+            <CostPart resource="wisdom" amount={tooltip.cost}>
+              {formatNumber(tooltip.cost)} Wisdom
+            </CostPart>
           </div>
           <div className="shop-card-desc shop-text">
-            +{Math.round(VITAL_BOOST_PER_ARTICLE * 100)}% to all production
+            {VITAL_ARTICLE_BOOST_TEXT}
           </div>
         </>
       )}
@@ -147,10 +93,9 @@ function VitalArticleLink({ label, x, y }) {
 
 function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
   const [tooltip, setTooltip] = useState(null);
-  // Each one understood makes the next dearer, and every rate faster.
+  // Each one understood makes the next dearer, and multiplies Auto speed and Reasoning.
   const understood = understoodCount(understoodArticles);
   const cost = vitalArticleCost(understood);
-  const multiplier = productionMultiplier(understoodArticles);
   const showTooltip = (event, understood) => {
     if (understood) {
       setTooltip(null);
@@ -190,10 +135,15 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
             points={vertices.map(({ x, y }) => `${x},${y}`).join(" ")}
           />
           {vertices.map(({ label, color, icon, iconSize, x, y }) => (
+            // Until understood, an Epiphany is a gray circle named "???";
+            // once the next is affordable, hovering one shows its image in
+            // black and white.
             <g
               className={`vital-node${
-                understoodArticles[label] ? " understood" : ""
-              }${icon ? " has-icon" : ""}${wisdom >= cost ? " can-understand" : ""}`}
+                understoodArticles[label] ? " understood" : " hidden"
+              }${
+                icon ? " has-icon" : ""
+              }${wisdom >= cost ? " can-understand" : ""}`}
               key={label}
               style={{ "--vital-color": color }}
               onMouseEnter={(event) =>
@@ -212,7 +162,7 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
                 aria-label={
                   understoodArticles[label]
                     ? `${label} understood`
-                    : `Understand ${label} for ${cost} Wisdom`
+                    : `Understand an unknown Epiphany for ${cost} Wisdom`
                 }
                 aria-disabled={
                   !understoodArticles[label] && wisdom < cost
@@ -240,17 +190,12 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
                 <VitalArticleLink label={label} x={x} y={y} />
               ) : (
                 <text x={x} y={y + 53}>
-                  {label}
+                  ???
                 </text>
               )}
             </g>
           ))}
         </svg>
-        {understood > 0 && (
-          <p className="vital-articles-boost">
-            All production ×{formatNumber(multiplier, 2)}
-          </p>
-        )}
       </div>
       <VitalArticleTooltip tooltip={tooltip} />
     </>

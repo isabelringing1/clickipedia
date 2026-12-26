@@ -581,10 +581,15 @@ function FullArticle(props) {
     async function getContent() {
       const page = await fetchWikiPage(topic);
       setContent(page.html);
-      if (
-        await checkForQuestRef.current(page.categories, id, topic, ordinal)
-      ) {
-        setShowHighlight(true);
+      // "quest" flashes yellow, "event" flashes purple.
+      const hit = await checkForQuestRef.current(
+        page.categories,
+        id,
+        topic,
+        page.kingdom,
+      );
+      if (hit) {
+        setShowHighlight(hit);
       }
     }
     getContent();
@@ -901,7 +906,9 @@ function FullArticle(props) {
   if (isCurrent) {
     cn += " current";
   }
-  if (showHighlight) {
+  if (showHighlight === "event") {
+    cn += " event-highlight-flash";
+  } else if (showHighlight) {
     cn += " highlight";
   }
   if (!ready) {
