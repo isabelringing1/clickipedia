@@ -123,14 +123,22 @@ const zeroSkillWarning = (name) =>
 const LUCK_TITLE =
   "How likely a good harvest is against a poor one: at 100% they are even, below it poor harvests come more often";
 
+// Luck, with the Miracles left beside it once there are any.
 function LuckLine({ civ }) {
   const value = luck(civ);
   return (
-    <div
-      className={`genesis-luck${value < 1 ? " genesis-resource-empty" : ""}`}
-      title={LUCK_TITLE}
-    >
-      Luck {Math.round(value * 100)}%
+    <div className="genesis-luck">
+      <span
+        className={value < 1 ? "genesis-resource-empty" : undefined}
+        title={LUCK_TITLE}
+      >
+        Luck {Math.round(value * 100)}%
+      </span>
+      {civ.miracles > 0 && (
+        <span className="genesis-miracles">
+          Miracles {formatNumber(civ.miracles)}
+        </span>
+      )}
     </div>
   );
 }
@@ -429,6 +437,44 @@ function EventBox({ event, onAnswer }) {
       </figure>
     </div>
   );
+  const desc = (
+    <div className="genesis-result genesis-event-desc">
+      {/* A blank line in the description starts a new paragraph. */}
+      {String(event.desc)
+        .split("\n\n")
+        .map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
+        ))}
+    </div>
+  );
+  const buttons = (
+    <div
+      className={`genesis-event-buttons${
+        event.gifts ? " genesis-gift-buttons" : ""
+      }${event.reconstruction ? " genesis-reconstruction-buttons" : ""}`}
+    >
+      {event.buttons.map((button) => (
+        <button
+          key={button.key}
+          className={`topic-auto-buy think-button genesis-event-button${
+            button.tone ? ` genesis-event-button-${button.tone}` : ""
+          }`}
+          type="button"
+          disabled={button.disabled}
+          onClick={() => onAnswer(button.answer)}
+        >
+          <span className="genesis-event-button-label">
+            {labelParts(button.label)}
+          </span>
+          {button.detail && (
+            <span className="genesis-event-button-detail">
+              {button.detail}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div
       ref={boxRef}
@@ -446,42 +492,19 @@ function EventBox({ event, onAnswer }) {
           article; a strip goes under it. */}
       <div className="genesis-event-body">
         {side && figure}
-        <div className="genesis-result genesis-event-desc">
-          {/* A blank line in the description starts a new paragraph. */}
-          {String(event.desc)
-            .split("\n\n")
-            .map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-        </div>
+        {/* With an image beside it, the buttons stand under the
+            description, in its column, rather than under both. */}
+        {side ? (
+          <div className="genesis-event-main">
+            {desc}
+            {buttons}
+          </div>
+        ) : (
+          desc
+        )}
         {!side && figure}
       </div>
-      <div
-        className={`genesis-event-buttons${
-          event.gifts ? " genesis-gift-buttons" : ""
-        }${event.reconstruction ? " genesis-reconstruction-buttons" : ""}`}
-      >
-        {event.buttons.map((button) => (
-          <button
-            key={button.key}
-            className={`topic-auto-buy think-button genesis-event-button${
-              button.tone ? ` genesis-event-button-${button.tone}` : ""
-            }`}
-            type="button"
-            disabled={button.disabled}
-            onClick={() => onAnswer(button.answer)}
-          >
-            <span className="genesis-event-button-label">
-              {labelParts(button.label)}
-            </span>
-            {button.detail && (
-              <span className="genesis-event-button-detail">
-                {button.detail}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {!side && buttons}
     </div>
   );
 }
@@ -832,9 +855,6 @@ export default function Geneses({
                   </li>
                 );
               })}
-              {civ.miracles > 0 && (
-                <li>Miracles {formatNumber(civ.miracles)}</li>
-              )}
             </ul>
             <LuckLine civ={civ} />
             <RunProgress year={civ.year} record={run.record} />
@@ -933,7 +953,13 @@ export default function Geneses({
               Start Civilization
             </button>
             <p className="genesis-level">
-              <span>Best: {ERAS[level].name}</span>
+              {/* No best to show until a civilization reaches the Stone
+                  Age. */}
+              {level > 0 && (
+                <span className="genesis-level-best">
+                  Best: {ERAS[level].name}
+                </span>
+              )}
               <span className="genesis-level-detail">
                 Wisdom payout {times(wisdomPayout(level))}
               </span>

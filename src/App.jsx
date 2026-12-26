@@ -84,6 +84,7 @@ import {
 } from "./game/civilization.js";
 import {
   GENESIS_UPGRADE_KINDS,
+  masteryCost,
   nextGenesisUpgrade,
   skillBudget,
   startPopulation,
@@ -139,6 +140,9 @@ const MAX_POPUPS = 16;
 const RECONSTRUCTIONS_FLAG = "clickipedia.debug.reconstructions";
 // Completed Reconstructions needed before the Geneses tab appears.
 const GENESES_UNLOCK_RECONSTRUCTIONS = 5;
+// Ended civilizations that open the Epiphanies tab, if the player hasn't
+// yet held enough Wisdom for a Mastery.
+const EPIPHANIES_UNLOCK_CIVILIZATIONS = 5;
 // localStorage key of the debug Geneses speed, in years a second, which
 // overrides the eras' own (see yearsPerSecond).
 const GENESIS_SPEED_FLAG = "clickipedia.debug.genesisYearsPerSecond";
@@ -833,7 +837,9 @@ function Game({ session }) {
     (value) => typeof value === "boolean",
   );
   // Whether the Epiphanies tab has opened: once the player first holds
-  // enough Wisdom for a Vital Article. It stays open after spending it.
+  // enough Wisdom for their first Mastery, or once their fifth
+  // civilization has ended, whichever comes first (so spending all their
+  // Wisdom on Mastery can't keep it shut). It stays open from then on.
   const [epiphaniesUnlocked, setEpiphaniesUnlocked] = useGameField(
     session,
     checkpointer,
@@ -856,14 +862,25 @@ function Game({ session }) {
   useEffect(() => {
     if (epiphaniesUnlocked) return;
     const understood = understoodCount(understoodVitalArticles);
+    const endedCivilizations =
+      genesisCount - (session.game.genesisPending ? 1 : 0);
     if (
       understood > 0 ||
-      (understood < VITAL_ARTICLE_COUNT &&
-        wisdom >= vitalArticleCost(understood))
+      wisdom >= masteryCost(1) ||
+      endedCivilizations >= EPIPHANIES_UNLOCK_CIVILIZATIONS
     ) {
       setEpiphaniesUnlocked(true);
     }
-  }, [wisdom, understoodVitalArticles, epiphaniesUnlocked, setEpiphaniesUnlocked]);
+    // genesisHistory changes when a civilization ends.
+  }, [
+    session,
+    wisdom,
+    understoodVitalArticles,
+    genesisCount,
+    genesisHistory,
+    epiphaniesUnlocked,
+    setEpiphaniesUnlocked,
+  ]);
   const [doorUnlocked, , syncDoorUnlocked] = useGameField(
     session,
     checkpointer,

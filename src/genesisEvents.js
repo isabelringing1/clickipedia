@@ -177,7 +177,7 @@ const CATASTROPHE_TEXT = {
     byEra: [
       {
         eras: ["prehistory", "stone", "bronze"],
-        desc: "The city-state to the south wants control of the trade routes. Decades of rivalry have left your people thirsty for blood. This peace won’t last.",
+        desc: "The city-state to the south wants control of the trade routes. Decades of rivalry have left your people thirsty for blood.",
         labels: { diplomacy: "Reach an agreement", population: "Go to war" },
         // From the Sumer article.
         image: {
@@ -240,7 +240,7 @@ const CATASTROPHE_TEXT = {
     byEra: [
       {
         eras: ["prehistory", "stone", "bronze", "classical", "medieval", "renaissance"],
-        desc: "A fever moves from house to house. The sick grow swollen lumps in the morning and stop breathing by night.\n\nPeople smear blood above their doors and pray, but it doesn’t feel like anyone is listening.",
+        desc: "A fever moves from house to house. The sick grow swollen lumps in the morning and stop breathing by night.",
         // From the Plagues of Egypt article.
         image: {
           src: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg/250px-Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg",

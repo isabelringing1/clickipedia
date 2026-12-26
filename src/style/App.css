@@ -404,6 +404,11 @@ body {
   text-align: center;
 }
 
+/* Set apart from Luck by the same gap as the skills. */
+.genesis-miracles {
+  margin-left: 14px;
+}
+
 /* The run, divided by era: the best one in light gray, the one playing in
    darker gray over it. */
 .genesis-progress {
@@ -451,12 +456,18 @@ body {
   margin-left: 14px;
 }
 
-.genesis-reached {
-  font-weight: 700;
+/* The best era on its own centered line, above the payout and price. */
+.genesis-level-best {
+  display: block;
+  text-align: center;
 }
 
-.genesis-luck.genesis-resource-empty {
-  color: #d33;
+.genesis-level-best + .genesis-level-detail {
+  margin-left: 0;
+}
+
+.genesis-reached {
+  font-weight: 700;
 }
 
 .genesis-resource-empty {
@@ -532,6 +543,42 @@ body {
   flex: 1;
   min-width: 0;
   margin: 0;
+}
+
+/* With an image beside it, an event's description has its buttons under
+   it, in the column left of the image. The buttons' text wraps to fit
+   it. */
+/* The column runs the image's full height: the description at its top, the
+   buttons at its bottom, each as wide as the column. */
+.side-image .genesis-event-main {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.genesis-event-main .genesis-event-buttons,
+.genesis-event-main .genesis-event-buttons.genesis-reconstruction-buttons {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.genesis-event-main .genesis-event-desc {
+  flex: none;
+}
+
+/* The column's gap already sets the buttons apart from the text. */
+.genesis-event-box:not(.genesis-gift-event)
+  .genesis-event-main
+  .genesis-event-buttons {
+  margin-top: 0;
+}
+
+.genesis-event-main .genesis-event-buttons button {
+  white-space: normal;
 }
 
 .side-image .genesis-event-image {
