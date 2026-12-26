@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import PassagewayDoor from "./assets/passageway-door.png";
-import { formatNumber } from "./format.js";
+import Flower from "./assets/flower.png";
 
 // "20261001" -> "2026-10-01"
 function formatDumpDate(dumpDate) {
@@ -17,6 +17,7 @@ function Info(props) {
     exportSave,
     importSave,
     snapshot,
+    graphVersion,
     savesPersist,
   } = props;
   const fileInput = useRef(null);
@@ -39,12 +40,29 @@ function Info(props) {
   var infoHtml = (
     <div className="info-div">
       <div className="info-text">
-        Gain all knowledge.
+        Welcome to Clickipedia! Can you gain all knowledge?
+      </div>
+      <div className="info-text info-credit">
+        <span>
+          Made by{" "}
+          <a href="https://isabisabel.com" target="_blank" rel="noreferrer">
+            Isabel
+          </a>
+        </span>
+        <a
+          href="https://isabisabel.com"
+          target="_blank"
+          rel="noreferrer"
+          aria-hidden="true"
+          tabIndex={-1}
+        >
+          <img src={Flower} alt="" className="info-flower" />
+        </a>
       </div>
       <div className="info-text info-note">
-        Your game uses the links of English Wikipedia as of{" "}
-        {formatDumpDate(snapshot.dumpDate)} (
-        {formatNumber(snapshot.counts.articles)} articles).
+        Your game uses English Wikipedia as of{" "}
+        {formatDumpDate(snapshot.dumpDate)}
+        {graphVersion && ` (v${graphVersion})`}
       </div>
       {!savesPersist && (
         <div className="info-text info-note red">
@@ -70,7 +88,7 @@ function Info(props) {
           style={{ display: "none" }}
           onChange={onFileChosen}
         />
-        <button className="reset-button" onClick={reset}>
+        <button className="info-action reset-button" onClick={reset}>
           Reset Game
         </button>
       </div>

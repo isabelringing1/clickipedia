@@ -121,7 +121,7 @@ function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
                   ) : entry.kind === "level" ? (
                     <>&gt; Reached {entry.label}</>
                   ) : entry.kind === "learn" ? (
-                    <>&gt; Learned {entry.label}</>
+                    <>&gt; Reconstructed {entry.label}</>
                   ) : entry.kind === "understand" ? (
                     <>&gt; Understood {entry.label}</>
                   ) : entry.kind === "leave" ? (

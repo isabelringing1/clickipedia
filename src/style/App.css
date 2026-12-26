@@ -573,6 +573,7 @@ body {
 
 .think-button.topic-auto-buy.genesis-event-button {
   flex-direction: column;
+  text-align: center;
   gap: 5px;
   height: auto;
   padding: 10px 14px;
@@ -589,15 +590,13 @@ body {
 }
 
 /* A Reconstruction's choices: one above another, centered, each as wide
-   as its text, left-aligned and flatter than the other events' buttons. */
+   as its text and flatter than the other events' buttons. */
 .genesis-event-buttons.genesis-reconstruction-buttons {
   flex-direction: column;
   align-items: center;
 }
 
 .genesis-reconstruction-buttons .think-button.topic-auto-buy.genesis-event-button {
-  align-items: flex-start;
-  text-align: left;
   padding: 6px 14px;
 }
 
@@ -3235,17 +3234,29 @@ body {
   }
 }
 
-.reset-button {
+/* Shaped as Export and Import Save (.info-action), but red. */
+.info-action.reset-button {
   background-color: #ff8383;
-  border-radius: 0.4vh;
-  border: 2px solid rgb(246, 106, 106);
-  font-size: 1.7vh;
-  padding: 0.5vh;
-  color: black;
 }
 
-.reset-button:hover {
+.info-action.reset-button:hover {
   background-color: #d46868;
+}
+
+/* "Made by Isabel", with a flower after the name. */
+.info-credit {
+  display: flex;
+  align-items: center;
+}
+
+.info-credit a {
+  text-decoration: none;
+}
+
+.info-flower {
+  display: block;
+  height: 2.2vh;
+  padding-left: 0.3vh;
 }
 
 .info-note {

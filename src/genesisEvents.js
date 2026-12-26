@@ -319,10 +319,29 @@ export const ERA_CATASTROPHE_PREVIEWS = Object.entries(CATASTROPHE_TEXT).flatMap
     })),
 );
 
-// The Gifts' box: { title, desc }, on reaching the era `eraName`.
-export function giftEvent(eraName) {
+// The image of a new era's Gifts, by era id (see ERAS). An era missing
+// here shows none.
+const ERA_GIFT_IMAGES = {
+  // From the Stone Age article.
+  stone: {
+    src: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg/250px-Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg",
+    srcSet:
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg/500px-Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg 2x",
+    width: 250,
+    height: 368,
+    // Shown narrower than other side images, so the box stays short.
+    sideWidth: 140,
+    caption:
+      "Stone Age [hand axe](https://en.wikipedia.org/wiki/Hand_axe) engraved with human face found from [Kiuruvesi](https://en.wikipedia.org/wiki/Kiuruvesi), [Finland](https://en.wikipedia.org/wiki/Finland)",
+  },
+};
+
+// The Gifts' box: { title, desc, image }, on the civilization `civName`
+// reaching `era` (one of ERAS).
+export function giftEvent(era, civName) {
   return {
-    title: eraName,
-    desc: `Your people have entered the ${eraName}. Choose a Gift to carry with them.`,
+    title: era.name,
+    desc: `${civName} has entered the ${era.name}.\n\nChoose a gift:`,
+    image: ERA_GIFT_IMAGES[era.id] ?? null,
   };
 }

@@ -50,6 +50,7 @@ const MAX_YEARS_PER_TICK = 1000;
 
 // How wide an event image is shown beside the description: an article
 // thumbnail's default width.
+// An image's own sideWidth, if it has one, shows it narrower or wider.
 const SIDE_IMAGE_WIDTH = 220;
 // An image this many times wider than tall (a strip, like Counting's bone)
 // goes under the description instead.
@@ -234,7 +235,8 @@ function HoldButton({ onStep, disabled, children, ...props }) {
 // The waiting event of `civ` as the box shows it: { title, desc, image,
 // buttons: [{ key, label, detail, answer, disabled }], gifts } — gifts lays
 // the buttons out one above another, each with its detail under it.
-function eventView(civ, purchasedItems) {
+// `civName` is what the civilization is called.
+function eventView(civ, purchasedItems, civName) {
   const event = civ.pendingEvent;
   if (!event) return null;
   if (event.kind === "reconstruction") {
@@ -291,11 +293,11 @@ function eventView(civ, purchasedItems) {
         })),
     };
   }
-  const text = giftEvent(ERAS[event.era].name);
+  const text = giftEvent(ERAS[event.era], civName);
   return {
     title: text.title,
     desc: text.desc,
-    image: null,
+    image: text.image,
     gifts: true,
     buttons: event.choices.map((id) => {
       const gift = describeGift(civ, id);
@@ -404,7 +406,7 @@ function EventBox({ event, onAnswer }) {
   const image = event.image ?? null;
   const side = image !== null && image.width < image.height * STRIP_IMAGE_RATIO;
   const imageWidth = side
-    ? Math.min(image.width, SIDE_IMAGE_WIDTH)
+    ? Math.min(image.width, image.sideWidth ?? SIDE_IMAGE_WIDTH)
     : image?.width;
   const figure = image && (
     // Wikipedia's thumbnail markup, so it is styled as an article's
@@ -754,7 +756,7 @@ export default function Geneses({
   }
 
   if (run) {
-    const event = eventView(civ, purchasedItems);
+    const event = eventView(civ, purchasedItems, run.name);
     // The level this civilization leaves the player at, and whether it
     // reached a new era for the first time.
     const levelAfter = bestEra(Math.max(run.record, civ.year));

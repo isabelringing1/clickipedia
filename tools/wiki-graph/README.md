@@ -400,6 +400,12 @@ then start a new game (Reset Game, or a private window).
   breaks every save pinned to it. There is no delete command here on purpose.
 - **`latest.json` is the only mutable object**, and only `graph:promote`
   writes it.
+- **Every snapshot and topic revision players can reach has a version**
+  (`vX.Y.Z`, shown in the game's ? menu), recorded in
+  `src/wikiGraph/versions.js`: MAJOR for a new dump, MINOR for a new build
+  of the same dump, PATCH for a topic revision. `graph:promote` and
+  `graph:publish-topic-revision` refuse anything without one, so add it
+  first.
 - **Rolling back** is promoting the previous snapshot again:
   `npm run graph:promote -- --snapshot 20261001`. Games started in the
   meantime stay on the snapshot they started with.

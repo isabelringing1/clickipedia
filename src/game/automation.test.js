@@ -8,6 +8,7 @@ import {
   MAX_ELAPSED_MS,
   MAX_OPENS_PER_BATCH,
   MAX_TURN_MS,
+  RoomAutomationRunner,
   TURN_INTERVAL_MS,
   accrueCredit,
   articlesPerSecond,
@@ -336,5 +337,70 @@ describe("AutomationRunner", () => {
     expect(scheduled[1].cleared).toBe(true);
     await scheduled[1].callback();
     expect(scheduled.length).toBe(2);
+  });
+});
+
+describe("RoomAutomationRunner", () => {
+  // A room whose crawl opens whatever it is asked to, or, while `hold` is
+  // set, waits on it (as a room waiting on the graph does).
+  function fakeRoom(id, autos = 5) {
+    const room = { id, autos, automation: { credit: 0 } };
+    const crawler = {
+      hold: null,
+      next: 0,
+      async run(budget) {
+        if (this.hold) await this.hold;
+        const opened = [];
+        for (let i = 0; i < budget; i += 1) opened.push(this.next++);
+        return { opened, exhausted: false };
+      },
+    };
+    return { id, room, crawler };
+  }
+
+  function setupRooms(entries) {
+    const clock = { now: 0 };
+    const opened = {};
+    const runner = new RoomAutomationRunner({
+      getRooms: () => entries,
+      onOpened: (id, ordinals) => {
+        opened[id] = (opened[id] ?? 0) + ordinals.length;
+      },
+      now: () => clock.now,
+      pause: async () => {},
+    });
+    return { runner, clock, opened };
+  }
+
+  it("gives every room with Autos a turn each tick", async () => {
+    const rooms = [fakeRoom(1), fakeRoom(2), fakeRoom(3), fakeRoom(4, 0)];
+    const { runner, clock, opened } = setupRooms(rooms);
+    await runner.turn();
+    clock.now += 1000;
+    await runner.turn();
+    // 5 Autos open one article a second between them.
+    expect(opened).toEqual({ 1: 1, 2: 1, 3: 1 });
+  });
+
+  it("lets a room waiting on the graph hold up only itself", async () => {
+    const rooms = [fakeRoom(1), fakeRoom(2)];
+    const { runner, clock, opened } = setupRooms(rooms);
+    await runner.turn();
+    let release;
+    rooms[0].crawler.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    clock.now += 1000;
+    const slow = runner.turn();
+    // Room 2's turn ends; room 1's is still waiting.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    clock.now += 1000;
+    await runner.turn();
+    expect(opened).toEqual({ 2: 2 });
+
+    // Once its wait ends, the room opens what it earned.
+    release();
+    await slow;
+    expect(opened).toEqual({ 1: 1, 2: 2 });
   });
 });

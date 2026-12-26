@@ -62,6 +62,7 @@ import {
   genesesSkipPurchases,
   pickSkipCategory,
 } from "./game/skipToGeneses.js";
+import { graphVersion } from "./wikiGraph/versions.js";
 import {
   categoryLevel,
   categoryOutput,
@@ -283,7 +284,7 @@ function App() {
               </button>
               {store && (
                 <button
-                  className="reset-button"
+                  className="info-action reset-button"
                   onClick={async () => {
                     if (
                       window.confirm(
@@ -2268,6 +2269,10 @@ function Game({ session }) {
           exportSave={exportSave}
           importSave={importSave}
           snapshot={session.graph.manifest}
+          graphVersion={graphVersion(
+            session.graph.manifest.snapshotId,
+            session.graph.topicRevisionId,
+          )}
           savesPersist={session.store.persistent}
         />
         <RoomCategoryPicker

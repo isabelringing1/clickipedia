@@ -10,6 +10,7 @@ import { UsageError, checkSnapshotId, dataDir, runMain } from "./lib.mjs";
 import { verifyPublicSnapshot } from "./publicCheck.mjs";
 import { promoteSnapshot } from "./publishing.mjs";
 import { createWrangler } from "./wrangler.mjs";
+import { snapshotVersion } from "../../../src/wikiGraph/versions.js";
 
 async function main() {
   const { values } = parseArgs({
@@ -22,6 +23,11 @@ async function main() {
     throw new UsageError("Pass --snapshot <id> to say which snapshot to promote.");
   }
   checkSnapshotId(values.snapshot);
+  if (!snapshotVersion(values.snapshot)) {
+    throw new UsageError(
+      `Snapshot ${values.snapshot} has no version: add one to SNAPSHOT_VERSIONS in src/wikiGraph/versions.js first.`,
+    );
+  }
   const checkOptions = publicCheckOptions(values);
 
   const result = await promoteSnapshot({

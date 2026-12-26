@@ -12,6 +12,7 @@ import {
   runMain,
 } from "./lib.mjs";
 import { createWrangler } from "./wrangler.mjs";
+import { topicRevisionVersion } from "../../../src/wikiGraph/versions.js";
 
 async function filesUnder(root, dir = root, output = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -38,6 +39,11 @@ async function main() {
   }
   const snapshot = checkSnapshotId(values.snapshot);
   const revision = checkSnapshotId(values.revision);
+  if (!topicRevisionVersion(snapshot, revision)) {
+    throw new UsageError(
+      `Topic revision ${snapshot}/${revision} has no version: add one to TOPIC_REVISION_VERSIONS in src/wikiGraph/versions.js first.`,
+    );
+  }
   const publicDir = join(dataDir(values["data-dir"]), "public");
   const revisionDir = join(
     publicDir,

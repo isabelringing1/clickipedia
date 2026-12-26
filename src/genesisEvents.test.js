@@ -66,7 +66,11 @@ describe("genesisEvent", () => {
     }
     expect(catastropheEvent("war").title).toBe("War");
     expect(catastropheEvent("disaster").title).toBe("Natural Disaster");
-    expect(giftEvent("Stone Age").title).toBe("Stone Age");
+    const stone = giftEvent({ id: "stone", name: "Stone Age" }, "Atlantis");
+    expect(stone.title).toBe("Stone Age");
+    expect(stone.desc).toBe("Atlantis has entered the Stone Age.\n\nChoose a gift:");
+    expect(stone.image).not.toBeNull();
+    expect(giftEvent({ id: "bronze", name: "Bronze Age" }, "Atlantis").image).toBeNull();
   });
 
   it("words War by era, with its own buttons and image", () => {

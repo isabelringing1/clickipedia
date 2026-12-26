@@ -27,6 +27,9 @@ export const TIME_SLICE_MS = 8;
 // A turn works through its credit batch by batch for at most this long.
 // Whatever is left is carried to the next turn.
 export const MAX_TURN_MS = 5000;
+// A room's turn when every room runs together (RoomAutomationRunner): short,
+// so rooms catching up on a backlog at once still leave the page responsive.
+export const ROOM_TURN_MS = 250;
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30000;
 
@@ -83,8 +86,11 @@ export class AutomationRunner {
     now = () => performance.now(),
     timers = globalThis,
     pause = yieldToBrowser,
+    // How long one turn works through credit before carrying the rest over.
+    maxTurnMs = MAX_TURN_MS,
   }) {
     this.crawler = crawler;
+    this.maxTurnMs = maxTurnMs;
     this.automation = automation;
     this.getAutos = getAutos;
     this.getMultiplier = getMultiplier;
@@ -185,7 +191,7 @@ export class AutomationRunner {
           opened.push(ordinal);
         }
         const now = this.now();
-        if (more.done || automation.credit < 1 || now - startedAt >= MAX_TURN_MS) {
+        if (more.done || automation.credit < 1 || now - startedAt >= this.maxTurnMs) {
           break;
         }
         if (now - reportedAt >= TURN_INTERVAL_MS) {
@@ -235,9 +241,10 @@ export class AutomationRunner {
   }
 }
 
-// Runs every unlocked room from one timer. Rooms retain their own credit,
-// retry state and crawl position, while round-robin turns prevent a busy
-// room from starving the others or creating one timer per room.
+// Runs every unlocked room from one timer. Each tick starts a turn for every
+// room with Autos that is not still in its last one, so every category earns
+// steadily and a room waiting on the graph holds up only itself. Rooms keep
+// their own credit, retry state and crawl position.
 export class RoomAutomationRunner {
   constructor({
     getRooms,
@@ -258,8 +265,6 @@ export class RoomAutomationRunner {
     this.runners = new Map();
     this.timer = null;
     this.running = false;
-    this.busy = false;
-    this.cursor = 0;
   }
 
   runnerFor(entry) {
@@ -275,6 +280,7 @@ export class RoomAutomationRunner {
         now: this.now,
         timers: this.timers,
         pause: this.pause,
+        maxTurnMs: ROOM_TURN_MS,
       });
       runner.running = true;
       runner.lastTurnAt = this.now();
@@ -309,30 +315,27 @@ export class RoomAutomationRunner {
 
   schedule() {
     if (!this.running) return;
-    this.timer = this.timers.setTimeout(async () => {
+    this.timer = this.timers.setTimeout(() => {
       this.timer = null;
-      try {
-        await this.turn();
-      } catch (error) {
-        console.error("Room automation turn failed:", error);
-      }
+      this.turn();
       this.schedule();
     }, TURN_INTERVAL_MS);
   }
 
-  async turn() {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      const rooms = this.getRooms().filter((entry) => entry.room.autos > 0);
-      if (rooms.length === 0) return;
-      this.cursor %= rooms.length;
-      // One room turn per scheduler tick keeps work bounded and fair.
-      const entry = rooms[this.cursor];
-      this.cursor = (this.cursor + 1) % rooms.length;
-      await this.runnerFor(entry).turn();
-    } finally {
-      this.busy = false;
+  // Starts a turn for every room with Autos that is free. Resolves once the
+  // turns started here end; the timer does not wait for them.
+  turn() {
+    const turns = [];
+    for (const entry of this.getRooms()) {
+      if (entry.room.autos <= 0) continue;
+      const runner = this.runnerFor(entry);
+      if (runner.busy) continue;
+      turns.push(
+        runner.turn().catch((error) => {
+          console.error("Room automation turn failed:", error);
+        }),
+      );
     }
+    return Promise.all(turns);
   }
 }
