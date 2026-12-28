@@ -9,6 +9,7 @@
     "deploy": "gh-pages -d dist",
     "dev": "vite",
     "sequence-editor": "vite --open /clickipedia/sequence-editor.html",
+    "event-editor": "vite --open /clickipedia/event-editor.html",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",

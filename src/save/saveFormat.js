@@ -24,6 +24,7 @@ import {
   normalizeAutoRooms,
 } from "../game/autoRooms.js";
 import { reasoningMax } from "../game/reasoning.js";
+import { isValidTopicCounts } from "../game/topicCounts.js";
 import { isIdealRoles, rollIdealRoles } from "../game/lifespan.js";
 import {
   CIVILIZATION_NAME_LENGTH,
@@ -183,6 +184,9 @@ export function createSave({
       hasOpenedReconstructions: false,
       hasEarnedWisdom: false,
       doorUnlocked: false,
+      // Articles of each category opened anywhere (see topicCounts.js);
+      // null until counted.
+      topicCounts: null,
       // Whether Auto Thinker has been offered, the highest Expand offered,
       // and when the last Expand was bought (see App.jsx and reasoning.js).
       reasoningThinkerRevealed: false,
@@ -341,6 +345,9 @@ export function encodeSave(state, now = Date.now()) {
       hasOpenedReconstructions: state.game.hasOpenedReconstructions === true,
       hasEarnedWisdom: state.game.hasEarnedWisdom === true,
       doorUnlocked: state.game.doorUnlocked === true,
+      topicCounts: state.game.topicCounts
+        ? { key: state.game.topicCounts.key, counts: [...state.game.topicCounts.counts] }
+        : null,
       reasoningThinkerRevealed: state.game.reasoningThinkerRevealed === true,
       reasoningExpandRevealed: state.game.reasoningExpandRevealed,
       reasoningExpandBoughtAt: state.game.reasoningExpandBoughtAt,
@@ -593,6 +600,9 @@ function decodeGame(value, rooms, legacyShowAutos = true) {
         )),
     doorUnlocked:
       value.doorUnlocked === true || value.hasLeftGeneralRoom === true,
+    topicCounts: isValidTopicCounts(value.topicCounts)
+      ? { key: value.topicCounts.key, counts: [...value.topicCounts.counts] }
+      : null,
     reasoningThinkerRevealed: value.reasoningThinkerRevealed === true,
     reasoningExpandRevealed:
       Number.isInteger(value.reasoningExpandRevealed) &&

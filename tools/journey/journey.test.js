@@ -115,7 +115,8 @@ describe("journey model", () => {
     const years = run.final.civYears.reduce((a, b) => a + b, 0);
     expect(run.final.genesisWisdom).toBeGreaterThan(years);
     expect(run.final.genesisWisdom).toBeLessThanOrEqual(years * 10);
-    expect(run.final.genesisUpgrades.mastery).toBeGreaterThan(0);
+    expect(run.final.genesisUpgrades.training).toBeGreaterThan(0);
+    expect(run.final.genesisUpgrades.settlers).toBeGreaterThan(0);
     expect(run.final.epiphanies).toBeGreaterThan(0);
   });
 

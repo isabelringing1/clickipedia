@@ -84,7 +84,7 @@ import {
 } from "./game/civilization.js";
 import {
   GENESIS_UPGRADE_KINDS,
-  masteryCost,
+  cheapestFirstUpgradeCost,
   nextGenesisUpgrade,
   skillBudget,
   startPopulation,
@@ -141,7 +141,7 @@ const RECONSTRUCTIONS_FLAG = "clickipedia.debug.reconstructions";
 // Completed Reconstructions needed before the Geneses tab appears.
 const GENESES_UNLOCK_RECONSTRUCTIONS = 5;
 // Ended civilizations that open the Epiphanies tab, if the player hasn't
-// yet held enough Wisdom for a Mastery.
+// yet held enough Wisdom for a Geneses upgrade.
 const EPIPHANIES_UNLOCK_CIVILIZATIONS = 5;
 // localStorage key of the debug Geneses speed, in years a second, which
 // overrides the eras' own (see yearsPerSecond).
@@ -193,10 +193,6 @@ function articleToFocus(room) {
 }
 
 const isAnything = () => true;
-const hasTopic = (mask, index) =>
-  typeof mask === "bigint"
-    ? (mask & (1n << BigInt(index))) !== 0n
-    : Boolean(mask?.[index]);
 
 // Saved quests keep a copy of their definition; prefer the current one.
 function refreshQuests(quests) {
@@ -837,9 +833,9 @@ function Game({ session }) {
     (value) => typeof value === "boolean",
   );
   // Whether the Epiphanies tab has opened: once the player first holds
-  // enough Wisdom for their first Mastery, or once their fifth
+  // enough Wisdom for their first Geneses upgrade, or once their fifth
   // civilization has ended, whichever comes first (so spending all their
-  // Wisdom on Mastery can't keep it shut). It stays open from then on.
+  // Wisdom on upgrades can't keep it shut). It stays open from then on.
   const [epiphaniesUnlocked, setEpiphaniesUnlocked] = useGameField(
     session,
     checkpointer,
@@ -866,7 +862,7 @@ function Game({ session }) {
       genesisCount - (session.game.genesisPending ? 1 : 0);
     if (
       understood > 0 ||
-      wisdom >= masteryCost(1) ||
+      wisdom >= cheapestFirstUpgradeCost() ||
       endedCivilizations >= EPIPHANIES_UNLOCK_CIVILIZATIONS
     ) {
       setEpiphaniesUnlocked(true);
@@ -899,6 +895,19 @@ function Game({ session }) {
       : "general",
   );
   const [, setRoomRevision] = useState(0);
+  // Saves without per-category counts (or counts from older topic masks)
+  // recount once in the background; rooms' progress updates when it ends.
+  useEffect(() => {
+    let cancelled = false;
+    session.recountTopicsIfNeeded().then((counted) => {
+      if (cancelled || !counted) return;
+      setRoomRevision((value) => value + 1);
+      checkpointer.markDirty();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, checkpointer]);
   // Entering and leaving rooms happen here; unlocks are recorded by the
   // session and shown on the next render (unlocks bump the room revision).
   const categoryHistory = [...(session.game.categoryHistory ?? [])];
@@ -1130,6 +1139,8 @@ function Game({ session }) {
         return;
       }
       setWisdom((current) => Math.round((current - cost) * 100) / 100);
+      // "> Understood Human" in the History, with its boost under it.
+      session.addCategoryHistory("understand", { id: "general", label });
       setUnderstoodVitalArticles((current) => ({
         ...current,
         [label]: true,
@@ -1817,8 +1828,9 @@ function Game({ session }) {
       checkpointer.markDirty();
     }
   }, [session, syncReasoning, checkpointer]);
-  // Buys the next Mastery (see genesisUpgrades.js) with Wisdom; the skill
-  // budget follows from purchasedItems.
+  // Buys the next Geneses upgrade (Training or Settlers, see
+  // genesisUpgrades.js) with Wisdom; the skill budget and starting Population
+  // follow from purchasedItems.
   const buyGenesisUpgrade = useCallback(
     (card) => {
       if (session.game.purchasedItems[card.id]) return;
@@ -1828,13 +1840,24 @@ function Game({ session }) {
     },
     [session, setWisdom, updateGlobalPurchases],
   );
-  // + on a room moves an unassigned Auto into it; - moves one back out.
+  // + on a room moves `count` unassigned Autos into it (as many as fit and
+  // are free); - moves `count` back out (Infinity: all of them).
   const assignRoomAuto = useCallback(
-    (roomId) => changeRooms(() => session.addRoomAuto(roomId)),
+    (roomId, count = 1) =>
+      changeRooms(() => {
+        for (let moved = 0; moved < count; moved += 1) {
+          if (!session.addRoomAuto(roomId)) break;
+        }
+      }),
     [session, changeRooms],
   );
   const unassignRoomAuto = useCallback(
-    (roomId) => changeRooms(() => session.removeRoomAuto(roomId)),
+    (roomId, count = 1) =>
+      changeRooms(() => {
+        for (let moved = 0; moved < count; moved += 1) {
+          if (!session.removeRoomAuto(roomId)) break;
+        }
+      }),
     [session, changeRooms],
   );
   const enterAutoRoom = useCallback(
@@ -1907,13 +1930,6 @@ function Game({ session }) {
         playerArticleHistory.current.push(entry.seq);
         selectArticle(entry.seq);
       } else {
-        const room = session.room(activeRoomIdRef.current);
-        if (
-          room.topicIndex !== null &&
-          hasTopic(result.topicMask, room.topicIndex)
-        ) {
-          room.topicOpenedCount += 1;
-        }
         if (result.globalNew) {
           syncArticles();
           syncKnowledge();
@@ -2088,7 +2104,7 @@ function Game({ session }) {
   );
 
   // A "!" on the Reconstructions and Epiphanies tabs while the next entry
-  // there can be bought: spending elsewhere (rooms, Mastery) clears it.
+  // there can be bought: spending elsewhere (rooms, Geneses upgrades) clears it.
   const nextWisdomCard = WISDOM_CARDS.find(
     (card) => !session.game.purchasedItems[card.id],
   );
@@ -2267,6 +2283,7 @@ function Game({ session }) {
           setGenesisSpeed={setGenesisDebugSpeed}
           genesisEventChance={genesisDebugEventChance}
           setGenesisEventChance={setGenesisDebugEventChance}
+          startedAt={session.createdAt}
           onToggleReconstructions={() => {
             // Turning the flag off hides the tab unless a room was bought.
             if (
@@ -2562,6 +2579,9 @@ function Game({ session }) {
                         onYear={showGenesisYear}
                         onEnd={endGenesis}
                         active={activeView === "geneses"}
+                        startedAt={session.createdAt}
+                        openedPercent={openedPercent}
+                        onReset={reset}
                       />
                     </section>
                   )}

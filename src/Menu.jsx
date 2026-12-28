@@ -8,9 +8,9 @@ import { shopOffers } from "./Shop";
 import ScrollRegion from "./ScrollRegion";
 import { categoryCurrency } from "./game/categoryChoices.js";
 import { categoryRoomName } from "./Rooms";
-import { VITAL_ARTICLE_BOOST_TEXT } from "./game/vitalArticles.js";
+import { VITAL_ARTICLE_BOOSTED_TEXT } from "./game/vitalArticles.js";
 import { historyLines } from "./game/geneses.js";
-import { defaultCivilizationName } from "./game/civilization.js";
+import { HARVESTS, defaultCivilizationName } from "./game/civilization.js";
 import { formatNumber } from "./format.js";
 
 function Menu(props) {
@@ -150,7 +150,7 @@ function CategoryHistoryMenu({ entries, onOpenRoom, onOpenCategoryRoom }) {
                     style of a completed quest. */}
                 {entry.kind === "understand" && (
                   <div className="log-entry quest-complete-entry purple">
-                    {VITAL_ARTICLE_BOOST_TEXT}!
+                    {VITAL_ARTICLE_BOOSTED_TEXT}!
                   </div>
                 )}
               </Fragment>
@@ -219,7 +219,7 @@ export function GlobalMenu({
   onReasoningUpgrade,
   // The Think button's handler: one Reasoning.
   onThink,
-  // The next Mastery, as shop offers, once the Geneses tab is
+  // The next Geneses upgrades (Training, Settlers), as shop offers, once the Geneses tab is
   // open; else null.
   genesisOffers = null,
 }) {
@@ -304,21 +304,21 @@ const HARVEST_TEXT = {
 const COLLAPSE_TEXT = "The civilization collapsed.";
 const WIN_TEXT = "The civilization endured.";
 
-// A line summing up several years' harvests, e.g. "6 good, 3 poor and
-// 1 just enough harvests."
-function harvestSummary({ g, j, p }) {
-  const parts = [
-    [g, "good"],
-    [p, "poor"],
-    [j, "just enough"],
-  ]
-    .filter(([count]) => count > 0)
-    .map(([count, kind]) => `${formatNumber(count)} ${kind}`);
-  const joined =
-    parts.length > 1
-      ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
-      : parts[0];
-  return `${joined} harvests.`;
+// A line summing up several years' harvests by what they did to the
+// Population on the whole: each good harvest's gain and each poor one's
+// loss (see HARVESTS) added up. More gained than lost reads as good, more
+// lost as poor, and even as just enough.
+const HARVEST_CHANGE = Object.fromEntries(
+  HARVESTS.map(({ kind, change }) => [kind, change]),
+);
+function harvestSummary(harvests) {
+  const net = Object.entries(harvests).reduce(
+    (sum, [kind, count]) => sum + count * HARVEST_CHANGE[kind],
+    0,
+  );
+  // Within rounding of even counts as even.
+  if (Math.abs(net) < 1e-9) return "The harvests were just enough.";
+  return net > 0 ? "The harvests were good." : "The harvests were poor.";
 }
 
 // One line of a civilization's history (see historyLines).

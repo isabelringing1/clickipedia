@@ -76,8 +76,7 @@ import {
 import {
   BASE_SKILLS,
   GENESIS_UPGRADE_KINDS,
-  MASTERY_SKILLS,
-  MASTERY_POPULATION,
+  GENESIS_UPGRADE_EFFECTS,
   nextGenesisUpgrade,
 } from "../../src/game/genesisUpgrades.js";
 import questData from "../../src/quests.json";
@@ -87,7 +86,8 @@ import questData from "../../src/quests.json";
 // repeated here).
 const GENESES_UNLOCK_RECONSTRUCTIONS = 5;
 
-// The Wisdom prices of each Geneses upgrade line (Mastery), read from the
+// The Wisdom prices of each Geneses upgrade line (Training, Settlers, and
+// Mastery, no longer sold), read from the
 // game by buying each card in turn: the first GENESIS_UPGRADES_MODELLED of
 // a line that never ends.
 const GENESIS_UPGRADES_MODELLED = 300;
@@ -163,7 +163,7 @@ for (let index = 0; index < WISDOM_CARDS.length; index += 1) {
 
 // The model plays the game as it is: Reconstructions grant Knowledge only,
 // the Geneses tab grants Wisdom (a year for each year a civilization lasts)
-// that buys its upgrades (Mastery) and the Vital Articles
+// that buys its upgrades (Training, Settlers) and the Vital Articles
 // (Epiphanies, each doubling Auto speed and Auto Thinkers' Reasoning),
 // Expands multiply Reasoning Capacity, and Reasoning prices multiply. GAME_OVERRIDES turns it back into the game as it was
 // before Geneses (Reconstructions granted Wisdom, +10% a Vital Article,
@@ -340,8 +340,8 @@ export function defaultRules() {
     // Thinkers' Reasoning by `reasoning` (not Think, nor the capacity).
     // The game: speed and Reasoning ×1.5, yield ×1 (once a category runs
     // out, its rooms stop earning; the late game is about Knowledge), prices
-    // from 390 to 7,500 (26,670 in all), shared with the Geneses upgrades,
-    // steepest first to keep the first Epiphanies apart. count 0 plays the
+    // from 390 to 35,000 (81,890 in all), shared with the Geneses upgrades,
+    // steepest last so the last Epiphany is a long-term goal. count 0 plays the
     // game without them.
     epiphany: {
       count: VITAL_ARTICLE_COUNT,
@@ -372,18 +372,24 @@ export function defaultRules() {
       // how often catastrophes strike (1: the game's two an era).
       eventChance: EVENT_CHANCE,
       catastropheRate: 1,
-      // Skills a civilization can be given before any Mastery, and how many
-      // each Mastery adds.
+      // Skills and Population a civilization starts with before any upgrade,
+      // and what one card of each upgrade line adds to them.
       baseSkills: BASE_SKILLS,
-      masterySkills: MASTERY_SKILLS,
-      // The Population a civilization starts with before any Mastery, and what
-      // each Mastery adds to it.
       basePopulation: START_POPULATION,
-      masteryPopulation: MASTERY_POPULATION,
+      upgradeEffects: structuredClone(GENESIS_UPGRADE_EFFECTS),
       // Years a second in each era: time runs by itself.
       eraSpeeds: ERAS.map((_, era) => yearsPerSecond(era)),
-      // Wisdom prices of each upgrade line, in order.
-      upgrades: Object.fromEntries(GENESIS_UPGRADE_KINDS.map((kind) => [kind, genesisUpgradeCosts(kind)])),
+      // Wisdom prices of each upgrade line, in order, and the lines on sale
+      // (e.g. `geneses.sold=["mastery"]` plays the game as it was with
+      // Mastery alone). Each line's prices are multiplied by its
+      // upgradeCostScale.
+      upgrades: Object.fromEntries(Object.keys(GENESIS_UPGRADE_EFFECTS).map((kind) => [kind, genesisUpgradeCosts(kind)])),
+      sold: [...GENESIS_UPGRADE_KINDS],
+      upgradeCostScale: Object.fromEntries(Object.keys(GENESIS_UPGRADE_EFFECTS).map((kind) => [kind, 1])),
+      // Which line the player buys next: "cheapest", or "needed" (the
+      // cheapest that would help: no more skills while the last
+      // civilization left some of its budget unspent).
+      upgradePolicy: "cheapest",
       // Seconds of play between civilizations (reading the result, pressing
       // Next, setting skills) on top of waiting for a check-in.
       civOverhead: 10,

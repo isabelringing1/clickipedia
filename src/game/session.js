@@ -23,6 +23,15 @@ import {
   importSave,
 } from "../save/saveFormat.js";
 import { Crawler } from "./crawler.js";
+import { Bitset } from "../save/bitset.js";
+import {
+  addMask,
+  countOpenedTopics,
+  emptyTopicCounts,
+  hasTopicBit,
+  isValidTopicCounts,
+  topicCountsKey,
+} from "./topicCounts.js";
 import {
   applyCategoryAutos,
   assignedAutos,
@@ -75,6 +84,12 @@ export class Session {
     this.graphOptions = graphOptions;
     this.crawlers = new Map();
     this.automationNovelty = new Map();
+    // While the opened articles are being recounted per category (see
+    // topicCounts.js): the opened articles the recount covers, and what
+    // articles opened since then add to it.
+    this.topicSnapshot = null;
+    this.topicPending = null;
+    this.topicRecount = null;
     for (const room of Object.values(state.rooms)) {
       this.attachCrawler(room);
     }
@@ -101,6 +116,11 @@ export class Session {
 
   get snapshotId() {
     return this.state.snapshotId;
+  }
+
+  // When this game began (ms since the epoch), from its save.
+  get createdAt() {
+    return this.state.createdAt;
   }
 
   // Articles in the pinned snapshot, including ones no link leads to.
@@ -337,10 +357,9 @@ export class Session {
               !globalVisited.has(ordinal) &&
               this.graph.hasTopic(ordinal, room.topicIndex),
       onVisit: (ordinal) => {
-        this.automationNovelty.set(
-          `${room.id}:${ordinal}`,
-          this.state.globalVisited.add(ordinal),
-        );
+        const globalNew = this.state.globalVisited.add(ordinal);
+        this.automationNovelty.set(`${room.id}:${ordinal}`, globalNew);
+        if (globalNew) this.countTopicsOf(ordinal);
       },
       jumpWhenStuck: this.jumpWhenStuck,
     });
@@ -360,6 +379,7 @@ export class Session {
       articleCount: this.articleCount,
     });
     this.rooms[id] = room;
+    this.syncTopicProgress(room);
     this.attachCrawler(room);
     if (recordHistory) {
       this.addCategoryHistory("unlock", room);
@@ -439,6 +459,7 @@ export class Session {
     const globalNew = roomNew && this.state.globalVisited.add(ordinal);
     if (globalNew) {
       this.earnForNewArticle(room);
+      this.countTopicsOf(ordinal);
     }
     if (roomNew) {
       this.countRoomOpen(room);
@@ -472,17 +493,116 @@ export class Session {
   recordAutomatedOpen(roomId, ordinal) {
     const room = this.room(roomId);
     room.hasAutoActivity = true;
-    room.topicOpenedCount += 1;
     this.countRoomOpen(room);
     const noveltyKey = `${roomId}:${ordinal}`;
     const recorded = this.automationNovelty.get(noveltyKey);
     this.automationNovelty.delete(noveltyKey);
-    const globalNew =
-      recorded === undefined ? this.state.globalVisited.add(ordinal) : recorded;
+    let globalNew = recorded;
+    if (recorded === undefined) {
+      globalNew = this.state.globalVisited.add(ordinal);
+      if (globalNew) this.countTopicsOf(ordinal);
+    }
     if (globalNew) {
       this.earnForNewArticle(room);
     }
     return globalNew;
+  }
+
+  // A category room's progress: 1 (its root, as rooms always counted) plus
+  // the articles of its category opened anywhere. Until a save's first
+  // recount is done, rooms keep the progress they had.
+  syncTopicProgress(room) {
+    const saved = this.game.topicCounts;
+    if (room.topicIndex === null || !saved) return;
+    let count = saved.counts[room.topicIndex];
+    if (this.topicPending) count += this.topicPending[room.topicIndex];
+    room.topicOpenedCount = 1 + count;
+  }
+
+  // Adds a newly opened article to its categories' counts. `mask` is its
+  // topic mask when already read, or null when it could not be read.
+  countTopicsOf(ordinal, mask) {
+    if (!this.graph.hasTopics) return;
+    if (mask === undefined) {
+      this.graph.getTopicMask(ordinal).then(
+        (read) => this.countTopicsOf(ordinal, read),
+        (error) => {
+          if (!(error instanceof GraphError)) throw error;
+          this.countTopicsOf(ordinal, null);
+        },
+      );
+      return;
+    }
+    // The running recount already covers it.
+    if (this.topicSnapshot?.has(ordinal)) return;
+    if (mask === null) {
+      // Unreadable now: recount on the next visit rather than drift.
+      if (this.game.topicCounts) this.game.topicCounts.key = "stale";
+      return;
+    }
+    if (this.topicPending) {
+      addMask(this.topicPending, mask);
+    } else if (this.game.topicCounts) {
+      addMask(this.game.topicCounts.counts, mask);
+    } else {
+      return;
+    }
+    for (const room of Object.values(this.rooms)) {
+      if (room.topicIndex !== null && hasTopicBit(mask, room.topicIndex)) {
+        if (this.game.topicCounts) {
+          this.syncTopicProgress(room);
+        } else {
+          room.topicOpenedCount += 1;
+        }
+      }
+    }
+  }
+
+  // Recounts each category's opened articles when the save has no counts,
+  // or counts from other topic masks. Runs in the background; resolves to
+  // whether counts were made (false when the graph could not be read: the
+  // next visit tries again).
+  recountTopicsIfNeeded() {
+    if (this.topicRecount) return this.topicRecount;
+    const key = topicCountsKey(this.graph);
+    const saved = this.game.topicCounts;
+    if (!this.graph.hasTopics || (isValidTopicCounts(saved) && saved.key === key)) {
+      return Promise.resolve(true);
+    }
+    const { globalVisited } = this.state;
+    this.topicSnapshot = Bitset.fromBytes(globalVisited.size, globalVisited.toBytes());
+    this.topicPending = emptyTopicCounts();
+    this.topicRecount = countOpenedTopics(this.graph, this.topicSnapshot)
+      .then(
+        (counts) => {
+          for (let index = 0; index < counts.length; index += 1) {
+            counts[index] += this.topicPending[index];
+          }
+          this.game.topicCounts = { key, counts };
+          return true;
+        },
+        (error) => {
+          if (!(error instanceof GraphError)) throw error;
+          if (isValidTopicCounts(saved)) {
+            for (let index = 0; index < saved.counts.length; index += 1) {
+              saved.counts[index] += this.topicPending[index];
+            }
+          }
+          return false;
+        },
+      )
+      .finally(() => {
+        this.topicSnapshot = null;
+        this.topicPending = null;
+        this.topicRecount = null;
+      })
+      .then((done) => {
+        if (done) {
+          for (const room of Object.values(this.rooms)) this.syncTopicProgress(room);
+        }
+        return done;
+      });
+    return this.topicRecount;
   }
 
   // Each article a category's rooms open earns output/ARTICLES_PER_CURRENCY

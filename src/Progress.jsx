@@ -1,5 +1,6 @@
 import { articlesPerSecond } from "./game/automation.js";
 import { CURRENCIES } from "./game/currencies.js";
+import { THINKER_RATE } from "./game/reasoning.js";
 import { formatCurrency, formatNumber } from "./format.js";
 import { ShopButton } from "./Shop";
 import SmoothNumber from "./SmoothNumber.jsx";
@@ -97,10 +98,11 @@ export function CurrencyStats({
   reasoningOffers = null,
   // The Think button's handler, shown under Reasoning.
   onThink = null,
-  // The Geneses upgrades on offer (Mastery), shown in a section
+  // The Geneses upgrades on offer (Training, Settlers), shown in a section
   // of their own under Reasoning, or null.
   genesisOffers = null,
-  // Vital Articles' multiplier on how fast Autos open articles.
+  // Vital Articles' multiplier on how fast Autos open articles and Auto
+  // Thinkers think.
   rateMultiplier = 1,
 }) {
   const shown = CURRENCIES.filter(
@@ -137,10 +139,11 @@ export function CurrencyStats({
               tooltip={
                 roomAutoLimit !== null && roomAutos >= roomAutoLimit
                   ? "Full"
-                  : `+${(
+                  : `+${formatNumber(
                       articlesPerSecond(roomAutos + 1, rateMultiplier) -
-                      articlesPerSecond(roomAutos, rateMultiplier)
-                    ).toFixed(1)} Pages/sec`
+                        articlesPerSecond(roomAutos, rateMultiplier),
+                      2,
+                    )} Pages/sec`
               }
             >
               {autoCount}
@@ -231,13 +234,24 @@ export function CurrencyStats({
           {reasoningOffers && (
             <>
               {reasoningOffers.thinker && (
-                <ShopButton offer={reasoningOffers.thinker} label="Auto Thinker">
+                <ShopButton
+                  offer={reasoningOffers.thinker}
+                  label="Auto Thinker"
+                  // What one more adds, with the Epiphanies' boost.
+                  tooltip={`+${formatNumber(
+                    THINKER_RATE * rateMultiplier,
+                    2,
+                  )} Reasoning/sec`}
+                >
                   {/* How many are bought, like Auto Opener's count. */}
                   <strong>{formatNumber(reasoning.thinkers ?? 0)}</strong>
                 </ShopButton>
               )}
               {reasoningOffers.expand && (
-                <ShopButton offer={reasoningOffers.expand} label="Expand" />
+                <ShopButton
+                  offer={reasoningOffers.expand}
+                  label={reasoningOffers.expand.card.title}
+                />
               )}
             </>
           )}
@@ -251,7 +265,10 @@ export function CurrencyStats({
               key={offer.card.id}
               offer={offer}
               label={offer.card.title}
-            />
+            >
+              {/* How many are bought, like Auto Thinker's count. */}
+              <strong>{formatNumber(offer.card.number - 1)}</strong>
+            </ShopButton>
           ))}
         </div>
       )}

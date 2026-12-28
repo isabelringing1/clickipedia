@@ -2,7 +2,7 @@ import { ERAS } from "./game/civilization.js";
 import { describe, expect, it } from "vitest";
 import {
   GENESIS_EVENT_TITLE,
-  WRITTEN_EVENT_CARDS,
+  writtenEventCards,
   catastropheEvent,
   genesisEvent,
   giftEvent,
@@ -37,17 +37,17 @@ describe("genesisEvent", () => {
   });
 
   it("shows placeholder text for the rest", () => {
-    expect(genesisEvent(card("Democracy"))).toEqual({
+    expect(genesisEvent(card("Photography"))).toEqual({
       title: "A Moment",
-      desc: "[Democracy Event Description]",
+      desc: "[Photography Event Description]",
       no: "No",
-      yes: "Yes [Democracy]",
+      yes: "Yes [Photography]",
       image: null,
     });
   });
 
   it("lists the written events in timeline order", () => {
-    expect(WRITTEN_EVENT_CARDS.map((entry) => entry.skill)).toEqual([
+    expect(writtenEventCards().map((entry) => entry.skill)).toEqual([
       "Fire",
       "Oral tradition",
       "Counting",
@@ -57,6 +57,11 @@ describe("genesisEvent", () => {
       "Writing",
       "Money",
       "Astronomy",
+      "Democracy",
+      "Geometry",
+      "Libraries",
+      "Algebra",
+      "Medicine",
     ]);
   });
 
@@ -70,7 +75,20 @@ describe("genesisEvent", () => {
     expect(stone.title).toBe("Stone Age");
     expect(stone.desc).toBe("Atlantis has entered the Stone Age.\n\nChoose a gift:");
     expect(stone.image).not.toBeNull();
-    expect(giftEvent({ id: "bronze", name: "Bronze Age" }, "Atlantis").image).toBeNull();
+    // An era without an image (one the text has none for) shows none.
+    expect(giftEvent({ id: "no-such-era", name: "Nowhere" }, "Atlantis").image).toBeNull();
+  });
+
+  it("words Natural Disaster as one of its texts, picked by the roll", () => {
+    const fire = catastropheEvent("disaster", "bronze", 0.2);
+    expect(fire.desc).toMatch(/^Fire cascades down the hills/);
+    expect(fire.labels).toEqual({ population: "Fight back", navigation: "Escape" });
+    const tsunami = catastropheEvent("disaster", "modern", 0.9);
+    expect(tsunami.desc).toMatch(/^The grounds shake/);
+    expect(tsunami.labels.population).toBe("Protect your home");
+    expect(tsunami.image.caption).toMatch(/Shimabara/);
+    // A save from before rolls shows the first.
+    expect(catastropheEvent("disaster", "modern").desc).toBe(fire.desc);
   });
 
   it("words War by era, with its own buttons and image", () => {

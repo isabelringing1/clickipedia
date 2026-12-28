@@ -8,7 +8,7 @@ import {
   understoodCount,
   vitalArticleCost,
 } from "./vitalArticles.js";
-import { nextGenesisUpgrade } from "./genesisUpgrades.js";
+import { GENESIS_UPGRADE_KINDS, nextGenesisUpgrade } from "./genesisUpgrades.js";
 
 describe("Vital Articles", () => {
   it("prices one cost per article, never falling", () => {
@@ -18,14 +18,16 @@ describe("Vital Articles", () => {
     }
   });
 
-  it("starts above Mastery 1 and climbs about ×1.4 each", () => {
+  it("starts above the first Geneses upgrade and climbs steeply to the last", () => {
     expect(VITAL_ARTICLE_COSTS[0]).toBe(390);
-    expect(VITAL_ARTICLE_COSTS[0]).toBeGreaterThan(nextGenesisUpgrade("mastery", {}).cost);
-    expect(VITAL_ARTICLE_COSTS[VITAL_ARTICLE_COSTS.length - 1]).toBe(7500);
+    for (const kind of GENESIS_UPGRADE_KINDS) {
+      expect(VITAL_ARTICLE_COSTS[0]).toBeGreaterThan(nextGenesisUpgrade(kind, {}).cost);
+    }
+    expect(VITAL_ARTICLE_COSTS[VITAL_ARTICLE_COSTS.length - 1]).toBe(35000);
     for (let i = 1; i < VITAL_ARTICLE_COSTS.length; i += 1) {
       const growth = VITAL_ARTICLE_COSTS[i] / VITAL_ARTICLE_COSTS[i - 1];
-      expect(growth).toBeGreaterThanOrEqual(1.3);
-      expect(growth).toBeLessThan(1.6);
+      expect(growth).toBeGreaterThanOrEqual(1.4);
+      expect(growth).toBeLessThanOrEqual(2.25);
     }
   });
 

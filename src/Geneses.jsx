@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import HoldButton from "./HoldButton";
 import { CURRENCIES } from "./game/currencies.js";
 import {
   GENESIS_SKILLS as SKILLS,
@@ -6,12 +8,14 @@ import {
   UNASSIGNED_SKILLS_NAME,
   CATASTROPHE_BY_ID,
   ERAS,
+  eraPhrase,
   ZERO_SKILL_LUCK,
   CIVILIZATION_NAME_LENGTH,
   defaultCivilizationName,
   EVENT_CHANCE,
   MIRACLE_OPTION,
   advanceYear,
+  yearsPerAdvance,
   bestEra,
   eraAt,
   eraLength,
@@ -32,14 +36,16 @@ import {
 } from "./game/civilization.js";
 import { WISDOM_CARDS } from "./wisdomCards.js";
 import {
-  WRITTEN_EVENT_CARDS,
+  writtenEventCards,
   catastropheEvent,
-  ERA_CATASTROPHE_PREVIEWS,
+  eraCatastrophePreviews,
   genesisEvent,
   giftEvent,
+  onTextChange,
 } from "./genesisEvents.js";
-import { formatNumber } from "./format.js";
+import { formatDuration, formatNumber } from "./format.js";
 import GenesisBackdrop, { BOARD_PX } from "./GenesisBackdrop.jsx";
+import EventBox from "./GenesisEventBox.jsx";
 
 // How often a running civilization's clock ticks, the most time one tick
 // may play out, and the most years it may play (a guard for a Debug speed
@@ -48,13 +54,10 @@ const TICK_MS = 50;
 const MAX_TICK_SECONDS = 0.25;
 const MAX_YEARS_PER_TICK = 1000;
 
-// How wide an event image is shown beside the description: an article
-// thumbnail's default width.
-// An image's own sideWidth, if it has one, shows it narrower or wider.
-const SIDE_IMAGE_WIDTH = 220;
-// An image this many times wider than tall (a strip, like Counting's bone)
-// goes under the description instead.
-const STRIP_IMAGE_RATIO = 2;
+// How long a held skill − or + waits between steps of 10: slow enough to
+// let go at the number wanted (Rooms' buttons keep HoldButton's own).
+const SKILL_HOLD_REPEAT_MS = 350;
+
 
 const CURRENCY_BY_ID = Object.fromEntries(
   CURRENCIES.map((currency) => [currency.id, currency]),
@@ -191,60 +194,20 @@ const amount = (value) =>
   value < 1000 ? String(Number(value.toFixed(2))) : formatNumber(value);
 const times = (value) => `×${amount(value)}`;
 
-// A − or + button that steps once when pressed, then, held down past
-// HOLD_DELAY_MS, by HOLD_STEP every HOLD_REPEAT_MS. `onStep` is given the
-// step; it is read at each one, so it may change while held.
-const HOLD_DELAY_MS = 400;
-const HOLD_REPEAT_MS = 100;
-const HOLD_STEP = 10;
-
-function HoldButton({ onStep, disabled, children, ...props }) {
-  const stepRef = useRef(onStep);
-  stepRef.current = onStep;
-  const timers = useRef({ delay: null, repeat: null });
-  const stop = () => {
-    clearTimeout(timers.current.delay);
-    clearInterval(timers.current.repeat);
-    timers.current = { delay: null, repeat: null };
-  };
-  useEffect(() => stop, []);
-  useEffect(() => {
-    if (disabled) stop();
-  }, [disabled]);
-  return (
-    <button
-      {...props}
-      type="button"
-      disabled={disabled}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        stop();
-        stepRef.current(1);
-        timers.current.delay = setTimeout(() => {
-          timers.current.repeat = setInterval(
-            () => stepRef.current(HOLD_STEP),
-            HOLD_REPEAT_MS,
-          );
-        }, HOLD_DELAY_MS);
-      }}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
-      // From the keyboard (a pointer's press has already stepped).
-      onClick={(event) => {
-        if (event.detail === 0) stepRef.current(1);
-      }}
-    >
-      {children}
-    </button>
-  );
+// Whether paying catastrophe `option` leaves the civilization none of what
+// it pays with: all of a skill, or every person. A Miracle never counts:
+// its last one stays black.
+function emptiesCost(civ, option) {
+  if (option.id === MIRACLE_OPTION) return false;
+  if (option.skill) return (civ.skills[option.skill] ?? 0) - option.amount <= 0;
+  return civ.population - option.population < 1;
 }
 
 // The waiting event of `civ` as the box shows it: { title, desc, image,
 // buttons: [{ key, label, detail, answer, disabled }], gifts } — gifts lays
 // the buttons out one above another, each with its detail under it.
 // `civName` is what the civilization is called.
-function eventView(civ, purchasedItems, civName) {
+function eventView(civ, purchasedItems, civName, record = 0) {
   const event = civ.pendingEvent;
   if (!event) return null;
   if (event.kind === "reconstruction") {
@@ -273,13 +236,14 @@ function eventView(civ, purchasedItems, civName) {
           label: text.no,
           detail: `−${formatNumber(effect.loss)} Population`,
           answer: false,
-          tone: "loss",
+          // Red only when it would end the civilization.
+          ...(civ.population - effect.loss < 1 ? { tone: "loss" } : {}),
         },
       ],
     };
   }
   if (event.kind === "catastrophe") {
-    const text = catastropheEvent(event.id, ERAS[civ.era].id);
+    const text = catastropheEvent(event.id, ERAS[civ.era].id, event.roll);
     return {
       title: text.title,
       desc: text.desc,
@@ -291,19 +255,38 @@ function eventView(civ, purchasedItems, civName) {
           key: option.id,
           label: text.labels[option.id] ?? option.label,
           detail:
-            option.id === MIRACLE_OPTION
-              ? `${formatNumber(civ.miracles)} left`
-              : option.skill
-                ? `−${formatNumber(option.amount)} ${SKILL_NAME[option.skill]}`
-                : `−${formatNumber(option.population)} Population`,
+            option.id === MIRACLE_OPTION ? (
+              `${formatNumber(civ.miracles)} left`
+            ) : (
+              <>
+                {/* A protection Gift's saving: the full cost struck
+                    through, before what is paid. */}
+                {option.unprotected !== undefined && (
+                  <>
+                    <s className="genesis-unprotected-cost">
+                      −{formatNumber(option.unprotected)}
+                    </s>{" "}
+                  </>
+                )}
+                −
+                {formatNumber(option.skill ? option.amount : option.population)}{" "}
+                {option.skill ? SKILL_NAME[option.skill] : "Population"}
+              </>
+            ),
           answer: option.id,
           disabled: !option.affordable,
+          // Red only when paying it leaves none of what it costs.
+          ...(option.affordable && emptiesCost(civ, option)
+            ? { tone: "loss" }
+            : {}),
         })),
     };
   }
   const text = giftEvent(ERAS[event.era], civName);
   return {
     title: text.title,
+    // An era no earlier civilization reached (see bestEra).
+    newEra: event.era > bestEra(record),
     desc: text.desc,
     image: text.image,
     gifts: true,
@@ -316,20 +299,21 @@ function eventView(civ, purchasedItems, civName) {
 
 // What Debug's preview shows, in order: each written Reconstruction event,
 // then each era's version of the catastrophes worded by era, as EventBox
-// takes them. Any button moves to the next.
-const PREVIEW_EVENTS = [
-  ...WRITTEN_EVENT_CARDS.map((card) => {
+// takes them. Any button moves to the next. Worked out when asked, so it
+// follows the editor's changes.
+const previewEvents = () => [
+  ...writtenEventCards().map((card) => {
     const text = genesisEvent(card);
     return {
       ...text,
       reconstruction: true,
       buttons: [
         { key: "yes", label: text.yes, answer: true, tone: "progressive" },
-        { key: "no", label: text.no, answer: false, tone: "loss" },
+        { key: "no", label: text.no, answer: false },
       ],
     };
   }),
-  ...ERA_CATASTROPHE_PREVIEWS.map((text) => ({
+  ...eraCatastrophePreviews().map((text) => ({
     title: text.title,
     desc: text.desc,
     image: text.image,
@@ -345,167 +329,107 @@ const PREVIEW_EVENTS = [
   })),
 ];
 
-// A button's label, with each [text] in it (a Reconstruction's name, as in
-// "Start a fire [Fire]") set apart so it shows unbolded.
-function labelParts(label) {
-  return label.split(/(\[[^\]]*\])/).map((part, index) =>
-    /^\[[^\]]*\]$/.test(part) ? (
-      <span key={index} className="genesis-event-button-tag">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
-}
-
-// A caption's text, with each [text](url) in it made a link.
-function captionParts(caption) {
-  return caption.split(/(\[[^\]]+\]\([^)]+\))/).map((part, index) => {
-    const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (!link) return part;
-    return (
-      <a key={index} href={link[2]} target="_blank" rel="noreferrer">
-        {link[1]}
-      </a>
-    );
-  });
-}
-
-// An event's box over the board: its title, description, image and
-// buttons (see eventView). `onAnswer` is given the button's answer.
-// How far up an event box over the board must sit so its bottom stays above
-// the Population and skill counts under the board: a box taller than the
-// board would otherwise hang over them. It never rises past the top of the
-// Geneses view.
-const EVENT_BOX_MARGIN = 8;
-
-function useLiftOffStatus(boxRef) {
-  const [lift, setLift] = useState(0);
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const area = box?.parentElement;
-    if (!box || !area) return undefined;
-    const measure = () => {
-      const view = box.closest(".geneses");
-      const areaRect = area.getBoundingClientRect();
-      const boxHeight = box.offsetHeight;
-      const centeredTop = areaRect.top + (areaRect.height - boxHeight) / 2;
-      const bottomTop = areaRect.bottom - boxHeight;
-      const lowestTop = view
-        ? view.getBoundingClientRect().top + EVENT_BOX_MARGIN
-        : -Infinity;
-      const top = Math.max(Math.min(centeredTop, bottomTop), lowestTop);
-      setLift(Math.max(0, centeredTop - top));
-    };
-    measure();
-    // Its image loads after it shows, and makes it taller.
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    observer.observe(area);
-    return () => observer.disconnect();
-  }, [boxRef]);
-  return lift;
-}
-
-function EventBox({ event, onAnswer }) {
-  const boxRef = useRef(null);
-  const lift = useLiftOffStatus(boxRef);
-  const image = event.image ?? null;
-  const side = image !== null && image.width < image.height * STRIP_IMAGE_RATIO;
-  const imageWidth = side
-    ? Math.min(image.width, image.sideWidth ?? SIDE_IMAGE_WIDTH)
-    : image?.width;
-  const figure = image && (
-    // Wikipedia's thumbnail markup, so it is styled as an article's
-    // image, but without the link (and its mw-file-description class)
-    // that draws the enlarge icon.
-    <div className="mw-parser-output genesis-event-image">
-      <figure typeof="mw:File/Thumb">
-        <span className="genesis-event-image-frame">
-          <img
-            className="mw-file-element"
-            src={image.src}
-            srcSet={image.srcSet}
-            width={imageWidth}
-            height={Math.round((image.height * imageWidth) / image.width)}
-            alt=""
-            decoding="async"
-          />
-        </span>
-        <figcaption>{captionParts(image.caption)}</figcaption>
-      </figure>
-    </div>
-  );
-  const desc = (
-    <div className="genesis-result genesis-event-desc">
-      {/* A blank line in the description starts a new paragraph. */}
-      {String(event.desc)
-        .split("\n\n")
-        .map((paragraph, index) => (
-          <p key={index}>{paragraph}</p>
-        ))}
-    </div>
-  );
-  const buttons = (
-    <div
-      className={`genesis-event-buttons${
-        event.gifts ? " genesis-gift-buttons" : ""
-      }${event.reconstruction ? " genesis-reconstruction-buttons" : ""}`}
-    >
-      {event.buttons.map((button) => (
-        <button
-          key={button.key}
-          className={`topic-auto-buy think-button genesis-event-button${
-            button.tone ? ` genesis-event-button-${button.tone}` : ""
-          }`}
-          type="button"
-          disabled={button.disabled}
-          onClick={() => onAnswer(button.answer)}
-        >
-          <span className="genesis-event-button-label">
-            {labelParts(button.label)}
-          </span>
-          {button.detail && (
-            <span className="genesis-event-button-detail">
-              {button.detail}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
+// Dev only: the link that opens the event text editor (its own page,
+// event-editor.html) in another tab, in the corner of the tab. The game
+// shows the editor's changes as they save.
+function EventEditorLink() {
   return (
-    <div
-      ref={boxRef}
-      className={`genesis-box genesis-result-box genesis-event-box${
-        side ? " side-image" : ""
-      }${event.gifts ? " genesis-gift-event" : ""}`}
-      style={
-        lift > 0
-          ? { transform: `translate(-50%, calc(-50% - ${lift}px))` }
-          : undefined
-      }
+    <a
+      className="event-editor-launch"
+      href={`${import.meta.env.BASE_URL}event-editor.html`}
+      target="clickipedia-event-editor"
+      rel="opener"
     >
-      <h2 className="genesis-title">{event.title}</h2>
-      {/* An image stands in a column right of the description, as in an
-          article; a strip goes under it. */}
-      <div className="genesis-event-body">
-        {side && figure}
-        {/* With an image beside it, the buttons stand under the
-            description, in its column, rather than under both. */}
-        {side ? (
-          <div className="genesis-event-main">
-            {desc}
-            {buttons}
-          </div>
-        ) : (
-          desc
-        )}
-        {!side && figure}
+      Edit event text ↗
+    </a>
+  );
+}
+
+// Shares `text` and the game's link: the device's own share sheet where
+// there is one, or else copied to the clipboard. Resolves to whether it
+// was copied.
+async function share(text) {
+  const url = window.location.href;
+  if (typeof navigator.share === "function") {
+    await navigator.share({ text, url });
+    return false;
+  }
+  const shared = `${text}\n${url}`;
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(shared);
+  } else {
+    const area = document.createElement("textarea");
+    area.value = shared;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand("copy");
+    } finally {
+      document.body.removeChild(area);
+    }
+  }
+  return true;
+}
+
+// How long Share's "Copied!" shows.
+const COPIED_MS = 1500;
+
+// The box over a won civilization's finale: the game is beaten. It shows
+// the game's total `time` (ms) and how much of Wikipedia is open, and
+// offers to keep going, to share the win, or to start over.
+function WinBox({ name, time, openedPercent, onKeepGoing, onReset }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const onShare = () => {
+    share(`I beat Clickipedia in ${formatDuration(time)}`)
+      .then((wasCopied) => setCopied(wasCopied))
+      // Closing the share sheet rejects: nothing to do.
+      .catch(() => {});
+  };
+  // Over the finale, above everything (see GenesisBackdrop).
+  return createPortal(
+    <div className="genesis-box genesis-finale-box">
+      <h2 className="genesis-title">{`${name} endures!`}</h2>
+      <p className="genesis-result">
+        Congratulations, you have surpassed the Great Filter.
+      </p>
+      <p className="genesis-result genesis-win-stats">
+        Total time: {formatDuration(time)}
+        <br />
+        Wikipedia opened: {openedPercent}%
+      </p>
+      <div className="genesis-win-buttons">
+        <button
+          className="topic-auto-buy think-button"
+          type="button"
+          onClick={onKeepGoing}
+        >
+          Keep Going
+        </button>
+        <button
+          className="topic-auto-buy think-button"
+          type="button"
+          onClick={onShare}
+        >
+          {copied ? "Copied!" : "Share"}
+        </button>
+        <button
+          className="topic-auto-buy think-button"
+          type="button"
+          onClick={onReset}
+        >
+          Reset
+        </button>
       </div>
-      {!side && buttons}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -536,7 +460,7 @@ export default function Geneses({
   // The years the longest civilization lasted: its era is the player's
   // level (see bestEra), which sets skillPrice and the Wisdom payout.
   record = 0,
-  // The Population each civilization starts with (more with Mastery).
+  // The Population each civilization starts with (more with Settlers).
   startPopulation,
   debugYearsPerSecond = null,
   // The share of each era's Reconstructions whose events happen (0 to 1).
@@ -545,14 +469,26 @@ export default function Geneses({
   // playing (see forceCatastrophe).
   catastropheRequest = 0,
   // Debug: each change shows every Reconstruction event with its own text,
-  // one after another in timeline order (see WRITTEN_EVENT_CARDS); either
+  // one after another in timeline order (see writtenEventCards); either
   // button moves to the next, and the last closes the preview.
   eventPreviewRequest = 0,
   onStart,
   onYear,
   onEnd,
   active = true,
+  // When the game began (ms since the epoch), for a win's total time.
+  startedAt = Date.now(),
+  // How much of Wikipedia the player has opened, in percent.
+  openedPercent = 0,
+  // Erases the game (it asks first).
+  onReset,
 }) {
+  // Dev only: an edit saved in the event text editor shows at once.
+  const [, setTextVersion] = useState(0);
+  useEffect(
+    () => onTextChange(() => setTextVersion((version) => version + 1)),
+    [],
+  );
   // The name the player typed for the next civilization ("" for its
   // default, see defaultCivilizationName).
   const [customName, setCustomName] = useState("");
@@ -656,13 +592,17 @@ export default function Geneses({
     );
   };
 
-  // Pressing A: one year, unless an event or the end
-  // waits.
+  // Pressing A: the era's yearsPerAdvance, so every era takes about as
+  // many presses; an event or the end stops it early.
   const advanceManually = () => {
     const base = civRef.current;
     if (!base) return;
     if (base.ended || base.pendingEvent !== null) return;
-    const next = advanceYear(base, { eventChance: eventChanceRef.current });
+    let next = base;
+    for (let years = yearsPerAdvance(base.era); years > 0; years--) {
+      if (next.ended || next.pendingEvent !== null) break;
+      next = advanceYear(next, { eventChance: eventChanceRef.current });
+    }
     clockRef.current = 0;
     civRef.current = next;
     setRun((current) =>
@@ -670,15 +610,15 @@ export default function Geneses({
     );
   };
 
-  // Debug's preview of the events: the index shown in PREVIEW_EVENTS, or
-  // null.
+  // Debug's preview of the events: the index shown in previewEvents(), or
+  // null. The events are worked out each render, so an edit shows at once.
   const [preview, setPreview] = useState(null);
   // From 0, so a request made as the tab first appears still shows.
   const lastPreviewRequest = useRef(0);
   useEffect(() => {
     if (lastPreviewRequest.current === eventPreviewRequest) return;
     lastPreviewRequest.current = eventPreviewRequest;
-    setPreview(PREVIEW_EVENTS.length > 0 ? 0 : null);
+    setPreview(previewEvents().length > 0 ? 0 : null);
   }, [eventPreviewRequest]);
 
   const lastCatastropheRequest = useRef(catastropheRequest);
@@ -706,7 +646,7 @@ export default function Geneses({
     return () => clearInterval(timer);
   }, [running]);
 
-  // A moves the civilization on a year while the tab shows; held down, the
+  // A moves the civilization on (see advanceManually) while the tab shows; held down, the
   // key's repeat keeps it going.
   const advanceRef = useRef(advanceManually);
   advanceRef.current = advanceManually;
@@ -753,23 +693,29 @@ export default function Geneses({
         : current,
     );
 
+  // Once a won civilization's finale has played out (see GenesisBackdrop),
+  // the game's total time then (ms), which its box shows; null before.
+  const [winTime, setWinTime] = useState(null);
+
   const next = () => {
+    setWinTime(null);
     setRun(null);
     setSkills(prefill());
   };
 
-  if (preview !== null) {
+  const shownPreview = preview === null ? null : previewEvents()[preview];
+  if (shownPreview) {
+    const count = previewEvents().length;
     const advancePreview = () =>
-      setPreview((index) =>
-        index + 1 < PREVIEW_EVENTS.length ? index + 1 : null,
-      );
+      setPreview((index) => (index + 1 < count ? index + 1 : null));
     return (
       <div className="geneses">
+        {import.meta.env.DEV && <EventEditorLink />}
         <div className="genesis-stage">
           <div className="genesis-board-area">
             <GenesisBackdrop year={0} population={0} skills={{}} />
             <EventBox
-              event={PREVIEW_EVENTS[preview]}
+              event={shownPreview}
               onAnswer={advancePreview}
             />
           </div>
@@ -779,16 +725,17 @@ export default function Geneses({
   }
 
   if (run) {
-    const event = eventView(civ, purchasedItems, run.name);
+    const event = eventView(civ, purchasedItems, run.name, run.record);
     // The level this civilization leaves the player at, and whether it
     // reached a new era for the first time.
     const levelAfter = bestEra(Math.max(run.record, civ.year));
     const newLevel = levelAfter > bestEra(run.record);
     return (
       <div className="geneses">
+        {import.meta.env.DEV && <EventEditorLink />}
         <div className="genesis-stage">
-          {/* The player moves time on with A. */}
-          {!running && (
+          {/* The player moves time on with A (a win plays out by itself). */}
+          {!running && !civ.won && (
             <p
               className={`genesis-advance${waiting ? "" : " genesis-advance-idle"}`}
             >
@@ -801,21 +748,23 @@ export default function Geneses({
               year={civ.year}
               population={civ.population}
               skills={run.skills}
+              waiting={civ.pendingEvent !== null}
+              finale={civ.won}
+              onFinaleEnd={() => setWinTime(Date.now() - startedAt)}
             />
             {event && <EventBox event={event} onAnswer={answer} />}
-            {civ.ended && (
+            {civ.ended && !civ.won && (
               <div className="genesis-box genesis-result-box">
-                <h2 className="genesis-title">
-                  {civ.won ? run.name : `${run.name} Collapse`}
-                </h2>
+                <h2 className="genesis-title">{`${run.name} Collapse`}</h2>
                 <p className="genesis-result">
-                  {civ.won
-                    ? `Endured ${formatNumber(civ.year)} years. You win!`
-                    : `Lasted ${formatNumber(civ.year)} ${civ.year === 1 ? "year" : "years"}, into the ${ERAS[civ.era].name}.`}
+                  {`Lasted ${formatNumber(civ.year)} ${civ.year === 1 ? "year" : "years"}, into ${eraPhrase(ERAS[civ.era])}.`}
                 </p>
                 {newLevel && (
                   <p className="genesis-result genesis-reached">
-                    Reached {ERAS[levelAfter].name}!
+                    New Era Reached!
+                    <br />
+                    Wisdom Payout ↑
+                    <span className="genesis-level-detail">Skills cost ↑</span>
                   </p>
                 )}
                 <p className="genesis-result">
@@ -833,6 +782,15 @@ export default function Geneses({
                   Continue
                 </button>
               </div>
+            )}
+            {civ.won && winTime !== null && (
+              <WinBox
+                name={run.name}
+                time={winTime}
+                openedPercent={openedPercent}
+                onKeepGoing={next}
+                onReset={onReset}
+              />
             )}
           </div>
           <div className="genesis-status">
@@ -868,6 +826,7 @@ export default function Geneses({
   // will sit once it starts: the box over an empty board, the bar under it.
   return (
     <div className="geneses">
+      {import.meta.env.DEV && <EventEditorLink />}
       <div className="genesis-stage">
         <div className="genesis-board-area">
           <div className="genesis-board">
@@ -914,6 +873,7 @@ export default function Geneses({
                       className="topic-auto-buy room-auto-button"
                       disabled={count <= 0}
                       aria-label={`Remove one ${skill.name}`}
+                      repeatMs={SKILL_HOLD_REPEAT_MS}
                       onStep={(step) => change(skill.id, -step)}
                     >
                       −
@@ -927,6 +887,7 @@ export default function Geneses({
                       }
                       aria-label={`Add one ${skill.name}`}
                       title={`${amount(skillPrice)} ${currency.name} each`}
+                      repeatMs={SKILL_HOLD_REPEAT_MS}
                       onStep={(step) => change(skill.id, step)}
                     >
                       +

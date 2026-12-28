@@ -1,0 +1,490 @@
+{
+  "reconstructions": {
+    "wisdom-fire": {
+      "title": "A brisk night",
+      "desc": "When night falls, your family is cold. Your daughter coughs. The night sky above you is so wide and bright, as if no one has ever defied it.",
+      "no": "Go to sleep cold",
+      "yes": "Start a fire [Fire]",
+      "image": {
+        "source": "Campfire",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Campfire_Pinecone.png/250px-Campfire_Pinecone.png",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Campfire_Pinecone.png/500px-Campfire_Pinecone.png 2x",
+        "width": 250,
+        "height": 333,
+        "caption": "A campfire made using twigs and pine cones.",
+        "displayWidth": 150
+      }
+    },
+    "wisdom-counting": {
+      "title": "A favor",
+      "desc": "Your neighbor returns your sheep, remarking of their good health. Your gut tells you something is wrong, but you don’t want to make any false accusations.",
+      "no": "Bid him good bye",
+      "yes": "Tell him there’s 2 missing [Counting]",
+      "image": {
+        "source": "Ishango bone",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/d/d1/IshangoColumnC.png",
+        "width": 400,
+        "height": 90,
+        "caption": "Second (or \"right\") column, from bottom to top."
+      }
+    },
+    "wisdom-oral-tradition": {
+      "title": "Progeny",
+      "desc": "There are so many things that your children don’t know.",
+      "no": "Let them fend for themselves",
+      "yes": "Tell them stories [Oral tradition]",
+      "image": {
+        "source": "Storytelling",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/John_Everett_Millais_%281829-1896%29_-_The_Boyhood_of_Raleigh_-_N01691_-_National_Gallery.jpg/250px-John_Everett_Millais_%281829-1896%29_-_The_Boyhood_of_Raleigh_-_N01691_-_National_Gallery.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/John_Everett_Millais_%281829-1896%29_-_The_Boyhood_of_Raleigh_-_N01691_-_National_Gallery.jpg/500px-John_Everett_Millais_%281829-1896%29_-_The_Boyhood_of_Raleigh_-_N01691_-_National_Gallery.jpg 2x",
+        "width": 250,
+        "height": 213,
+        "caption": "[The Boyhood of Raleigh](https://en.wikipedia.org/wiki/The_Boyhood_of_Raleigh) by Sir [John Everett Millais](https://en.wikipedia.org/wiki/John_Everett_Millais), oil on canvas, 1870."
+      }
+    },
+    "wisdom-agriculture": {
+      "title": "A bad winter",
+      "desc": "You’re tired of searching for food, chasing your next meal. The wild grains in the east are always bountiful; you wonder if there's a use for those dry seeds.",
+      "no": "Scrounge for food",
+      "yes": "Plant crops [Agriculture]",
+      "image": {
+        "source": "History of agriculture",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Maler_der_Grabkammer_des_Sennudem_001.jpg/250px-Maler_der_Grabkammer_des_Sennudem_001.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Maler_der_Grabkammer_des_Sennudem_001.jpg/500px-Maler_der_Grabkammer_des_Sennudem_001.jpg 2x",
+        "width": 250,
+        "height": 163,
+        "caption": "Ploughing with a yoke of horned cattle in Ancient Egypt. Painting from the burial chamber of Sennedjem, c. 1200 BC."
+      }
+    },
+    "wisdom-bow-and-arrow": {
+      "title": "On the hunt",
+      "desc": "The creatures in the forest are too quick for your spears, too strong for your darts. Something in the middle would be best.",
+      "no": "Let your prey escape",
+      "yes": "Learn archery [Bow and Arrow]",
+      "image": {
+        "source": "Bow and arrow",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Scythians_shooting_with_bows_Kertch_antique_Panticapeum_Ukrainia_4th_century_BCE.jpg/250px-Scythians_shooting_with_bows_Kertch_antique_Panticapeum_Ukrainia_4th_century_BCE.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Scythians_shooting_with_bows_Kertch_antique_Panticapeum_Ukrainia_4th_century_BCE.jpg/500px-Scythians_shooting_with_bows_Kertch_antique_Panticapeum_Ukrainia_4th_century_BCE.jpg 2x",
+        "width": 250,
+        "height": 189,
+        "caption": "Scythians shooting with bows, Panticapeum (modern Kertch), 4th century BCE."
+      }
+    },
+    "wisdom-the-wheel": {
+      "title": "Pain",
+      "desc": "Your family needs a house, but lugging materials day in and day out strains your back.\n\nAt least you can roll the logs. If only other things could move like that.",
+      "no": "Keep carrying",
+      "yes": "Wheel them [The Wheel]",
+      "image": {
+        "source": "Wheel",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Ljubljana_Marshes_Wheel_with_axle_%28oldest_wooden_wheel_yet_discovered%29.jpg/250px-Ljubljana_Marshes_Wheel_with_axle_%28oldest_wooden_wheel_yet_discovered%29.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Ljubljana_Marshes_Wheel_with_axle_%28oldest_wooden_wheel_yet_discovered%29.jpg/500px-Ljubljana_Marshes_Wheel_with_axle_%28oldest_wooden_wheel_yet_discovered%29.jpg 2x",
+        "width": 250,
+        "height": 191,
+        "caption": "The Ljubljana Marshes Wheel with axle, the oldest wooden wheel yet discovered (c. 3130 BCE)."
+      }
+    },
+    "wisdom-writing": {
+      "title": "Record-keeping",
+      "desc": "There are things the poets forget: the names of minor gods, the trade routes, the punishments for theft.",
+      "no": "Keep forgetting",
+      "yes": "Write them down [Writing]",
+      "image": {
+        "source": "Writing",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Cuneiform_tablet_of_merchant%27s_goods%2C_Ur_III_Period%2C_c._2100-2000_BC_-_Harvard_Semitic_Museum_-_Cambridge%2C_MA_-_DSC06143.jpg/250px-Cuneiform_tablet_of_merchant%27s_goods%2C_Ur_III_Period%2C_c._2100-2000_BC_-_Harvard_Semitic_Museum_-_Cambridge%2C_MA_-_DSC06143.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Cuneiform_tablet_of_merchant%27s_goods%2C_Ur_III_Period%2C_c._2100-2000_BC_-_Harvard_Semitic_Museum_-_Cambridge%2C_MA_-_DSC06143.jpg/500px-Cuneiform_tablet_of_merchant%27s_goods%2C_Ur_III_Period%2C_c._2100-2000_BC_-_Harvard_Semitic_Museum_-_Cambridge%2C_MA_-_DSC06143.jpg 2x",
+        "width": 250,
+        "height": 348,
+        "caption": "A cuneiform tablet.",
+        "displayWidth": 155
+      }
+    },
+    "wisdom-money": {
+      "title": "At the market",
+      "desc": "A traveler offers you strange, glassy beads in exchange for barley. You roll them in your hand, skeptical.",
+      "no": "Decline",
+      "yes": "Accept [Money]",
+      "image": {
+        "source": "Shell money",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Cypraea-moneta-001.jpg/250px-Cypraea-moneta-001.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Cypraea-moneta-001.jpg/500px-Cypraea-moneta-001.jpg 2x",
+        "width": 250,
+        "height": 71,
+        "caption": "1742 drawing of shells of the money cowry, Monetaria moneta.",
+        "displayWidth": 285
+      }
+    },
+    "wisdom-astronomy": {
+      "title": "A clear night",
+      "desc": "What are those lights in the sky? Surely they are glimpses of God, harboring secrets of our existence, if only we could reach them.",
+      "no": "Live in ignorance",
+      "yes": "Look closer [Astronomy]",
+      "image": {
+        "source": "Astronomy",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Ct-33-planisphere.jpg/250px-Ct-33-planisphere.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Ct-33-planisphere.jpg/500px-Ct-33-planisphere.jpg 2x",
+        "width": 250,
+        "height": 248,
+        "caption": "A Babylonian planisphere (7th century BCE), an early astronomical instrument.",
+        "displayWidth": 190
+      }
+    },
+    "wisdom-democracy": {
+      "title": "A meeting",
+      "desc": "Everyone’s heard the rumors: declaring war, increasing taxes. Voices clamor on the hill, vying to be heard.",
+      "no": "Let the aristoi decide",
+      "yes": "Cast votes [Democracy]",
+      "image": {
+        "source": "Democracy",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Discurso_funebre_pericles.PNG/250px-Discurso_funebre_pericles.PNG",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Discurso_funebre_pericles.PNG/500px-Discurso_funebre_pericles.PNG 2x",
+        "width": 250,
+        "height": 199,
+        "caption": "Nineteenth-century painting by [Philipp Foltz](https://en.wikipedia.org/wiki/Philipp_Foltz) depicting the Athenian politician [Pericles](https://en.wikipedia.org/wiki/Pericles) delivering his famous [funeral oration](https://en.wikipedia.org/wiki/Pericles%27_funeral_oration) in front of the [Assembly](https://en.wikipedia.org/wiki/Ecclesia_%28ancient_Athens%29)."
+      }
+    },
+    "wisdom-geometry": {
+      "title": "After the flood",
+      "desc": "Boundaries have been washed away. Your neighbor claims your flax fields, but you can still see the landmarks at the edges of the property, the invisible divisions they create.",
+      "no": "Take his word",
+      "yes": "Remeasure [Geometry]",
+      "image": {
+        "source": "Rope stretcher",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Rope_stretching.jpg/500px-Rope_stretching.jpg",
+        "width": 400,
+        "height": 128,
+        "caption": "A rope being used to measure fields. Taken from the Tomb of [Menna](https://en.wikipedia.org/wiki/Menna), [TT69](https://en.wikipedia.org/wiki/TT69)."
+      }
+    },
+    "wisdom-libraries": {
+      "title": "A dilemma",
+      "desc": "The king has many scrolls, more than anyone could read in a lifetime. They hold the secrets of a thousand civilizations, but they’re fading fast, quick to burn, easy to ruin.",
+      "no": "Lose knowledge",
+      "yes": "Store them safely [Libraries]",
+      "image": {
+        "source": "Library of Alexandria",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Ancientlibraryalex.jpg/250px-Ancientlibraryalex.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Ancientlibraryalex.jpg/500px-Ancientlibraryalex.jpg 2x",
+        "width": 250,
+        "height": 254,
+        "caption": "Nineteenth-century artistic rendering of the Library of Alexandria by the German artist O. Von Corven, based partially on the archaeological evidence available at that time."
+      }
+    },
+    "wisdom-algebra": {
+      "title": "Reading the will",
+      "desc": "The man surprises everyone by leaving such a large inheritance. What a headache: unresolved debts and gifts abound. The oldest just wants to know what he gets after the burial.",
+      "no": "Shrug",
+      "yes": "Calculate it [Algebra]",
+      "image": {
+        "source": "Al-Khwarizmi",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/2/23/Image-Al-Kit%C4%81b_al-mu%E1%B8%ABta%E1%B9%A3ar_f%C4%AB_%E1%B8%A5is%C4%81b_al-%C4%9Fabr_wa-l-muq%C4%81bala.jpg",
+        "width": 240,
+        "height": 380,
+        "caption": "A page from al-Khwārizmī's [Algebra](https://en.wikipedia.org/wiki/Al-Jabr).",
+        "displayWidth": 175
+      }
+    },
+    "wisdom-medicine": {
+      "title": "A premonition",
+      "desc": "The woman is brought in with her head burning, her humors unbalanced. She’ll be the first of many.",
+      "no": "Pray and wait",
+      "yes": "Treat her fever [Medicine]",
+      "image": {
+        "source": "Humorism",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Quinta_Essentia_%28Thurneisse%29_illustration_Alchemic_approach_to_four_humors_in_relation_to_the_four_elements_and_zodiacal_signs.jpg/250px-Quinta_Essentia_%28Thurneisse%29_illustration_Alchemic_approach_to_four_humors_in_relation_to_the_four_elements_and_zodiacal_signs.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Quinta_Essentia_%28Thurneisse%29_illustration_Alchemic_approach_to_four_humors_in_relation_to_the_four_elements_and_zodiacal_signs.jpg/500px-Quinta_Essentia_%28Thurneisse%29_illustration_Alchemic_approach_to_four_humors_in_relation_to_the_four_elements_and_zodiacal_signs.jpg 2x",
+        "width": 250,
+        "height": 328,
+        "caption": "16th-century German illustration of the four humors: Flegmat (phlegm), Sanguin (blood), Coleric (yellow bile) and Melanc (black bile), divided between the male and female sexes",
+        "displayWidth": 220
+      }
+    }
+  },
+  "catastrophes": {
+    "war": {
+      "title": "War",
+      "desc": "Riders appear on the ridge at dawn, their spears catching the light. Their chieftain demands your fields, your herds, and your daughters.",
+      "byEra": [
+        {
+          "eras": [
+            "prehistory",
+            "stone",
+            "bronze"
+          ],
+          "desc": "The city-state to the south wants control of the trade routes. Decades of rivalry have left your people thirsty for blood.",
+          "labels": {
+            "diplomacy": "Reach an agreement",
+            "population": "Go to war"
+          },
+          "image": {
+            "source": "Sumer",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Standard_of_Ur_chariots.jpg/500px-Standard_of_Ur_chariots.jpg",
+            "width": 400,
+            "height": 73,
+            "caption": "Early chariots on the [Standard of Ur](https://en.wikipedia.org/wiki/Standard_of_Ur), c. 2600 BC"
+          }
+        },
+        {
+          "eras": [
+            "classical",
+            "medieval",
+            "renaissance"
+          ],
+          "desc": "Rumors say the raiders on horseback pillage at night, leaving only devastation. Your home is only a matter of time.",
+          "labels": {
+            "diplomacy": "Beg for mercy",
+            "population": "Fight back"
+          },
+          "image": {
+            "source": "Looting",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Sebastiaan_Vrancx_%281573-1647%29_-_De_plundering_van_Wommelgem_%281625-1630%29_-_D%C3%BCsseldorf_Museum_Kunstpalast_15-08-2012_15-08-12.JPG/250px-Sebastiaan_Vrancx_%281573-1647%29_-_De_plundering_van_Wommelgem_%281625-1630%29_-_D%C3%BCsseldorf_Museum_Kunstpalast_15-08-2012_15-08-12.JPG",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Sebastiaan_Vrancx_%281573-1647%29_-_De_plundering_van_Wommelgem_%281625-1630%29_-_D%C3%BCsseldorf_Museum_Kunstpalast_15-08-2012_15-08-12.JPG/500px-Sebastiaan_Vrancx_%281573-1647%29_-_De_plundering_van_Wommelgem_%281625-1630%29_-_D%C3%BCsseldorf_Museum_Kunstpalast_15-08-2012_15-08-12.JPG 2x",
+            "width": 250,
+            "height": 161,
+            "caption": "The aftermath of the plundering of the village of [Wommelgem](https://en.wikipedia.org/wiki/Wommelgem) in 1589. [Eighty Years' War](https://en.wikipedia.org/wiki/Eighty_Years%27_War), painting by [Sebastiaen Vrancx](https://en.wikipedia.org/wiki/Sebastiaen_Vrancx)"
+          }
+        },
+        {
+          "eras": [
+            "industrial",
+            "modern"
+          ],
+          "desc": "The dictator breathes death. Countries send prayers and little else, but you know the whole world will be punished if this fury is left untended.",
+          "labels": {
+            "diplomacy": "Send Negotiators",
+            "population": "Send Troops"
+          },
+          "image": {
+            "source": "Dictatorship",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Marines-march-on-Government-Building-Seoul_1962-05-17.jpg/250px-Marines-march-on-Government-Building-Seoul_1962-05-17.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Marines-march-on-Government-Building-Seoul_1962-05-17.jpg/500px-Marines-march-on-Government-Building-Seoul_1962-05-17.jpg 2x",
+            "width": 250,
+            "height": 191,
+            "caption": "Soldiers occupy [Seoul](https://en.wikipedia.org/wiki/Seoul), South Korea, as part of the [May 16 coup](https://en.wikipedia.org/wiki/May_16_coup) that placed General [Park Chung Hee](https://en.wikipedia.org/wiki/Park_Chung_Hee) in power."
+          }
+        },
+        {
+          "eras": [
+            "transhumanist",
+            "interstellar"
+          ],
+          "desc": "The Mars Colony demands independence, citing unfair taxation on clean water. Earth may not be able to afford the loss.",
+          "labels": {
+            "diplomacy": "Come to an agreement",
+            "population": "Start a war"
+          },
+          "image": {
+            "source": "Colonization of Mars",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Possible_exploration_of_the_surface_of_Mars.jpg/250px-Possible_exploration_of_the_surface_of_Mars.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Possible_exploration_of_the_surface_of_Mars.jpg/500px-Possible_exploration_of_the_surface_of_Mars.jpg 2x",
+            "width": 250,
+            "height": 324,
+            "caption": "Various technologies and devices for Mars are shown in this conceptual illustration of a Mars base."
+          }
+        }
+      ]
+    },
+    "plague": {
+      "title": "Plague",
+      "desc": "A fever moves from house to house. The sick break out in dark sores, and the healthy begin to flee the city.",
+      "byEra": [
+        {
+          "eras": [
+            "prehistory",
+            "stone",
+            "bronze",
+            "classical",
+            "medieval",
+            "renaissance"
+          ],
+          "desc": "A fever moves from house to house. The sick grow swollen lumps in the morning and stop breathing by night.",
+          "image": {
+            "source": "Plagues of Egypt",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg/250px-Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg/500px-Spanish_15th_Century%2C_Massacre_of_the_Firstborn_and_Egyptian_Darkness%2C_c._1490%2C_NGA_3930.jpg 2x",
+            "width": 250,
+            "height": 178,
+            "caption": "Spanish 15th century, Massacre of the Firstborn and Egyptian Darkness, c. 1490, hand-colored woodcut"
+          }
+        },
+        {
+          "eras": [
+            "industrial",
+            "modern"
+          ],
+          "desc": "A new type of virus originates from the jungle, ten times more contagious than the flu. A pandemic is declared within weeks.",
+          "image": {
+            "source": "COVID-19 pandemic",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/13981214000744637189356214810969_%D9%86%D8%B4%D8%B3%D8%AA_%D9%85%D8%AF%DB%8C%D8%B1%D8%A7%D9%86_%D8%B4%D9%87%D8%B1%DB%8C_%D8%A8%D8%A7_%D9%86%D9%85%D8%A7%DB%8C%D9%86%D8%AF%DA%AF%D8%A7%D9%86_%D8%B3%D8%A7%D8%B2%D9%85%D8%A7%D9%86_%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA_%D8%AC%D9%87%D8%A7%D9%86%DB%8C.jpg/250px-13981214000744637189356214810969_%D9%86%D8%B4%D8%B3%D8%AA_%D9%85%D8%AF%DB%8C%D8%B1%D8%A7%D9%86_%D8%B4%D9%87%D8%B1%DB%8C_%D8%A8%D8%A7_%D9%86%D9%85%D8%A7%DB%8C%D9%86%D8%AF%DA%AF%D8%A7%D9%86_%D8%B3%D8%A7%D8%B2%D9%85%D8%A7%D9%86_%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA_%D8%AC%D9%87%D8%A7%D9%86%DB%8C.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/13981214000744637189356214810969_%D9%86%D8%B4%D8%B3%D8%AA_%D9%85%D8%AF%DB%8C%D8%B1%D8%A7%D9%86_%D8%B4%D9%87%D8%B1%DB%8C_%D8%A8%D8%A7_%D9%86%D9%85%D8%A7%DB%8C%D9%86%D8%AF%DA%AF%D8%A7%D9%86_%D8%B3%D8%A7%D8%B2%D9%85%D8%A7%D9%86_%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA_%D8%AC%D9%87%D8%A7%D9%86%DB%8C.jpg/500px-13981214000744637189356214810969_%D9%86%D8%B4%D8%B3%D8%AA_%D9%85%D8%AF%DB%8C%D8%B1%D8%A7%D9%86_%D8%B4%D9%87%D8%B1%DB%8C_%D8%A8%D8%A7_%D9%86%D9%85%D8%A7%DB%8C%D9%86%D8%AF%DA%AF%D8%A7%D9%86_%D8%B3%D8%A7%D8%B2%D9%85%D8%A7%D9%86_%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA_%D8%AC%D9%87%D8%A7%D9%86%DB%8C.jpg 2x",
+            "width": 250,
+            "height": 152,
+            "caption": "[World Health Organization](https://en.wikipedia.org/wiki/World_Health_Organization) representatives holding joint meeting with [Tehran](https://en.wikipedia.org/wiki/Tehran) city administrators in March 2020",
+            "displayWidth": 250
+          }
+        },
+        {
+          "eras": [
+            "transhumanist",
+            "interstellar"
+          ],
+          "desc": "A synthetic virus with anarchist origins creates an interplanetary pandemic. The nanotechnology outsmarts vaccines, survives airlock and near absolute zero.",
+          "image": {
+            "source": "Synthetic virology",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/PhiX174.jpg/250px-PhiX174.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/PhiX174.jpg/500px-PhiX174.jpg 2x",
+            "width": 250,
+            "height": 230,
+            "caption": "The capsid structure of the bacteriophage ΦX174, the first DNA virus synthesized de novo."
+          }
+        }
+      ]
+    },
+    "famine": {
+      "title": "Famine",
+      "desc": "A blight passes; the crops wilt and gray. At first, the children cry out of hunger, and then they fall silent.",
+      "byEra": [
+        {
+          "eras": [
+            "prehistory",
+            "stone",
+            "bronze",
+            "classical",
+            "medieval",
+            "renaissance",
+            "industrial",
+            "modern",
+            "transhumanist",
+            "interstellar"
+          ],
+          "desc": "A blight passes; the crops wilt and gray. At first, the children cry out of hunger, and then they fall silent.",
+          "image": {
+            "source": "Famine",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Great_Tenmei_Famine_Map_Artwork.png/250px-Great_Tenmei_Famine_Map_Artwork.png",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Great_Tenmei_Famine_Map_Artwork.png/500px-Great_Tenmei_Famine_Map_Artwork.png 2x",
+            "width": 250,
+            "height": 349,
+            "caption": "[Great Tenmei famine](https://en.wikipedia.org/wiki/Great_Tenmei_famine) in Japan (1782–1788)",
+            "displayWidth": 180
+          }
+        }
+      ]
+    },
+    "disaster": {
+      "title": "Natural Disaster",
+      "desc": "The ground shakes and the rivers rise. Homes are lost overnight, and the land your people knew is no longer safe.",
+      "variants": [
+        {
+          "desc": "Fire cascades down the hills like an incandescent wave. Dark haze blooms in the sky, smothering you.",
+          "labels": {
+            "population": "Fight back",
+            "navigation": "Escape"
+          },
+          "image": {
+            "source": "Wildfire",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Incendio_en_Caracas_%284515878847%29.jpg/250px-Incendio_en_Caracas_%284515878847%29.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Incendio_en_Caracas_%284515878847%29.jpg/500px-Incendio_en_Caracas_%284515878847%29.jpg 2x",
+            "width": 250,
+            "height": 167,
+            "caption": "A wildfire in Venezuela during a [drought](https://en.wikipedia.org/wiki/Drought)."
+          }
+        },
+        {
+          "desc": "The grounds shake and the oceans retreat before swallowing you whole.",
+          "labels": {
+            "population": "Protect your home",
+            "navigation": "Escape"
+          },
+          "image": {
+            "source": "1792 Unzen landslide and tsunami",
+            "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg/250px-%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg",
+            "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg/500px-%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg 2x",
+            "width": 250,
+            "height": 186,
+            "caption": "\"Shimabara Taihen Daichizu\" (Great Map of the Shimabara Catastrophe)"
+          }
+        }
+      ]
+    }
+  },
+  "eraGifts": {
+    "stone": {
+      "source": "Stone Age",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg/250px-Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg/500px-Kiuruveden_reik%C3%A4kirves_-_Stone_axe_of_Kiuruvesi.jpg 2x",
+      "width": 250,
+      "height": 368,
+      "caption": "Stone Age [hand axe](https://en.wikipedia.org/wiki/Hand_axe) engraved with human face found from [Kiuruvesi](https://en.wikipedia.org/wiki/Kiuruvesi), [Finland](https://en.wikipedia.org/wiki/Finland)",
+      "displayWidth": 140
+    },
+    "classical": {
+      "source": "Aristotle",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Aristotle_Altemps_Inv8575.jpg/250px-Aristotle_Altemps_Inv8575.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Aristotle_Altemps_Inv8575.jpg/500px-Aristotle_Altemps_Inv8575.jpg 2x",
+      "width": 250,
+      "height": 335,
+      "caption": "Roman copy of a [Greek bust](https://en.wikipedia.org/wiki/Ancient_Greek_sculpture) of Aristotle",
+      "displayWidth": 140
+    },
+    "medieval": {
+      "source": "Early Middle Ages",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Sutton_Hoo_helmet_2016.png/250px-Sutton_Hoo_helmet_2016.png",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Sutton_Hoo_helmet_2016.png/500px-Sutton_Hoo_helmet_2016.png 2x",
+      "width": 250,
+      "height": 358,
+      "caption": "The [Sutton Hoo helmet](https://en.wikipedia.org/wiki/Sutton_Hoo_helmet), an [Anglo-Saxon](https://en.wikipedia.org/wiki/Anglo-Saxons) helmet from the early 7th century",
+      "displayWidth": 145
+    },
+    "bronze": {
+      "source": "Bronze Age",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Dotaku_LACMA_M.58.9.3_%281_of_2%29.jpg/250px-Dotaku_LACMA_M.58.9.3_%281_of_2%29.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Dotaku_LACMA_M.58.9.3_%281_of_2%29.jpg/500px-Dotaku_LACMA_M.58.9.3_%281_of_2%29.jpg 2x",
+      "width": 250,
+      "height": 403,
+      "caption": "2nd-centuryBC Yayoi [dōtaku](https://en.wikipedia.org/wiki/Dōtaku) bronze bell",
+      "displayWidth": 160
+    },
+    "renaissance": {
+      "source": "Renaissance",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Da_Vinci_Vitruve_Luc_Viatour.jpg/250px-Da_Vinci_Vitruve_Luc_Viatour.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Da_Vinci_Vitruve_Luc_Viatour.jpg/500px-Da_Vinci_Vitruve_Luc_Viatour.jpg 2x",
+      "width": 250,
+      "height": 340,
+      "caption": "[Leonardo da Vinci](https://en.wikipedia.org/wiki/Leonardo_da_Vinci)'s [Vitruvian Man](https://en.wikipedia.org/wiki/Vitruvian_Man) (c. 1490)",
+      "displayWidth": 195
+    },
+    "industrial": {
+      "source": "Industrial Revolution",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Bomullsfabrik.jpg/250px-Bomullsfabrik.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Bomullsfabrik.jpg/500px-Bomullsfabrik.jpg 2x",
+      "width": 250,
+      "height": 211,
+      "caption": "Manchester cotton mill c. 1834"
+    },
+    "modern": {
+      "source": "IMac G3",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/IMac_G3_color_carousel.gif/250px-IMac_G3_color_carousel.gif",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/IMac_G3_color_carousel.gif/500px-IMac_G3_color_carousel.gif 2x",
+      "width": 250,
+      "height": 171,
+      "caption": "All thirteen colors of the iMac G3"
+    },
+    "transhumanist": {
+      "source": "Gentechnik",
+      "sourceLang": "de",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/GFP_Mice_01.jpg/250px-GFP_Mice_01.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/GFP_Mice_01.jpg/500px-GFP_Mice_01.jpg 2x",
+      "width": 250,
+      "height": 195,
+      "caption": "Mice under UV light. In the middle, an unmodified mouse; on the left and right, animals that have been genetically modified to produce green fluorescent protein in some parts of their bodies."
+    },
+    "interstellar": {
+      "source": "Dyson sphere",
+      "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Dyson_Swarm_realistic_representation_cropped.jpg/250px-Dyson_Swarm_realistic_representation_cropped.jpg",
+      "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Dyson_Swarm_realistic_representation_cropped.jpg/500px-Dyson_Swarm_realistic_representation_cropped.jpg 2x",
+      "width": 250,
+      "height": 337,
+      "caption": "A depiction of a hypothetical Dyson swarm surrounding a star"
+    }
+  }
+}

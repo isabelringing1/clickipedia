@@ -16,6 +16,7 @@ import {
 } from "./game/categoryChoices.js";
 import { CURRENCY_BY_COLUMN } from "./game/currencies.js";
 import { categoryLevel, categoryOutput, nextLevelCard } from "./game/categoryLevels.js";
+import HoldButton from "./HoldButton";
 import ShopCard from "./ShopCard";
 import { TopicProgress, topicStats } from "./TopicTaxonomy";
 import { formatTopic } from "./util.js";
@@ -226,20 +227,6 @@ function RoomUpgradeButton({ card, canBuy, roomName, onBuy }) {
   );
 }
 
-// The article the player last had open in a room: the one they last
-// clicked, or the one shown when they entered it. Saves from before that was
-// tracked fall back to the last article they opened by hand. Null if they
-// haven't opened any there yet.
-function lastPlayerOpenedTitle(state) {
-  if (state?.lastOpenedTitle) return state.lastOpenedTitle;
-  const history = state?.history ?? [];
-  for (let i = history.length - 1; i >= 0; i -= 1) {
-    const entry = history[i];
-    if (entry.kind === "article" && entry.source !== "auto") return entry.title;
-  }
-  return null;
-}
-
 function RoomCard({
   room,
   stacked,
@@ -265,7 +252,6 @@ function RoomCard({
   const name = roomDisplayName(room, state);
   const enterable = room.category !== null;
   const opening = useOpeningTitle(state, room.autos, sameCategoryIndex);
-  const lastOpened = lastPlayerOpenedTitle(state);
   // Autos open articles faster with each Vital Article. Each new article
   // earns 1 Knowledge; a category room also earns its level's output once
   // per ARTICLES_PER_CURRENCY articles.
@@ -274,10 +260,39 @@ function RoomCard({
   const output = currency ? categoryOutput(currency.id, purchasedItems) : 1;
   // Articles of the room's category opened so far, out of all of them.
   const stats = progress && topicStats(progress.room, progress.total);
+  // Every article of the room's category has been opened.
+  const full = Boolean(
+    stats && progress.total > 0 && stats.opened >= progress.total,
+  );
+  // Where the tooltip hangs (under the card's lower left corner) while the
+  // card is hovered; null when it isn't. It is portaled to the body so the
+  // scrolling rooms page can't clip it and it shows over the right column.
+  const [tooltipAnchor, setTooltipAnchor] = useState(null);
+  // Over the - and + or the upgrade button, their own tooltips show instead.
+  const [tooltipSuppressed, setTooltipSuppressed] = useState(false);
+  const trackTooltip = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltipAnchor({ x: rect.left, y: rect.bottom + 6 });
+    setTooltipSuppressed(
+      Boolean(
+        event.target.closest?.(".room-auto-button, .room-upgrade-button"),
+      ),
+    );
+  };
   // An element rather than a data-tooltip, so the currency can be
   // underlined in its column's color.
-  const tooltip = (
-    <span className="room-card-tooltip" role="tooltip">
+  const tooltip = createPortal(
+    <span
+      className={`room-card-tooltip${
+        tooltipAnchor && !tooltipSuppressed ? " room-card-tooltip-visible" : ""
+      }`}
+      role="tooltip"
+      style={
+        tooltipAnchor
+          ? { left: `${tooltipAnchor.x}px`, top: `${tooltipAnchor.y}px` }
+          : undefined
+      }
+    >
       {stats && (
         <span>
           <SmoothNumber value={stats.opened} />/{formatNumber(progress.total)} (
@@ -297,14 +312,20 @@ function RoomCard({
           /s
         </span>
       )}
-      {lastOpened && <span>Last Opened: {formatTopic(lastOpened)}</span>}
-    </span>
+      {full && state && (
+        <span>
+          All {titleCase(categoryName(state.label))} articles have been opened.
+        </span>
+      )}
+      {full && room.autos > 0 && <span>Autos are ineffective.</span>}
+    </span>,
+    document.body,
   );
   return (
     <div
       className={`room-card${stacked ? " room-card-stacked" : ""}${
         enterable ? " room-card-enterable" : ""
-      }`}
+      }${full ? " room-card-full" : ""}`}
       // Clicking anywhere on the card enters the room, except its - and +
       // buttons, its upgrade button (and the category picker of a room still
       // choosing).
@@ -318,6 +339,9 @@ function RoomCard({
         onEnter(room);
       }}
       style={{ "--room-fill": `${Math.min(100, (100 * room.autos) / limit)}%` }}
+      onMouseEnter={trackTooltip}
+      onMouseMove={trackTooltip}
+      onMouseLeave={() => setTooltipAnchor(null)}
     >
       {tooltip}
       <div className="room-card-main">
@@ -364,26 +388,28 @@ function RoomCard({
         >
           {formatNumber(room.autos)}/{formatNumber(limit)}
         </span>
-        <button
+        {/* Held down, - empties the room and + fills it as far as the
+            unassigned Autos go. */}
+        <HoldButton
           className="topic-auto-buy room-auto-button hover-tooltip"
-          type="button"
           disabled={!canUnassign}
           data-tooltip={canUnassign ? "Unassign Auto" : undefined}
           aria-label={`Remove an Auto from ${name}`}
-          onClick={() => onUnassignAuto(room.id)}
+          onStep={() => onUnassignAuto(room.id)}
+          onHold={() => onUnassignAuto(room.id, Infinity)}
         >
           −
-        </button>
-        <button
+        </HoldButton>
+        <HoldButton
           className="topic-auto-buy room-auto-button hover-tooltip"
-          type="button"
           disabled={!canAssign}
           data-tooltip={canAssign ? "Assign Auto" : undefined}
           aria-label={`Add an unassigned Auto to ${name}`}
-          onClick={() => onAssignAuto(room.id)}
+          onStep={() => onAssignAuto(room.id)}
+          onHold={() => onAssignAuto(room.id, Infinity)}
         >
           +
-        </button>
+        </HoldButton>
       </div>
       {capacityCard && (
         <RoomUpgradeButton

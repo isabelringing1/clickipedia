@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatYear } from "./format.js";
+import { formatCurrency, formatDuration, formatYear } from "./format.js";
 
 describe("formatCurrency", () => {
   it("shows hundredths under 1,000, tenths under 10,000, whole numbers from 10,000", () => {
@@ -26,5 +26,14 @@ describe("formatYear", () => {
     expect(formatYear(-3500)).toBe("3500 BCE");
     expect(formatYear(820)).toBe("820 CE");
     expect(formatYear(2040)).toBe("2040 CE");
+  });
+});
+
+describe("formatDuration", () => {
+  it("shows hours, minutes and seconds", () => {
+    expect(formatDuration(0)).toBe("0h 0m 0s");
+    expect(formatDuration(65_400)).toBe("0h 1m 5s");
+    expect(formatDuration((52 * 3600 + 3 * 60 + 9) * 1000)).toBe("52h 3m 9s");
+    expect(formatDuration(-5)).toBe("0h 0m 0s");
   });
 });

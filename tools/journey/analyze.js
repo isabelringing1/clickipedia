@@ -86,7 +86,7 @@ export function milestones(run, rules) {
   if (rules.geneses.enabled) {
     m["Geneses tab"] = firstAt(run, (e) => e.kind === "milestone" && e.label === "Geneses tab");
     m["First civilization"] = firstAt(run, (e) => e.kind === "civ");
-    m["Mastery 1"] = firstAt(run, (e) => e.kind === "genesisUpgrade" && e.label === "Mastery 1");
+    m["First Geneses upgrade"] = firstAt(run, (e) => e.kind === "genesisUpgrade");
     m["Civilization of 100 years"] = firstAt(run, (e) => e.kind === "civEnd" && e.years >= 100);
     m["Civilization of 1,000 years"] = firstAt(run, (e) => e.kind === "civEnd" && e.years >= 1000);
   }
@@ -222,7 +222,7 @@ export function summarize(runs, rules) {
     civYearsP90: civYears.length ? quantile(civYears, 0.9) : null,
     genesisWisdomAtEnd: median(runs.map((r) => r.final.genesisWisdom)),
     upgradesAtEnd: Object.fromEntries(
-      Object.keys(rules.geneses.upgrades ?? {}).map((kind) => [kind, median(runs.map((r) => r.final.genesisUpgrades?.[kind] ?? 0))]),
+      (rules.geneses.sold ?? Object.keys(rules.geneses.upgrades ?? {})).map((kind) => [kind, median(runs.map((r) => r.final.genesisUpgrades?.[kind] ?? 0))]),
     ),
     bestEraAtEnd: median(runs.map((r) => r.final.bestEra ?? 0)),
     catastrophesMedian: median(runs.map((r) => (r.final.catastrophes?.population ?? 0) + (r.final.catastrophes?.skills ?? 0) + (r.final.catastrophes?.miracles ?? 0))),

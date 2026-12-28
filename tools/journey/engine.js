@@ -667,9 +667,13 @@ export function simulate(rules, profile, deps, options = {}) {
 
   // --- Geneses -------------------------------------------------------------
   const g = rules.geneses;
-  const skillBudget = () => g.baseSkills + g.masterySkills * (s.genesisUpgrades.mastery ?? 0);
-  const startPopulation = () =>
-    (g.basePopulation ?? 0) + (g.masteryPopulation ?? 0) * (s.genesisUpgrades.mastery ?? 0);
+  const upgradeTotal = (effect) =>
+    Object.entries(s.genesisUpgrades).reduce((sum, [kind, n]) => sum + (g.upgradeEffects?.[kind]?.[effect] ?? 0) * n, 0);
+  const skillBudget = () => g.baseSkills + upgradeTotal("skills");
+  const startPopulation = () => (g.basePopulation ?? 0) + upgradeTotal("population");
+  // Whether the last civilization was handed its whole skill budget (more
+  // skills would have been given out).
+  let budgetFilled = true;
   const eraSpeed = (era) => g.eraSpeeds[Math.min(era, g.eraSpeeds.length - 1)];
   // The player's level is the furthest era a civilization has reached: it
   // sets a skill's price and the Wisdom paid for each year (see skillPrice
@@ -710,6 +714,7 @@ export function simulate(rules, profile, deps, options = {}) {
     const skills = chooseSkills();
     const given = Object.values(skills).reduce((sum, n) => sum + n, 0);
     if (given === 0) return false;
+    budgetFilled = given >= skillBudget();
     const cost = {};
     for (const skill of g.skills) {
       const amount = skills[skill.id] * skillPrice();
@@ -771,14 +776,23 @@ export function simulate(rules, profile, deps, options = {}) {
     event("civEnd", `Civilization ${s.civs}: ${years} years`, { years, record: s.record, gain: wisdom, skills: civ.skills });
   }
 
-  // The Geneses upgrades, bought in Wisdom: the cheapest next one.
+  // The Geneses upgrades, bought in Wisdom: the cheapest next one on sale
+  // (with upgradePolicy "needed", leaving out skills nobody would use).
   function nextGenesisUpgrade() {
-    let best = null;
-    for (const [kind, costs] of Object.entries(g.upgrades)) {
-      const cost = costs[s.genesisUpgrades[kind]];
-      if (cost !== undefined && (!best || cost < best.cost)) best = { kind, cost };
-    }
-    return best;
+    const sold = g.sold ?? Object.keys(g.upgrades);
+    const useful = (kind) =>
+      g.upgradePolicy !== "needed" || budgetFilled || (g.upgradeEffects?.[kind]?.population ?? 0) > 0;
+    const pick = (kinds) => {
+      let best = null;
+      for (const kind of kinds) {
+        const raw = g.upgrades[kind]?.[s.genesisUpgrades[kind]];
+        if (raw === undefined) continue;
+        const cost = Math.round(raw * (g.upgradeCostScale?.[kind] ?? 1));
+        if (!best || cost < best.cost) best = { kind, cost };
+      }
+      return best;
+    };
+    return pick(sold.filter(useful)) ?? pick(sold);
   }
   const genesisUpgradeAffordable = () => {
     const next = s.genesesOpen ? nextGenesisUpgrade() : null;

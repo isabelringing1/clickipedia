@@ -35,7 +35,7 @@ export const EXPAND_COOLDOWN_MS = 60 * 1000;
 const UPGRADES = {
   expand: {
     idPrefix: "reasoning-expand",
-    title: "Expand",
+    title: "Expand Reasoning",
     // Its description names the capacity it adds (see upgradeCard). Dear
     // from the start, so each one is a goal; ×1.5 keeps the late ones
     // within reach of Knowledge.
@@ -124,7 +124,7 @@ function upgradeCard(kind, number) {
     category: "reasoning",
     desc:
       kind === "expand"
-        ? `+${(capacityAfter(number) - capacityAfter(number - 1)).toLocaleString("en")} Reasoning Capacity.`
+        ? `+${(capacityAfter(number) - capacityAfter(number - 1)).toLocaleString("en")} Capacity.`
         : upgrade.desc,
     // Priced in Knowledge.
     resource: "knowledge",

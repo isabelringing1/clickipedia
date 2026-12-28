@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { EVENT_CHANCE } from "./game/civilization.js";
 import { ROOMS_REVEAL_AUTOS } from "./game/autoRooms.js";
+import { formatDuration } from "./format.js";
 
 const isLocalHost = () => {
   const host = window.location.hostname;
@@ -40,8 +41,12 @@ function Debug({
   // or null for the game's.
   genesisEventChance,
   setGenesisEventChance,
+  // When the game began (ms since the epoch): its total time shows.
+  startedAt,
 }) {
   const [showDebug, setShowDebug] = useState(false);
+  // Now, kept current each second while the menu shows, for the total time.
+  const [now, setNow] = useState(() => Date.now());
   const [autosInput, setAutosInput] = useState(String(autos));
   // Left blank: whatever is entered replaces the current Knowledge.
   const [knowledgeInput, setKnowledgeInput] = useState("");
@@ -98,6 +103,13 @@ function Debug({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !showDebug) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [enabled, showDebug]);
 
   if (!enabled || !showDebug) {
     return null;
@@ -157,6 +169,11 @@ function Debug({
 
   return (
     <aside className="debug" aria-label="Debug menu">
+      {Number.isFinite(startedAt) && (
+        <p className="debug-total-time">
+          Total time: {formatDuration(now - startedAt)}
+        </p>
+      )}
       <form className="debug-entry" onSubmit={applyAutos}>
         <label htmlFor="debug-autos">Auto openers</label>
         <input

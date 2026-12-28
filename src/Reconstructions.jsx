@@ -131,6 +131,7 @@ function TimelineEntry({
   scrollerRef,
   hidden,
   peek,
+  firstFuture,
 }) {
   const cardRef = useRef(null);
   const thumbnail = useThumbnail(card.article, cardRef, scrollerRef, hidden);
@@ -141,10 +142,17 @@ function TimelineEntry({
         hidden ? " beyond" : ""
       }${peek ? " peek" : ""}`}
       data-card-id={card.id}
-      style={gap ? { marginLeft: `${gap}px` } : undefined}
+      style={gap ? { marginLeft: `${gap}px`, "--timeline-gap": `${gap}px` } : undefined}
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
+      {/* The present day: a line across the axis, halfway to the entry
+          before the first future one, labelled above it. */}
+      {firstFuture && (
+        <span className="timeline-present" aria-hidden="true">
+          <span className="timeline-present-label">Present day</span>
+        </span>
+      )}
       <div ref={cardRef} className="timeline-card">
         <span className="timeline-card-image">
           {thumbnail && (
@@ -477,6 +485,9 @@ function Reconstructions({
                   scrollerRef={scrollerRef}
                   hidden={index > lastShownIndex}
                   peek={index === lastShownIndex}
+                  firstFuture={
+                    card.future && index > 0 && !WISDOM_CARDS[index - 1].future
+                  }
                 />
               );
             })}

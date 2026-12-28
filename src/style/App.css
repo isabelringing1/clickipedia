@@ -466,8 +466,16 @@ body {
   margin-left: 0;
 }
 
-.genesis-reached {
+/* A first: a new era on the collapse screen, New! on an era's title. */
+.genesis-reached,
+.genesis-new {
+  color: #14866d;
+  font-family: "Helvetica", sans-serif;
   font-weight: 700;
+}
+
+.genesis-reached {
+  text-align: center;
 }
 
 .genesis-resource-empty {
@@ -479,8 +487,9 @@ body {
    left. */
 .genesis-box.genesis-event-box {
   align-items: stretch;
-  /* Wide enough for a 400px image and its frame. */
-  width: min(440px, 90vw);
+  /* Wide enough for a 400px image and its frame, or wider for a wider
+     one (--genesis-image-width, set by EventBox). */
+  width: min(max(440px, calc(var(--genesis-image-width, 0px) + 40px)), 90vw);
   white-space: normal;
 }
 
@@ -511,9 +520,10 @@ body {
   margin-top: 10px;
 }
 
-/* Wider with an image beside the text, so the text keeps room. */
+/* Wider with an image beside the text, so the text keeps room: 300px for
+   the text beside the image. */
 .genesis-box.genesis-event-box.side-image {
-  width: min(520px, 90vw);
+  width: min(calc(var(--genesis-image-width, 220px) + 300px), 90vw);
 }
 
 /* Holds the description and a floating image. */
@@ -631,6 +641,11 @@ body {
   font-size: 13px;
 }
 
+/* A cost a protection Gift has lowered, struck through and fainter. */
+.genesis-unprotected-cost {
+  opacity: 0.6;
+}
+
 /* The [Reconstruction] in a button's label, unbolded. */
 .genesis-event-button-tag {
   font-weight: 400;
@@ -701,7 +716,7 @@ body {
   color: #a2a9b1;
 }
 
-/* The other answer: the plain button, its loss in red. */
+/* A loss that would leave none: what it costs in red. */
 .genesis-event-button-loss .genesis-event-button-detail {
   color: #d33;
 }
@@ -1019,6 +1034,30 @@ body {
   background: #eaecf0;
   color: #a2a9b1;
   cursor: not-allowed;
+}
+
+/* Between the past and the future: a short line across the axis, halfway
+   into the gap before the first future entry (its --timeline-gap), with
+   "Present day" over it, under the cards. */
+.timeline-present {
+  position: absolute;
+  top: calc(var(--timeline-axis) - 9px);
+  left: calc(var(--timeline-gap, 0px) / -2);
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: #72777d;
+  transform: translateX(-1px);
+}
+
+.timeline-present-label {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: italic 11px/1.2 sans-serif;
+  color: #72777d;
+  white-space: nowrap;
 }
 
 .timeline-dot {
@@ -3073,6 +3112,11 @@ body {
   display: none;
 }
 
+.debug-total-time {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .debug {
   position: fixed;
   right: 16px;
@@ -3546,6 +3590,8 @@ body {
   height: 100%;
   min-width: 0;
   min-height: 0;
+  /* Scrolls only vertically: everything shrinks or wraps to fit across. */
+  overflow-x: hidden;
   overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3558,13 +3604,12 @@ body {
 }
 
 /* With the banner open, the middle column scrolls: the page grows to its
-   full height rather than scrolling inside the column too. It still scrolls
-   sideways past its narrowest. */
+   full height rather than scrolling inside the column too. */
 .view-viewport.topics .middle-column.has-banner .rooms-page {
   align-self: flex-start;
   height: auto;
   min-height: 100%;
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: hidden;
 }
 
@@ -3578,8 +3623,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  /* Columns shrink to fit; past their minimum the page scrolls sideways. */
-  min-width: min-content;
+  /* Columns shrink to fit rather than make the page scroll sideways. */
+  min-width: 0;
 }
 
 .rooms-trunk {
@@ -3601,6 +3646,8 @@ body {
 /* The trunk, with +1 Room right-aligned beside the Starting Room. */
 .rooms-top {
   display: flex;
+  /* +1 Room drops below the Starting Room when they do not fit side by side. */
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--tree-gap);
@@ -3639,7 +3686,7 @@ body {
   flex-direction: column;
   align-items: stretch;
   flex: 0 1 272px;
-  min-width: 150px;
+  min-width: 0;
   padding: calc(2 * var(--tree-gap)) 12px 0 0;
 }
 
@@ -3786,10 +3833,8 @@ body {
 /* The room's progress and rates, one per line, shown on hover in the
    same box as .hover-tooltip. */
 .room-card-tooltip {
-  position: absolute;
+  position: fixed;
   z-index: 10000002;
-  top: calc(100% + 6px);
-  left: 0;
   display: flex;
   flex-direction: column;
   padding: 9px 11px;
@@ -3808,14 +3853,9 @@ body {
     transform 100ms ease-out;
 }
 
-.room-card:hover .room-card-tooltip {
+.room-card-tooltip.room-card-tooltip-visible {
   opacity: 1;
   transform: translateY(0);
-}
-
-/* Hovering the upgrade button shows its card instead of the room's rates. */
-.room-card:has(.room-upgrade-button:hover) .room-card-tooltip {
-  opacity: 0;
 }
 
 .room-upgrade-tooltip {
@@ -3866,6 +3906,25 @@ body {
    original progress bar's (rgb(116, 255, 137)). */
 .room-card .topic-progress-track > div {
   background: #44c27b;
+}
+
+/* A finished room's bar turns dark gray. */
+.room-card.room-card-full .topic-progress-track > div {
+  background: #54595d;
+}
+
+/* A room whose category is fully opened fades back (its tooltip is
+   portaled to the body, so it stays at full opacity). */
+.room-card.room-card-full {
+  opacity: 0.5;
+}
+
+.room-card-full .room-card-title {
+  text-decoration: line-through;
+}
+
+.room-card-full.room-card-enterable:hover:not(:has(.room-upgrade-button:hover)) .room-card-title {
+  text-decoration: line-through underline;
 }
 
 .room-card-title {
@@ -3929,10 +3988,6 @@ body {
 
 .room-auto-button.hover-tooltip:not([data-tooltip])::after {
   display: none;
-}
-
-.room-card:has(.room-auto-button:hover) .room-card-tooltip {
-  opacity: 0;
 }
 
 /* Disabled - and + fade back: no border, fill or shadow, pale glyph. */
@@ -4306,4 +4361,482 @@ body {
   background: none;
   outline: none;
   border-bottom: 1px solid #a2a9b1;
+}
+
+/* The finale, on a win (see GenesisBackdrop): everything but the board
+   fades to white while the board widens to fill the window, then the
+   win's box shows over it. */
+.genesis-finale-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: white;
+  opacity: 0;
+  animation-name: genesis-finale-fade;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+
+@keyframes genesis-finale-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+.genesis-finale-board {
+  position: fixed;
+  /* A pixel a cell, scaled up to the cells' size with sharp edges. */
+  image-rendering: pixelated;
+  z-index: 1001;
+  pointer-events: none;
+  transition-property: clip-path;
+  transition-timing-function: ease-in-out;
+}
+
+.genesis-box.genesis-finale-box {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1002;
+  transform: translate(-50%, -50%);
+  gap: 10px;
+  padding: 16px 24px 18px;
+  white-space: nowrap;
+  animation: genesis-finale-appear 600ms ease-out;
+}
+
+@keyframes genesis-finale-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.genesis-win-stats {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep Going, Share and Reset, side by side. */
+.genesis-win-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* Dev only: the link that opens the Geneses event text editor
+   (event-editor.html) in another tab, in the tab's top-right corner. */
+.event-editor-launch {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  padding: 4px 10px;
+  border: 1px dashed #a2a9b1;
+  border-radius: 2px;
+  background: #f8f9fa;
+  color: #54595d;
+  font: 12px "Helvetica", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.event-editor-launch:hover {
+  color: #202122;
+  border-color: #72777d;
+}
+
+/* The editor covers the page: the sheet on the left, the box's preview on
+   the right. */
+.event-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  color: #202122;
+  font: 13px "Helvetica", sans-serif;
+}
+
+.event-editor-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #a2a9b1;
+  background: #f8f9fa;
+}
+
+.event-editor-header h2 {
+  margin: 0 8px 0 0;
+  font-size: 16px;
+  font-family: "Helvetica", sans-serif;
+  border: none;
+}
+
+.event-editor-groups {
+  display: flex;
+}
+
+.event-editor-groups button {
+  padding: 4px 10px;
+  border: 1px solid #a2a9b1;
+  background: white;
+  color: #202122;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-editor-groups button + button {
+  border-left: none;
+}
+
+.event-editor-groups button.selected {
+  background: #eaf3ff;
+  border-color: #36c;
+  color: #36c;
+  position: relative;
+}
+
+.event-editor-search {
+  width: 180px;
+  padding: 4px 8px;
+  border: 1px solid #a2a9b1;
+  font: inherit;
+}
+
+.event-editor-history {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.event-editor-history button {
+  padding: 4px 10px;
+  border: 1px solid #a2a9b1;
+  background: white;
+  color: #202122;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-editor-history button:disabled {
+  color: #a2a9b1;
+  cursor: default;
+}
+
+.event-editor-save {
+  color: #54595d;
+}
+
+.event-editor-save-error {
+  color: #d73333;
+}
+
+.event-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.event-editor-sheet {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.event-editor-sheet table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 1100px;
+  table-layout: fixed;
+}
+
+.event-editor-sheet th,
+.event-editor-sheet td {
+  border: 1px solid #c8ccd1;
+  padding: 0;
+  vertical-align: top;
+  text-align: left;
+}
+
+.event-editor-sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  background: #eaecf0;
+  font-weight: bold;
+}
+
+/* Column widths: Event, Title, Description, Buttons, Image, Caption,
+   Width. */
+.event-editor-sheet thead th:nth-child(1) { width: 140px; }
+.event-editor-sheet thead th:nth-child(2) { width: 140px; }
+.event-editor-sheet thead th:nth-child(3) { width: auto; }
+.event-editor-sheet thead th:nth-child(4) { width: 200px; }
+.event-editor-sheet thead th:nth-child(5) { width: 200px; }
+.event-editor-sheet thead th:nth-child(6) { width: 200px; }
+.event-editor-sheet thead th:nth-child(7) { width: 64px; }
+
+.event-editor-sheet tbody th {
+  padding: 6px 8px;
+  background: #f8f9fa;
+  font-weight: normal;
+}
+
+.event-editor-sheet tbody th strong,
+.event-editor-sheet tbody th span {
+  display: block;
+}
+
+.event-editor-sheet tr.selected th {
+  background: #eaf3ff;
+  box-shadow: inset 3px 0 0 #36c;
+}
+
+.event-editor-kind {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #72777d;
+}
+
+.event-editor-kind-catastrophe {
+  color: #bf3c2c;
+}
+
+.event-editor-kind-era {
+  color: #14866d;
+}
+
+/* Each cell's field fills it, as in a spreadsheet. */
+.event-editor-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+}
+
+textarea.event-editor-field {
+  resize: vertical;
+  min-height: 3.5em;
+  field-sizing: content;
+}
+
+.event-editor-field:focus {
+  outline: 2px solid #36c;
+  outline-offset: -2px;
+  background: white;
+}
+
+.event-editor-field::placeholder {
+  color: #a2a9b1;
+  font-style: italic;
+}
+
+.event-editor-readonly {
+  padding: 6px 8px;
+  color: #72777d;
+  font-style: italic;
+  background: repeating-linear-gradient(
+    -45deg,
+    #f8f9fa 0 6px,
+    white 6px 12px
+  );
+  min-height: 100%;
+  cursor: not-allowed;
+}
+
+.event-editor-buttons label {
+  display: flex;
+  align-items: baseline;
+}
+
+.event-editor-buttons label + label {
+  border-top: 1px dotted #c8ccd1;
+}
+
+.event-editor-buttons label > span {
+  flex: none;
+  width: 58px;
+  padding-left: 8px;
+  font-size: 11px;
+  color: #72777d;
+  text-transform: capitalize;
+}
+
+.event-editor-image {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-editor-image-current {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.event-editor-image-current img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 1px solid #c8ccd1;
+  flex: none;
+}
+
+.event-editor-image-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-editor-image .event-editor-paste {
+  border: 1px dashed #a2a9b1;
+  padding: 4px 6px;
+}
+
+.event-editor-size {
+  text-align: right;
+}
+
+.event-editor-muted {
+  color: #72777d;
+}
+
+.event-editor-image > .event-editor-muted,
+td > .event-editor-muted {
+  padding: 6px 8px;
+}
+
+.event-editor-image > .event-editor-muted {
+  padding: 0;
+}
+
+.event-editor-error {
+  color: #d73333;
+}
+
+.event-editor-link-button {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #36c;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-editor-link-button:disabled {
+  color: #a2a9b1;
+  cursor: default;
+}
+
+/* Between the sheet and the preview: dragged to share the width (its
+   width is set by GenesisEventEditor.jsx). */
+.event-editor-divider {
+  flex: none;
+  width: 7px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.event-editor-divider::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: #a2a9b1;
+}
+
+.event-editor-divider:hover::before,
+.event-editor-divider:focus-visible::before,
+.event-editor-resizing .event-editor-divider::before {
+  left: 2px;
+  width: 3px;
+  background: #36c;
+}
+
+.event-editor-divider:focus-visible {
+  outline: none;
+}
+
+/* While the divider is dragged, nothing else takes the pointer or selects
+   text. */
+.event-editor-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.event-editor-resizing .event-editor-body > :not(.event-editor-divider) {
+  pointer-events: none;
+}
+
+.event-editor-preview {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: #f8f9fa;
+  overflow: auto;
+}
+
+.event-editor-preview-head {
+  padding: 10px 16px 4px;
+}
+
+.event-editor-width {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 10px;
+  border-bottom: 1px solid #c8ccd1;
+}
+
+.event-editor-width label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  white-space: nowrap;
+}
+
+.event-editor-width input[type="range"] {
+  flex: 1;
+}
+
+/* The preview's box stands centered in the stage, as over the board. */
+.geneses.event-editor-stage {
+  flex: 1;
+  height: auto;
+  min-height: 560px;
+  position: relative;
+}
+
+.event-editor-stage .genesis-board-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+}
+
+.event-editor-zoom {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  font-size: 11px;
 }

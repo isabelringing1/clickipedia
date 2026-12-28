@@ -37,6 +37,7 @@ import {
   genesisWisdom,
   wisdomPayout,
   startCivilization,
+  yearsPerAdvance,
   yearsPerSecond,
 } from "./civilization.js";
 import { WISDOM_CARDS } from "../wisdomCards.js";
@@ -242,8 +243,8 @@ describe("Reconstruction events", () => {
     const fire = WISDOM_CARDS.findIndex((card) => card.id === "wisdom-fire");
     const civ = waiting({ kind: "reconstruction", index: fire });
     expect(reconstructionEffect({ ...civ, population: 20 })).toEqual({ growth: 2, loss: 15 });
-    // Never more than the Population.
-    expect(reconstructionEffect(civ).loss).toBe(10);
+    // The calculated loss, even past the Population.
+    expect(reconstructionEffect(civ).loss).toBe(15);
     expect(resolveEvent(civ, true)).toMatchObject({
       population: 20,
       skills,
@@ -277,7 +278,7 @@ describe("Reconstruction events", () => {
       perks: { preservation: 2 },
       pendingEvent: { kind: "reconstruction", index: WISDOM_CARDS.length - 1 },
     };
-    expect(reconstructionEffect(civ).loss).toBe(Math.floor(ahead));
+    expect(reconstructionEffect(civ).loss).toBeGreaterThanOrEqual(Math.floor(ahead));
     expect(resolveEvent(civ, false)).toMatchObject({ ended: true, won: false });
     // The era before only takes its scaled loss.
     const before = { ...civ, era: last - 1, year: ERAS[last].start - 1 };
@@ -330,11 +331,11 @@ describe("catastrophes", () => {
     });
   });
 
-  it("never takes more people than the Population", () => {
+  it("shows the full calculated loss, even past the Population", () => {
     const civ = waiting({ kind: "catastrophe", id: "plague" }, { population: 2.6 });
     const option = catastropheOptions(civ, "plague").find((o) => o.id === "population");
-    expect(option.population).toBe(2);
-    expect(resolveEvent(civ, "population")).toMatchObject({ ended: true, won: false });
+    expect(option.population).toBeGreaterThan(2);
+    expect(resolveEvent(civ, "population")).toMatchObject({ population: 0, ended: true, won: false });
   });
 
   it("refuses a skill the civilization cannot pay", () => {
@@ -366,7 +367,11 @@ describe("catastrophes", () => {
 
   it("can be forced by Debug", () => {
     const civ = startCivilization(skills);
-    expect(forceCatastrophe(civ, "plague").pendingEvent).toEqual({ kind: "catastrophe", id: "plague" });
+    expect(forceCatastrophe(civ, "plague", () => 0.7).pendingEvent).toEqual({
+      kind: "catastrophe",
+      id: "plague",
+      roll: 0.7,
+    });
     const busy = { ...civ, pendingEvent: { kind: "catastrophe", id: "war" } };
     expect(forceCatastrophe(busy, "plague")).toBe(busy);
   });
@@ -395,6 +400,15 @@ describe("time", () => {
     for (let era = 0; era < ERAS.length; era++) {
       if (era > 0) expect(eraLength(era) / yearsPerSecond(era)).toBeCloseTo(ERA_SECONDS);
       if (era > 0) expect(yearsPerSecond(era)).toBeGreaterThan(yearsPerSecond(era - 1));
+    }
+  });
+
+  it("advances a year a press in Prehistory, and each era in about as many presses", () => {
+    expect(yearsPerAdvance(0)).toBe(1);
+    for (let era = 0; era < ERAS.length; era++) {
+      const presses = eraLength(era) / yearsPerAdvance(era);
+      expect(presses).toBeGreaterThanOrEqual(15);
+      expect(presses).toBeLessThan(25);
     }
   });
 });

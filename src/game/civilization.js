@@ -82,13 +82,14 @@ export const CIVILIZATION_NAME_LENGTH = 40;
 // A civilization that lasts this long wins the game.
 export const WIN_YEARS = 4000;
 
-// The eras of a run, by the year each starts. Short at first, longer later;
+// The eras of a run, by the year each starts (bare: named without "the",
+// see eraPhrase). Short at first, longer later;
 // time runs faster in the longer ones (see yearsPerSecond).
 export const ERAS = [
-  { id: "prehistory", name: "Prehistory", start: 0 },
+  { id: "prehistory", name: "Prehistory", start: 0, bare: true },
   { id: "stone", name: "Stone Age", start: 20 },
   { id: "bronze", name: "Bronze Age", start: 50 },
-  { id: "classical", name: "Classical Era", start: 100 },
+  { id: "classical", name: "Antiquity", start: 100, bare: true },
   { id: "medieval", name: "Middle Ages", start: 180 },
   { id: "renaissance", name: "Renaissance", start: 300 },
   { id: "industrial", name: "Industrial Age", start: 500 },
@@ -96,6 +97,12 @@ export const ERAS = [
   { id: "transhumanist", name: "Transhumanist Age", start: 1500 },
   { id: "interstellar", name: "Interstellar Era", start: 2600 },
 ];
+
+// An era as a sentence names it: "the Stone Age", but "Antiquity" (the
+// eras marked bare take no "the").
+export function eraPhrase(era) {
+  return era.bare ? era.name : `the ${era.name}`;
+}
 
 export function eraLength(era) {
   return (ERAS[era + 1]?.start ?? WIN_YEARS) - ERAS[era].start;
@@ -115,6 +122,16 @@ export function eraSeconds(era) {
 export function yearsPerSecond(era) {
   const clamped = Math.min(Math.max(0, era), ERAS.length - 1);
   return eraLength(clamped) / eraSeconds(clamped);
+}
+
+// Presses of A each era takes, about: a press plays out yearsPerAdvance
+// years, the era's share of them, so a long late era goes by in as many
+// presses as Prehistory (a year a press).
+export const ADVANCES_PER_ERA = eraLength(0);
+
+export function yearsPerAdvance(era) {
+  const clamped = Math.min(Math.max(0, era), ERAS.length - 1);
+  return Math.max(1, Math.round(eraLength(clamped) / ADVANCES_PER_ERA));
 }
 
 // How much bigger each era's skill numbers (catastrophes' skill costs, skill
@@ -552,23 +569,29 @@ export function advanceYear(
       next.catastropheEra !== next.era &&
       next.year >= eraEnd - CATASTROPHE_DEADLINE_YEARS;
     if (overdue || random() < catastropheChance(next.era) * catastropheRate) {
-      return withCatastrophe(next, rollCatastrophe(random));
+      return withCatastrophe(next, rollCatastrophe(random), random);
     }
   }
   return settle(next);
 }
 
 // The civilization with catastrophe `id` waiting, noting its era has had
-// one.
-function withCatastrophe(civ, id) {
-  return { ...civ, catastropheEra: civ.era, pendingEvent: { kind: "catastrophe", id } };
+// one. Its `roll`, in [0, 1), picks which of the catastrophe's texts it
+// shows when it has several (see catastropheEvent in genesisEvents.js); a
+// save from before rolls has none, and shows the first.
+function withCatastrophe(civ, id, random) {
+  return {
+    ...civ,
+    catastropheEra: civ.era,
+    pendingEvent: { kind: "catastrophe", id, roll: random() },
+  };
 }
 
 // The civilization with a catastrophe (`id`, else a random one) waiting on
 // the player now (for Debug), unless it has ended or already waits.
 export function forceCatastrophe(civ, id = null, random = Math.random) {
   if (civ.ended || civ.pendingEvent !== null) return civ;
-  return withCatastrophe(civ, id ?? rollCatastrophe(random));
+  return withCatastrophe(civ, id ?? rollCatastrophe(random), random);
 }
 
 // --- What an event offers -----------------------------------------------
@@ -579,8 +602,8 @@ function protectionLeft(civ, id) {
 }
 
 // What a Reconstruction's event does: { growth, loss } — the Population
-// multiplier on Yes, and the people lost on No (never more than the
-// Population: all of it at worst).
+// multiplier on Yes, and the people lost on No (as calculated, even past
+// the Population: resolving it never leaves fewer than none).
 export function reconstructionEffect(civ) {
   // The share of a missed Reconstruction's loss Preservation leaves.
   const kept = Math.max(
@@ -590,42 +613,42 @@ export function reconstructionEffect(civ) {
   const lastEra = civ.era === ERAS.length - 1 ? LAST_ERA_LOSS_SHARE : 0;
   return {
     growth: RECONSTRUCTION_GROWTH + (civ.perks.goldenAge ?? 0) * GOLDEN_AGE_GROWTH,
-    // Whole people, as the Population shows: what is left of the last one
-    // still ends the civilization.
-    loss: Math.min(
-      Math.floor(civ.population),
-      Math.round(
-        (populationScale(civ.year) * RECONSTRUCTION_LOSS + civ.population * lastEra) * kept,
-      ),
+    loss: Math.round(
+      (populationScale(civ.year) * RECONSTRUCTION_LOSS + civ.population * lastEra) * kept,
     ),
   };
 }
 
 // A catastrophe's options as the civilization can pay them: each
-// { id, label, population } (people lost, at most the Population) or
+// { id, label, population } (people lost, as calculated, even past the
+// Population) or
 // { id, label, skill, amount }, plus the Miracle; each with `affordable`.
+// When a protection Gift has made one cheaper, `unprotected` is what it
+// would have cost without it (people or skill, as the option pays).
 export function catastropheOptions(civ, id) {
   const catastrophe = CATASTROPHE_BY_ID[id];
   const left = protectionLeft(civ, id);
+  const skillCost = (share) =>
+    Math.ceil(scaled(CATASTROPHE_SKILL_COST, civ.era) * share);
+  const peopleLost = (share) =>
+    Math.round(populationScale(civ.year) * catastrophe.loss * share);
   const options = catastrophe.options.map((option) => {
     if (option.skill) {
-      const amount = Math.ceil(scaled(CATASTROPHE_SKILL_COST, civ.era) * left);
+      const amount = skillCost(left);
+      const unprotected = skillCost(1);
       return {
         ...option,
         amount,
+        ...(unprotected > amount ? { unprotected } : {}),
         affordable: (civ.skills[option.skill] ?? 0) >= amount,
       };
     }
+    const population = peopleLost(left);
+    const unprotected = peopleLost(1);
     return {
       ...option,
-      // Never more than the Population, in whole people (as a missed
-      // Reconstruction's loss).
-      population: Math.min(
-        Math.floor(civ.population),
-        Math.round(
-          populationScale(civ.year) * catastrophe.loss * left,
-        ),
-      ),
+      population,
+      ...(unprotected > population ? { unprotected } : {}),
       affordable: true,
     };
   });

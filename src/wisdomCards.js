@@ -18,15 +18,17 @@
 // list cheapest first. Renaming an entry is safe; changing its id forgets
 // whether a save already bought it.
 //
-// Each entry's currency prices total about 17 × 1.5^(index − 2) (about
-// 960,000 for the last), except the first two, cheaper so the first
-// Reconstructions come quickly (3 for Fire, 8 for Oral tradition), rounded
-// to two significant figures: Epiphanies speed up every Auto
-// and category levels multiply it too, so prices climb steeply to stay a
-// decision. They stop short of what a player earns in all: every category's
-// rooms run dry in the end (see vitalArticles.js), so the whole list costs
-// about two thirds of a regular player's lifetime currency, leaving the rest
-// for Geneses skills.
+// Each entry's currency prices total about 17 × 1.5^(index − 2) up to
+// Writing, then climb ×1.35 an entry (about 85,000 for the last), except the
+// first two, cheaper so the first Reconstructions come quickly (3 for Fire,
+// 8 for Oral tradition), rounded to two significant figures: Epiphanies
+// speed up every Auto and category levels multiply it too, so prices climb
+// steeply to stay a decision. The later Epiphanies are dear (see
+// vitalArticles.js), so the climb eases after Writing to keep the last
+// Reconstruction about three and a half hours in for a regular player.
+// Every category's rooms run dry in the end, and the whole list costs well
+// under half of a regular player's lifetime currency, leaving the rest for
+// Geneses skills.
 //
 // Each entry asks for one or two currencies, following its theme; only three
 // (The Printing Press, Space Travel, Interstellar Travel) ask for three, and
@@ -34,7 +36,7 @@
 // is why the curve above sits a little lower than an even four-way split
 // would need. Together, the entries up to any point ask for the currencies
 // in about the shares rooms earn them.
-// Through the Classical Era that is about even: rooms are offered a
+// Through Antiquity that is about even: rooms are offered a
 // currency at a time, so every currency grows alike. From the Modern Era on,
 // when the last entries ask for most of the game's currency and categories
 // run dry, it follows how many articles each currency has left to open:
@@ -73,36 +75,36 @@ const ENTRIES = [
   ["The Wheel", -3500, { stem: 35, culture: 23 }, "Circular component rotating on an axle."],
   // Bronze Age
   ["Writing", -3400, { culture: 52, history: 34 }, "Persistent representation of language."],
-  ["Money", -2150, { history: 84, culture: 45 }, "Object or record accepted as payment."],
-  ["Astronomy", -1200, { geography: 94, stem: 94 }, "Scientific study of celestial objects."],
-  // Classical Era
-  ["Democracy", -508, { history: 200, culture: 100 }, "Government system where political power lies with the people."],
-  ["Geometry", -300, { geography: 220, culture: 210 }, "Branch of mathematics."],
-  ["Libraries", -285, { culture: 330, history: 320 }, "Collection of books, materials and media."],
+  ["Money", -2150, { history: 76, culture: 40 }, "Object or record accepted as payment."],
+  ["Astronomy", -1200, { geography: 76, stem: 76 }, "Scientific study of celestial objects."],
+  // Antiquity
+  ["Democracy", -508, { history: 150, culture: 73 }, "Government system where political power lies with the people."],
+  ["Geometry", -300, { geography: 140, culture: 140 }, "Branch of mathematics."],
+  ["Libraries", -285, { culture: 190, history: 190 }, "Collection of books, materials and media."],
   // Middle Ages
-  ["Algebra", 820, { stem: 780, history: 200 }, "Branch of mathematics."],
-  ["Medicine", 1025, { stem: 1000, history: 450 }, "Diagnosis, treatment, and prevention of illness."],
-  ["The Printing Press", 1440, { culture: 850, history: 660, geography: 700 }, "Device to apply ink under pressure."],
+  ["Algebra", 820, { stem: 410, history: 110 }, "Branch of mathematics."],
+  ["Medicine", 1025, { stem: 480, history: 220 }, "Diagnosis, treatment, and prevention of illness."],
+  ["The Printing Press", 1440, { culture: 370, history: 280, geography: 300 }, "Device to apply ink under pressure."],
   // Renaissance
-  ["Circumnavigation", 1522, { geography: 1700, history: 1600 }, "Complete navigation around the Earth."],
-  ["The Telescope", 1608, { stem: 2500, geography: 2500 }, "Instrument that makes distant objects appear magnified."],
-  ["Gravity", 1687, { stem: 3700, culture: 3700 }, "Attraction of masses and energy."],
+  ["Circumnavigation", 1522, { geography: 660, history: 620 }, "Complete navigation around the Earth."],
+  ["The Telescope", 1608, { stem: 870, geography: 870 }, "Instrument that makes distant objects appear magnified."],
+  ["Gravity", 1687, { stem: 1200, culture: 1200 }, "Attraction of masses and energy."],
   // Industrial Age
-  ["The Steam Engine", 1712, { stem: 5600, history: 5500 }, "Engine that uses steam to perform mechanical work."],
-  ["Vaccination", 1796, { stem: 11_000, history: 5800 }, "Administration of a vaccine to protect against disease."],
-  ["Photography", 1826, { culture: 14_000, geography: 12_000 }, "Art and practice of creating images by recording light."],
+  ["The Steam Engine", 1712, { stem: 1600, history: 1600 }, "Engine that uses steam to perform mechanical work."],
+  ["Vaccination", 1796, { stem: 2800, history: 1500 }, "Administration of a vaccine to protect against disease."],
+  ["Photography", 1826, { culture: 3200, geography: 2700 }, "Art and practice of creating images by recording light."],
   // Modern Era
-  ["Relativity", 1905, { stem: 21_000, culture: 17_000 }, "Two interrelated physics theories by Albert Einstein."],
-  ["Computing", 1945, { culture: 46_000, history: 11_000 }, "Activity involving calculations or computing machinery."],
-  ["Space Travel", 1957, { geography: 43_000, stem: 30_000, history: 13_000 }, "Flight into or through outer space."],
+  ["Relativity", 1905, { stem: 4300, culture: 3500 }, "Two interrelated physics theories by Albert Einstein."],
+  ["Computing", 1945, { culture: 8500, history: 2000 }, "Activity involving calculations or computing machinery."],
+  ["Space Travel", 1957, { geography: 7200, stem: 5000, history: 2200 }, "Flight into or through outer space."],
   // Transhumanist Age
-  ["Artificial General Intelligence", 2040, { culture: 71_000, history: 57_000 }, "Machine intelligence matching or surpassing a human's."],
-  ["Genetic Engineering", 2060, { stem: 94_000, culture: 99_000 }, "Manipulation of an organism's genome."],
-  ["Molecular Nanotechnology", 2080, { geography: 220_000, stem: 69_000 }, "Building structures atom by atom."],
+  ["Artificial General Intelligence", 2040, { culture: 11_000, history: 8600 }, "Machine intelligence matching or surpassing a human's."],
+  ["Genetic Engineering", 2060, { stem: 13_000, culture: 13_000 }, "Manipulation of an organism's genome."],
+  ["Molecular Nanotechnology", 2080, { geography: 27_000, stem: 8400 }, "Building structures atom by atom."],
   // Interstellar Era
-  ["Cryonics", 2200, { culture: 220_000, history: 210_000 }, "Preservation of people at very low temperatures."],
-  ["Dyson Sphere", 2400, { culture: 360_000, stem: 290_000 }, "Hypothetical megastructure around a star."],
-  ["Interstellar Travel", 2600, { geography: 550_000, stem: 240_000, culture: 170_000 }, "Travel between stars or planetary systems."],
+  ["Cryonics", 2200, { culture: 24_000, history: 23_000 }, "Preservation of people at very low temperatures."],
+  ["Dyson Sphere", 2400, { culture: 35_000, stem: 29_000 }, "Hypothetical megastructure around a star."],
+  ["Interstellar Travel", 2600, { geography: 49_000, stem: 21_000, culture: 15_000 }, "Travel between stars or planetary systems."],
 ];
 
 // Wikipedia articles whose title differs from the skill's, for the card's

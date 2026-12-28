@@ -84,7 +84,7 @@ describe("Reasoning", () => {
       expect(expand).toMatchObject({
         id: `reasoning-expand-${n}`,
         number: n,
-        title: "Expand",
+        title: "Expand Reasoning",
         resource: "knowledge",
       });
       expect(expand.cost).toBeGreaterThan(last);
@@ -93,7 +93,7 @@ describe("Reasoning", () => {
     }
     expect(nextReasoningCards({}).expand).toMatchObject({
       cost: 600,
-      desc: "+70 Reasoning Capacity.",
+      desc: "+70 Capacity.",
     });
     expect(nextReasoningCards({ "reasoning-expand-1": true }).expand.cost).toBe(900);
   });

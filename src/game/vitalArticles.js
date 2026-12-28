@@ -8,14 +8,16 @@
 export const VITAL_ARTICLE_COUNT = 10;
 
 // Wisdom asked for the next Vital Article, by how many are understood:
-// 26,670 in all. Wisdom comes from civilizations on the Geneses tab, paid
+// 81,890 in all. Wisdom comes from civilizations on the Geneses tab, paid
 // for every year each one lasts and more at each level (see wisdomPayout in
-// civilization.js), and also buys Masteries (+10 Population each), so the
-// prices leave room for both: the first Epiphany comes about fifteen
-// minutes after Geneses opens, and the prices then climb about ×1.4, so
-// the last lands a little before the last Reconstruction (see the journey
+// civilization.js), and also buys Skills and Population upgrades (see
+// genesisUpgrades.js), so the prices leave room for both. The first
+// Epiphany comes about fifteen minutes after Geneses opens and the early
+// ones climb about ×1.5; from the seventh on they climb about ×2, so the
+// last is a long-term goal: about half of players win a full run (or
+// finish every Reconstruction) before they can afford it (see the journey
 // model, tools/journey).
-export const VITAL_ARTICLE_COSTS = [390, 600, 900, 1200, 1590, 2190, 3000, 3900, 5400, 7500];
+export const VITAL_ARTICLE_COSTS = [390, 600, 900, 1300, 2000, 3200, 5500, 10000, 20000, 35000];
 
 // +50% each: ten of them make Autos and Auto Thinkers about 58 times
 // faster, not a thousand, so the late game climbs over a few hours of play,
@@ -24,6 +26,9 @@ export const VITAL_ARTICLE_MULTIPLIER = 1.5;
 
 // The caption of each Vital Article: "Boost Autos +50%".
 export const VITAL_ARTICLE_BOOST_TEXT = `Boost Autos +${Math.round((VITAL_ARTICLE_MULTIPLIER - 1) * 100)}%`;
+// The same boost as the History tells it, under "Understood Human":
+// "Autos Boosted +50%".
+export const VITAL_ARTICLE_BOOSTED_TEXT = `Autos Boosted +${Math.round((VITAL_ARTICLE_MULTIPLIER - 1) * 100)}%`;
 
 export function vitalArticleCost(understoodCount) {
   return (
