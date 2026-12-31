@@ -99,7 +99,7 @@ const ENTRIES = [
   ["Space Travel", 1957, { geography: 7200, stem: 5000, history: 2200 }, "Flight into or through outer space."],
   // Transhumanist Age
   ["Artificial General Intelligence", 2040, { culture: 11_000, history: 8600 }, "Machine intelligence matching or surpassing a human's."],
-  ["Genetic Engineering", 2060, { stem: 13_000, culture: 13_000 }, "Manipulation of an organism's genome."],
+  ["Human Genetic Enhancement", 2060, { stem: 13_000, culture: 13_000 }, "Technologies to genetically improve human bodies."],
   ["Molecular Nanotechnology", 2080, { geography: 27_000, stem: 8400 }, "Building structures atom by atom."],
   // Interstellar Era
   ["Cryonics", 2200, { culture: 24_000, history: 23_000 }, "Preservation of people at very low temperatures."],
@@ -116,7 +116,7 @@ const ARTICLES = {
   "The Steam Engine": "Steam engine",
   Relativity: "Theory of relativity",
   "Space Travel": "Spaceflight",
-  "Genetic Engineering": "Genetic engineering",
+  "Human Genetic Enhancement": "Human genetic enhancement",
   "Artificial General Intelligence": "Artificial general intelligence",
   "Molecular Nanotechnology": "Molecular nanotechnology",
   "Interstellar Travel": "Interstellar travel",

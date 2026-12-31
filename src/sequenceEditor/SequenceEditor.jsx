@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import ArticlePanel from "./ArticlePanel.jsx";
+import { plainOf, slugify } from "./article.js";
 import Inspector from "./Inspector.jsx";
 import Stage from "./Stage.jsx";
 import Timeline from "./Timeline.jsx";
@@ -109,6 +111,8 @@ function SequenceEditor() {
     height: 900,
   });
   const [ghosts, setGhosts] = useStored("ghosts", true);
+  const [showArticle, setShowArticle] = useStored("showArticle", true);
+  const [articleWidth, setArticleWidth] = useStored("articleWidth", 440);
   const [step, setStepRaw] = useState(0);
   const [selectedKey, setSelectedKey] = useState(null);
   const [playing, setPlaying] = useState(false);
@@ -263,8 +267,80 @@ function SequenceEditor() {
     }
   }, []);
 
-  const addItem = (type) => {
+  const insertItem = (item) => {
     const insertAt = selectedIndex >= 0 ? selectedIndex + 1 : shownStep;
+    const keyed = { ...item, __key: newKey() };
+    updateItems((list) => [...list.slice(0, insertAt), keyed, ...list.slice(insertAt)]);
+    setSelectedKey(keyed.__key);
+    setStepRaw(insertAt + 1);
+  };
+
+  // Items picked from the article panel.
+  const addQuoteFromArticle = (paragraphs) =>
+    insertItem({
+      id: uniqueId(items, slugify(plainOf(paragraphs), 4)),
+      type: "quote",
+      paragraphs,
+      layout: { top: "10%", left: "10%", width: "40%" },
+    });
+
+  const appendToSelectedQuote = (paragraphs) => {
+    if (selectedItem?.type !== "quote") {
+      return;
+    }
+    updateItem(selectedItem.__key, (item) => ({
+      ...item,
+      paragraphs: [...(item.paragraphs ?? []), ...paragraphs],
+    }));
+    setRevision((value) => value + 1);
+  };
+
+  const addImageFromArticle = (images, caption) => {
+    const plain = images.map(({ src, alt }) => ({ src, alt }));
+    insertItem({
+      id: uniqueId(items, slugify(images[0].fileName.replace(/\.[a-z0-9]+$/i, ""), 4)),
+      type: "image",
+      ...(plain.length === 1 ? plain[0] : { images: plain }),
+      caption,
+      layout: { top: "10%", right: "10%", width: "28%" },
+    });
+  };
+
+  const stackOntoSelectedImage = (images) => {
+    if (selectedItem?.type !== "image") {
+      return;
+    }
+    updateItem(selectedItem.__key, (item) => {
+      const current = item.images ?? [{ src: item.src ?? "", alt: item.alt ?? "" }];
+      const next = { ...item, images: [...current, ...images.map(({ src, alt }) => ({ src, alt }))] };
+      delete next.src;
+      delete next.alt;
+      return next;
+    });
+    setRevision((value) => value + 1);
+  };
+
+  const refreshImages = () =>
+    fetch(`${API}images`)
+      .then((response) => response.json())
+      .then(setImageOptions)
+      .catch(() => {});
+
+  const startArticleResize = (event) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = articleWidth;
+    const move = (moveEvent) =>
+      setArticleWidth(Math.round(Math.min(900, Math.max(280, startWidth + moveEvent.clientX - startX))));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const addItem = (type) => {
     const item =
       type === "quote"
         ? {
@@ -281,10 +357,7 @@ function SequenceEditor() {
             caption: [{ text: "Caption" }],
             layout: { top: "10%", right: "10%", width: "28%" },
           };
-    const keyed = { ...item, __key: newKey() };
-    updateItems((list) => [...list.slice(0, insertAt), keyed, ...list.slice(insertAt)]);
-    setSelectedKey(keyed.__key);
-    setStepRaw(insertAt + 1);
+    insertItem(item);
   };
 
   const duplicateSelected = () => {
@@ -529,6 +602,14 @@ function SequenceEditor() {
         <button type="button" onClick={deleteSequence} disabled={!label}>
           Delete
         </button>
+        <label className="top-field article-toggle">
+          <input
+            type="checkbox"
+            checked={showArticle}
+            onChange={(event) => setShowArticle(event.target.checked)}
+          />
+          <span>Article</span>
+        </label>
         <label className="top-field">
           <span>Viewport</span>
           <select value={viewportChoice.id} onChange={(event) => setViewportId(event.target.value)}>
@@ -598,7 +679,29 @@ function SequenceEditor() {
         </div>
       )}
 
-      <main className="editor-main">
+      <main
+        className="editor-main"
+        style={
+          showArticle && label
+            ? { gridTemplateColumns: `${articleWidth}px minmax(0, 1fr) 340px` }
+            : undefined
+        }
+      >
+        {showArticle && label && (
+          <div className="article-column">
+            <ArticlePanel
+              label={label}
+              selectedItem={selectedItem}
+              onAddQuote={addQuoteFromArticle}
+              onAppendQuote={appendToSelectedQuote}
+              onAddImage={addImageFromArticle}
+              onStackImages={stackOntoSelectedImage}
+              onImagesChanged={refreshImages}
+              onStatus={setStatus}
+            />
+            <div className="article-resize" onPointerDown={startArticleResize} />
+          </div>
+        )}
         <Stage
           viewport={viewport}
           onResizeViewport={resizeViewport}

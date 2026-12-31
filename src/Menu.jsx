@@ -222,6 +222,8 @@ export function GlobalMenu({
   // The next Geneses upgrades (Training, Settlers), as shop offers, once the Geneses tab is
   // open; else null.
   genesisOffers = null,
+  // Civilizations started since the Geneses upgrades unlocked, or null.
+  civilizationCount = null,
 }) {
   // The Articles tab shows the current room's Autos out of its limit, once it
   // has one; every other tab (Rooms, Reconstructions, Epiphanies, Geneses) shows every
@@ -288,6 +290,7 @@ export function GlobalMenu({
             reasoningOffers={offers.reasoning}
             onThink={onThink}
             genesisOffers={genesisOffers}
+            civilizationCount={civilizationCount}
           />
         </section>
       </aside>

@@ -5,6 +5,7 @@ import {
   getTempVitalArticleSequence,
   getVitalArticleSequence,
 } from "./vitalArticleSequences.js";
+import { VITAL_ARTICLES } from "./vitalArticleList.js";
 
 describe("vital article sequences", () => {
   it("defines the ordered Human prototype", () => {
@@ -30,9 +31,12 @@ describe("vital article sequences", () => {
     expect(sequence.filter((item) => item.type === "image")).toHaveLength(7);
   });
 
-  it("does not interrupt vital articles without materials", () => {
-    expect(getVitalArticleSequence("Science")).toBeNull();
-    expect(VITAL_ARTICLE_SEQUENCES.Science).toBeUndefined();
+  it("has a sequence for every vital article", () => {
+    expect(Object.keys(VITAL_ARTICLE_SEQUENCES).sort()).toEqual(
+      VITAL_ARTICLES.map((article) => article.label).sort(),
+    );
+    expect(getVitalArticleSequence("Science")).toHaveLength(3);
+    expect(getVitalArticleSequence("Nonexistent")).toBeNull();
   });
 
   it("builds a three-box Temp placeholder", () => {

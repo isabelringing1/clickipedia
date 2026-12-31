@@ -18,6 +18,42 @@ function labelParts(label) {
   );
 }
 
+// A button's label. When it is too long for one line, its [text] starts a
+// line of its own rather than wrapping wherever it falls: it is measured on
+// one line each time the box's width changes, with the break taken away.
+function ButtonLabel({ label }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const tag = el?.querySelector(".genesis-event-button-tag");
+    if (!tag) return undefined;
+    const measure = () => {
+      el.classList.remove("genesis-event-button-label-split");
+      const wrapped =
+        tag.getClientRects().length > 1 ||
+        tag.getBoundingClientRect().top > el.getBoundingClientRect().top + 2;
+      el.classList.toggle("genesis-event-button-label-split", wrapped);
+    };
+    measure();
+    // The game's font can load after the box shows, changing its widths.
+    document.fonts?.ready.then(measure);
+    const area = el.closest(".genesis-event-buttons") ?? el;
+    let width = area.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (area.clientWidth === width) return;
+      width = area.clientWidth;
+      measure();
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [label]);
+  return (
+    <span ref={ref} className="genesis-event-button-label">
+      {labelParts(label)}
+    </span>
+  );
+}
+
 // A caption's text, with each [text](url) in it made a link.
 function captionParts(caption) {
   return caption.split(/(\[[^\]]+\]\([^)]+\))/).map((part, index) => {
@@ -123,9 +159,7 @@ export default function EventBox({ event, onAnswer }) {
           disabled={button.disabled}
           onClick={() => onAnswer(button.answer)}
         >
-          <span className="genesis-event-button-label">
-            {labelParts(button.label)}
-          </span>
+          <ButtonLabel label={button.label} />
           {button.detail && (
             <span className="genesis-event-button-detail">
               {button.detail}

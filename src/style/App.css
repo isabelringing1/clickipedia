@@ -310,6 +310,11 @@ body {
   text-align: left;
 }
 
+/* The skills sit slightly in from the "Skills" row above them. */
+.genesis-skill .genesis-role-name {
+  padding-left: 12px;
+}
+
 .genesis-role-price {
   padding-left: 10px;
   font-size: 14px;
@@ -649,6 +654,12 @@ body {
 /* The [Reconstruction] in a button's label, unbolded. */
 .genesis-event-button-tag {
   font-weight: 400;
+}
+
+/* A label too long for one line: its [Reconstruction] on a line of its
+   own (see ButtonLabel). */
+.genesis-event-button-label-split .genesis-event-button-tag {
+  display: block;
 }
 
 /* A Reconstruction's choices: one above another, centered, each as wide
@@ -3424,6 +3435,20 @@ body {
   transform-origin: center;
 }
 
+/* Panels the player can drag around once they appear. */
+.vital-sequence-item.vital-sequence-draggable,
+.vital-sequence-item.vital-sequence-draggable figcaption {
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.vital-sequence-item.vital-sequence-draggable:active,
+.vital-sequence-item.vital-sequence-draggable:active figcaption {
+  cursor: grabbing;
+}
+
 .vital-sequence-quote {
   box-sizing: border-box;
   overflow: visible;
@@ -3545,6 +3570,23 @@ body {
   align-items: center;
   gap: 10px;
   transform: translate(-50%, -50%);
+  /* The white screen shows at once; the image, name and button fade in. */
+  animation: vital-sequence-center-in 400ms ease-out 200ms both;
+}
+
+@keyframes vital-sequence-center-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vital-sequence-center {
+    animation: none;
+  }
 }
 
 /* Image, name and button sized as on the Epiphanies diagram (NODE_RADIUS,
@@ -3553,6 +3595,100 @@ body {
   position: static;
   transform: none;
   font: 700 17px/1.2 "Helvetica", sans-serif;
+}
+
+/* The ending: once every panel is shown, Understand pulls them into the
+   icon, which glows whiter with each one (--glow, 0 to 1, set as they
+   land). Then the name, button and white screen fade as the glow dies down
+   and the icon drops into its slot on the diagram. */
+.vital-sequence-overlay {
+  transition: background-color 400ms ease;
+}
+
+.vital-sequence-overlay.vital-sequence-leaving {
+  background-color: transparent;
+  pointer-events: none;
+}
+
+.vital-sequence-title,
+.vital-sequence-center .vital-sequence-understand {
+  transition: opacity 200ms ease;
+}
+
+.vital-sequence-leaving .vital-sequence-title,
+.vital-sequence-leaving .vital-sequence-center .vital-sequence-understand {
+  opacity: 0;
+}
+
+.vital-sequence-icon-wrap {
+  --glow: 0;
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 calc(22px * var(--glow)) calc(8px * var(--glow))
+    rgba(170, 180, 195, calc(0.5 * var(--glow)));
+  transition: box-shadow 150ms ease-out;
+}
+
+.vital-sequence-icon-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: white;
+  opacity: calc(0.9 * var(--glow));
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+
+.vital-sequence-leaving .vital-sequence-icon-wrap,
+.vital-sequence-leaving .vital-sequence-icon-wrap::after {
+  transition-duration: 400ms;
+}
+
+/* The slot takes the icon's landing: a quick squash, and the diagram
+   gives a little under the impact. */
+.vital-node.slotting-in circle,
+.vital-node.slotting-in .vital-node-icon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vital-node-slam 380ms linear;
+}
+
+/* Hits big, squashes hard, and settles with a small rebound. */
+@keyframes vital-node-slam {
+  0% {
+    transform: scale(1.18);
+    animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1);
+  }
+  25% {
+    transform: scale(0.86);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  60% {
+    transform: scale(1.03);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.vital-articles-diagram.vital-slot-impact {
+  animation: vital-slot-impact 320ms ease-out;
+}
+
+@keyframes vital-slot-impact {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: 0 5px;
+  }
+  55% {
+    translate: 0 -1.5px;
+  }
 }
 
 .vital-sequence-icon {
@@ -3913,10 +4049,23 @@ body {
   background: #54595d;
 }
 
-/* A room whose category is fully opened fades back (its tooltip is
-   portaled to the body, so it stays at full opacity). */
+/* A room whose category is fully opened fades back: its border and text
+   at 0.8 opacity, its Auto fill a light, muted red. The - and + buttons
+   stay solid. */
 .room-card.room-card-full {
-  opacity: 0.5;
+  border-color: rgba(32, 33, 34, 0.8);
+  background: linear-gradient(
+    to right,
+    #e8cccc var(--room-fill, 0%),
+    white var(--room-fill, 0%)
+  );
+}
+
+.room-card-full .room-card-title,
+.room-card-full .room-card-category,
+.room-card-full .room-card-opening,
+.room-card-full .room-card-count {
+  opacity: 0.8;
 }
 
 .room-card-full .room-card-title {

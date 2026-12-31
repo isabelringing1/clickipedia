@@ -17,9 +17,9 @@
     },
     "wisdom-counting": {
       "title": "A favor",
-      "desc": "Your neighbor returns your sheep, remarking of their good health. Your gut tells you something is wrong, but you don’t want to make any false accusations.",
-      "no": "Bid him good bye",
-      "yes": "Tell him there’s 2 missing [Counting]",
+      "desc": "Your neighbor returns your sheep, remarking of their good health. Your gut says something is wrong, but you don’t want to make false accusations.",
+      "no": "Bid him farewell",
+      "yes": "Say there’s 2 missing [Counting]",
       "image": {
         "source": "Ishango bone",
         "src": "https://upload.wikimedia.org/wikipedia/commons/d/d1/IshangoColumnC.png",
@@ -29,7 +29,7 @@
       }
     },
     "wisdom-oral-tradition": {
-      "title": "Progeny",
+      "title": "Bedtime",
       "desc": "There are so many things that your children don’t know.",
       "no": "Let them fend for themselves",
       "yes": "Tell them stories [Oral tradition]",
@@ -44,7 +44,7 @@
     },
     "wisdom-agriculture": {
       "title": "A bad winter",
-      "desc": "You’re tired of searching for food, chasing your next meal. The wild grains in the east are always bountiful; you wonder if there's a use for those dry seeds.",
+      "desc": "You’re tired of searching for food, chasing your next meal. The wild grains in the east are bountiful; is there a use for those dry seeds?",
       "no": "Scrounge for food",
       "yes": "Plant crops [Agriculture]",
       "image": {
@@ -72,7 +72,7 @@
     },
     "wisdom-the-wheel": {
       "title": "Pain",
-      "desc": "Your family needs a house, but lugging materials day in and day out strains your back.\n\nAt least you can roll the logs. If only other things could move like that.",
+      "desc": "Your family needs a house, but lugging all those materials strains your back.\n\nAt least you can roll the logs. If only other things could move like that.",
       "no": "Keep carrying",
       "yes": "Wheel them [The Wheel]",
       "image": {
@@ -118,7 +118,7 @@
       "title": "A clear night",
       "desc": "What are those lights in the sky? Surely they are glimpses of God, harboring secrets of our existence, if only we could reach them.",
       "no": "Live in ignorance",
-      "yes": "Look closer [Astronomy]",
+      "yes": "Look up [Astronomy]",
       "image": {
         "source": "Astronomy",
         "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Ct-33-planisphere.jpg/250px-Ct-33-planisphere.jpg",
@@ -198,6 +198,246 @@
         "caption": "16th-century German illustration of the four humors: Flegmat (phlegm), Sanguin (blood), Coleric (yellow bile) and Melanc (black bile), divided between the male and female sexes",
         "displayWidth": 220
       }
+    },
+    "wisdom-the-printing-press": {
+      "image": {
+        "source": "Printing",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Press1520.png/250px-Press1520.png",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Press1520.png/500px-Press1520.png 2x",
+        "width": 250,
+        "height": 363,
+        "caption": "Bookprinting in the 16th century"
+      },
+      "desc": "Your son asks endlessly about the world around him, about the will of God and the origin of monsters.",
+      "yes": "Give him a book [Printing Press]",
+      "no": "Shush him",
+      "title": "Curiosity"
+    },
+    "wisdom-circumnavigation": {
+      "image": {
+        "source": "Magellan expedition",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Detail_from_a_map_of_Ortelius_-_Magellan%27s_ship_Victoria.png/250px-Detail_from_a_map_of_Ortelius_-_Magellan%27s_ship_Victoria.png",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Detail_from_a_map_of_Ortelius_-_Magellan%27s_ship_Victoria.png/500px-Detail_from_a_map_of_Ortelius_-_Magellan%27s_ship_Victoria.png 2x",
+        "width": 250,
+        "height": 152,
+        "caption": "Detail from a map of [Ortelius](https://en.wikipedia.org/wiki/en:Abraham_Ortelius): [Magellan](https://en.wikipedia.org/wiki/en:Ferdinand_Magellan)'s ship [Victoria](https://en.wikipedia.org/wiki/en:Ferdinand_Magellan#The_fleet)"
+      },
+      "desc": "You're sure there's a west-bound path to the Indies. Your uncle swears you'll fall off the earth.",
+      "title": "A spice route",
+      "yes": "Embark [Circumnavigation]",
+      "no": "Stay home"
+    },
+    "wisdom-the-telescope": {
+      "image": {
+        "source": "Telescope",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Large_1923_0668_0003_.jpg/250px-Large_1923_0668_0003_.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Large_1923_0668_0003_.jpg/500px-Large_1923_0668_0003_.jpg 2x",
+        "width": 250,
+        "height": 205,
+        "caption": "Replica of possibly the oldest surviving telescope (1609–1640), suspected to be an early \"Cannocchiali\" [refracting telescope](https://en.wikipedia.org/wiki/Refracting_telescope) by [Galileo Galilei](https://en.wikipedia.org/wiki/Galileo_Galilei)."
+      },
+      "desc": "The scholars say Earth is the center of the universe, but you suspect the heavens know better.",
+      "yes": "Look closer [The Telescope]",
+      "title": "A heresy",
+      "no": "Acquiesce"
+    },
+    "wisdom-gravity": {
+      "image": {
+        "source": "Apple",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Apfelbaum_Winterrambour_Hochstamm.jpg/250px-Apfelbaum_Winterrambour_Hochstamm.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Apfelbaum_Winterrambour_Hochstamm.jpg/500px-Apfelbaum_Winterrambour_Hochstamm.jpg 2x",
+        "width": 250,
+        "height": 167,
+        "caption": "An apple tree in Germany",
+        "displayWidth": 225
+      },
+      "desc": "An apple falls to earth, as if drawn by an invisible, intangible thread.",
+      "title": "In the orchard",
+      "yes": "Understand [Gravity]",
+      "no": "Walk away"
+    },
+    "wisdom-the-steam-engine": {
+      "desc": "These new-fangled machines are faster than a thousand hands, but they're useless without an equally powerful driver.",
+      "image": {
+        "source": "Steam engine",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Steam_locomotive_gear_%28J%C5%BD_06-018%3B_Slovenia%29.jpg/250px-Steam_locomotive_gear_%28J%C5%BD_06-018%3B_Slovenia%29.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Steam_locomotive_gear_%28J%C5%BD_06-018%3B_Slovenia%29.jpg/500px-Steam_locomotive_gear_%28J%C5%BD_06-018%3B_Slovenia%29.jpg 2x",
+        "width": 250,
+        "height": 171,
+        "caption": "JŽ 06-018 steam locomotive, in [Ljubljana, Slovenia](https://en.wikipedia.org/wiki/Ljubljana,_Slovenia)"
+      },
+      "yes": "Power them [The Steam Engine]",
+      "no": "Lose the work",
+      "title": "At the factory"
+    },
+    "wisdom-vaccination": {
+      "desc": "The speckled monster has returned, enveloping children in dark, dimpled rashes. How do the cows get by?",
+      "image": {
+        "source": "Cowpox",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/Cowpox_Engraving_%28detail%29.png/250px-Cowpox_Engraving_%28detail%29.png",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/4/49/Cowpox_Engraving_%28detail%29.png 2x",
+        "width": 250,
+        "height": 146,
+        "caption": "Cowpox (variola vaccina) pustules on a cow's udder"
+      },
+      "yes": "Create Immunity [Vaccination]",
+      "no": "Languish",
+      "title": "An outbreak"
+    },
+    "wisdom-photography": {
+      "image": {
+        "source": "Photography",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/View_from_the_Window_at_Le_Gras_colorized_2020_new.png/250px-View_from_the_Window_at_Le_Gras_colorized_2020_new.png",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/View_from_the_Window_at_Le_Gras_colorized_2020_new.png/500px-View_from_the_Window_at_Le_Gras_colorized_2020_new.png 2x",
+        "width": 250,
+        "height": 102,
+        "caption": "[View from the Window at Le Gras](https://en.wikipedia.org/wiki/View_from_the_Window_at_Le_Gras), 1826, the earliest surviving camera photograph. Original plate (left) and [colorized](https://en.wikipedia.org/wiki/Film_colorization) reoriented enhancement (right).",
+        "displayWidth": 350
+      },
+      "desc": "If only this moment could be caught and stowed, and we could return to things exactly as they were.",
+      "yes": "Capture it [Photography]",
+      "no": "Lose it",
+      "title": "A wish in the dark"
+    },
+    "wisdom-computing": {
+      "desc": "The army needs a million calculations by next week. There must be a faster way.",
+      "title": "An assignment",
+      "yes": "Calculate them [Computing]",
+      "no": "Start writing",
+      "image": {
+        "source": "ENIAC",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Glen_Beck_and_Betty_Snyder_program_the_ENIAC_in_building_328_at_the_Ballistic_Research_Laboratory.jpg/250px-Glen_Beck_and_Betty_Snyder_program_the_ENIAC_in_building_328_at_the_Ballistic_Research_Laboratory.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Glen_Beck_and_Betty_Snyder_program_the_ENIAC_in_building_328_at_the_Ballistic_Research_Laboratory.jpg/500px-Glen_Beck_and_Betty_Snyder_program_the_ENIAC_in_building_328_at_the_Ballistic_Research_Laboratory.jpg 2x",
+        "width": 250,
+        "height": 191,
+        "caption": "Glenn A. Beck (background) and [Betty Snyder](https://en.wikipedia.org/wiki/Betty_Holberton) (foreground) program ENIAC in [BRL](https://en.wikipedia.org/wiki/Ballistic_Research_Laboratory) building 328. (U.S. Army photo, c. 1947–1955)"
+      }
+    },
+    "wisdom-space-travel": {
+      "desc": "To escape is our destiny.",
+      "image": {
+        "source": "History of spaceflight",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Sputnik_asm.jpg/250px-Sputnik_asm.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Sputnik_asm.jpg/500px-Sputnik_asm.jpg 2x",
+        "width": 250,
+        "height": 205,
+        "caption": "A replica of [Sputnik 1](https://en.wikipedia.org/wiki/Sputnik_1) on display"
+      },
+      "yes": "Leave [Space Travel]",
+      "no": "Stay",
+      "title": "Among the stars"
+    },
+    "wisdom-relativity": {
+      "desc": "If not even time and space are promised, is there anything constant in the universe?",
+      "yes": "Chase the light [Relativity]",
+      "image": {
+        "source": "Light",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/Rocca_dell%27Abisso%2C_Fondachelli_Fantina%2C_Sicilia.JPG/250px-Rocca_dell%27Abisso%2C_Fondachelli_Fantina%2C_Sicilia.JPG",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/Rocca_dell%27Abisso%2C_Fondachelli_Fantina%2C_Sicilia.JPG/500px-Rocca_dell%27Abisso%2C_Fondachelli_Fantina%2C_Sicilia.JPG 2x",
+        "width": 250,
+        "height": 188,
+        "caption": "Beam of sun light inside the cavity of Rocca ill'Abissu at [Fondachelli-Fantina](https://en.wikipedia.org/wiki/Fondachelli-Fantina), Sicily"
+      },
+      "title": "A frame of reference",
+      "no": "Look away"
+    },
+    "wisdom-artificial-general-intelligence": {
+      "desc": "They say imitation is the sincerest form of flattery. What happens when the imitation is better?",
+      "image": {
+        "source": "Robot",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/TOPIO_3.jpg/250px-TOPIO_3.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/TOPIO_3.jpg/500px-TOPIO_3.jpg 2x",
+        "width": 250,
+        "height": 167,
+        "caption": "[TOPIO](https://en.wikipedia.org/wiki/TOPIO), a [humanoid robot](https://en.wikipedia.org/wiki/Humanoid_robot), played [ping pong](https://en.wikipedia.org/wiki/Ping_pong) at Tokyo [International Robot Exhibition](https://en.wikipedia.org/wiki/International_Robot_Exhibition) (IREX) 2009."
+      },
+      "title": "A mirror",
+      "yes": "Embrace it [Artificial General Intelligence]",
+      "no": "Destroy it"
+    },
+    "wisdom-genetic-engineering": {
+      "desc": "To know yourself means to change yourself. ",
+      "image": {
+        "source": "Human genetic enhancement",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Sickle_Cell_Anemia_%285610746554%29.jpg/250px-Sickle_Cell_Anemia_%285610746554%29.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Sickle_Cell_Anemia_%285610746554%29.jpg/500px-Sickle_Cell_Anemia_%285610746554%29.jpg 2x",
+        "width": 250,
+        "height": 167,
+        "caption": "Example of [Sickle Cell Anemia](https://en.wikipedia.org/wiki/Sickle_cell_disease) that could potentially be treated using CRISPR/Cas9"
+      }
+    },
+    "wisdom-human-genetic-enhancement": {
+      "image": {
+        "source": "Human genetic enhancement",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Sickle_Cell_Anemia_%285610746554%29.jpg/250px-Sickle_Cell_Anemia_%285610746554%29.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Sickle_Cell_Anemia_%285610746554%29.jpg/500px-Sickle_Cell_Anemia_%285610746554%29.jpg 2x",
+        "width": 250,
+        "height": 167,
+        "caption": "Example of [Sickle Cell Anemia](https://en.wikipedia.org/wiki/Sickle_cell_disease) that could potentially be treated using CRISPR/Cas9"
+      },
+      "desc": "Evolution used to take millennia. Now, they know exactly how to fix your flaws.",
+      "title": "At the doctor's",
+      "yes": "Evolve [Human Genetic Enhancement]",
+      "no": "Get left behind"
+    },
+    "wisdom-molecular-nanotechnology": {
+      "image": {
+        "source": "Swarm intelligence",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Starling_flock_with_nearby_predator.jpg/250px-Starling_flock_with_nearby_predator.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Starling_flock_with_nearby_predator.jpg/500px-Starling_flock_with_nearby_predator.jpg 2x",
+        "width": 250,
+        "height": 344,
+        "caption": "A flock of [starlings](https://en.wikipedia.org/wiki/Starling) reacting to a predator",
+        "displayWidth": 180
+      },
+      "desc": "The dark clouds can build towers, fix power lines, dodge missiles. They can sense your pain, make you feel better.",
+      "title": "A swarm",
+      "yes": "Let them [Molecular Nanotechnology]",
+      "no": "Hide"
+    },
+    "wisdom-cryonics": {
+      "desc": "Just a short nap, and then you'll wake up in a different world.",
+      "image": {
+        "source": "Cryonics",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Cryo_surgery.jpg/250px-Cryo_surgery.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/7/76/Cryo_surgery.jpg 2x",
+        "width": 250,
+        "height": 194,
+        "caption": "Technicians preparing a body for cryopreservation in 1985",
+        "displayWidth": 185
+      },
+      "title": "A dream",
+      "yes": "Go to sleep [Cryonics]",
+      "no": "Stay awake"
+    },
+    "wisdom-dyson-sphere": {
+      "image": {
+        "source": "Dyson sphere",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Dyson_Swarm_realistic_representation_cropped.jpg/250px-Dyson_Swarm_realistic_representation_cropped.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Dyson_Swarm_realistic_representation_cropped.jpg/500px-Dyson_Swarm_realistic_representation_cropped.jpg 2x",
+        "width": 250,
+        "height": 337,
+        "caption": "A depiction of a hypothetical Dyson swarm surrounding a star",
+        "displayWidth": 190
+      },
+      "desc": "Earth no longer meets your energy needs. Time to look elsewhere. ",
+      "yes": "Use the Sun [Dyson Sphere]",
+      "no": "Stay limited",
+      "title": "Growing pains"
+    },
+    "wisdom-interstellar-travel": {
+      "image": {
+        "source": "Interstellar travel",
+        "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Bussard_Interstellar_Ramjet_Engine.jpg/250px-Bussard_Interstellar_Ramjet_Engine.jpg",
+        "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Bussard_Interstellar_Ramjet_Engine.jpg/500px-Bussard_Interstellar_Ramjet_Engine.jpg 2x",
+        "width": 250,
+        "height": 200,
+        "caption": "A [Bussard ramjet](https://en.wikipedia.org/wiki/Bussard_ramjet), one of many possible methods that could serve to propel spacecraft"
+      },
+      "title": "An odyssey",
+      "desc": "You've outgrown this planet. ",
+      "yes": "Embark [Interstellar Travel]",
+      "no": "Stay home"
     }
   },
   "catastrophes": {
@@ -221,7 +461,8 @@
             "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Standard_of_Ur_chariots.jpg/500px-Standard_of_Ur_chariots.jpg",
             "width": 400,
             "height": 73,
-            "caption": "Early chariots on the [Standard of Ur](https://en.wikipedia.org/wiki/Standard_of_Ur), c. 2600 BC"
+            "caption": "Early chariots on the [Standard of Ur](https://en.wikipedia.org/wiki/Standard_of_Ur), c. 2600 BC",
+            "displayWidth": 395
           }
         },
         {
@@ -390,7 +631,7 @@
           }
         },
         {
-          "desc": "The grounds shake and the oceans retreat before swallowing you whole.",
+          "desc": "The grounds shake, the oceans retreat, and then they swallow you whole.",
           "labels": {
             "population": "Protect your home",
             "navigation": "Escape"
@@ -401,7 +642,8 @@
             "srcSet": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg/500px-%E5%B3%B6%E5%8E%9F%E5%A4%A7%E5%A4%89%E8%82%A5%E5%BE%8C%E8%BF%B7%E6%83%91.jpg 2x",
             "width": 250,
             "height": 186,
-            "caption": "\"Shimabara Taihen Daichizu\" (Great Map of the Shimabara Catastrophe)"
+            "caption": "\"Shimabara Taihen Daichizu\" (Great Map of the Shimabara Catastrophe)",
+            "displayWidth": 215
           }
         }
       ]

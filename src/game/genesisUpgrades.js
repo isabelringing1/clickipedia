@@ -48,7 +48,7 @@ export const masteryCost = (number) => geometricCost(MASTERY_COST_FIRST, number)
 const UPGRADES = {
   training: {
     idPrefix: "genesis-training",
-    title: "Train",
+    title: "Training",
     cost: trainingCost,
     skills: UPGRADE_SKILLS,
     population: 0,
@@ -56,7 +56,7 @@ const UPGRADES = {
   },
   settlers: {
     idPrefix: "genesis-settlers",
-    title: "Grow",
+    title: "Growth",
     cost: settlersCost,
     skills: 0,
     population: UPGRADE_POPULATION,

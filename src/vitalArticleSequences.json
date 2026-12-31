@@ -242,10 +242,26 @@
         ]
       ],
       "layout": {
-        "top": "64.6%",
-        "left": "25.6%",
+        "top": "81.3%",
+        "left": "25.7%",
         "width": "65%",
         "rotate": "-1.5deg"
+      }
+    },
+    {
+      "id": "metacognition2",
+      "type": "image",
+      "src": "vital-sequences/human/metacognition2.png",
+      "alt": "Diagram of a brain thinking about a brain",
+      "caption": [
+        {
+          "text": "Metacognitive processes deal with information about other cognitive processes."
+        }
+      ],
+      "layout": {
+        "top": "27.9%",
+        "right": "36.6%",
+        "width": "28%"
       }
     },
     {
@@ -254,11 +270,7 @@
       "paragraphs": [
         [
           {
-            "text": "Human childbirth",
-            "style": "link"
-          },
-          {
-            "text": " is dangerous, with a high risk of complications and death. Both the mother and the father typically provide care for human offspring, who are helpless at birth."
+            "text": "Both the mother and the father typically provide care for human offspring, who are helpless at birth."
           }
         ]
       ],
@@ -375,8 +387,8 @@
         }
       ],
       "layout": {
-        "bottom": "-1.1%",
-        "left": "48.7%",
+        "bottom": "-3.3%",
+        "left": "48.9%",
         "width": "25%",
         "rotate": "-1.1deg"
       }
@@ -431,8 +443,8 @@
         ]
       ],
       "layout": {
-        "top": "50.8%",
-        "left": "-2%",
+        "top": "54.8%",
+        "left": "-1.8%",
         "width": "64%"
       }
     },
@@ -461,8 +473,8 @@
         }
       ],
       "layout": {
-        "top": "-3.2%",
-        "right": "44.6%",
+        "top": "-0.2%",
+        "right": "47.5%",
         "width": "20.6%"
       }
     },
@@ -581,9 +593,2578 @@
         }
       ],
       "layout": {
-        "bottom": "25.9%",
-        "right": "13%",
+        "bottom": "28%",
+        "right": "5.6%",
         "width": "42%"
+      }
+    }
+  ],
+  "Human History": [
+    {
+      "id": "humans-evolved-in-africa",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Humans evolved in Africa from "
+          },
+          {
+            "text": "great apes",
+            "style": "link"
+          },
+          {
+            "text": " through the lineage of "
+          },
+          {
+            "text": "hominins",
+            "style": "link"
+          },
+          {
+            "text": ", which arose 7–5 million years ago."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "7.3%",
+        "left": "30.4%",
+        "width": "49.4%"
+      }
+    },
+    {
+      "id": "altruistic-behaviour-of-homo",
+      "type": "image",
+      "src": "vital-sequences/human-history/altruistic-behaviour-of-homo-erectus.jpg",
+      "alt": "Speculative reconstruction of a Homo erectus georgicus family with little body hair, a flat nose, and male facial hair; and sitting cross-legged or squatted, wielding spears, and sharing a carcass",
+      "caption": [
+        {
+          "text": "Speculative reconstruction of a "
+        },
+        {
+          "text": "Homo erectus georgicus",
+          "style": "link"
+        },
+        {
+          "text": " family with little body hair, a flat nose, and male facial hair; and sitting cross-legged or "
+        },
+        {
+          "text": "squatted",
+          "style": "link"
+        },
+        {
+          "text": ", wielding spears, and sharing a carcass"
+        }
+      ],
+      "layout": {
+        "top": "13.2%",
+        "right": "54.4%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "by-100-000-years",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "By 100,000 years ago, they buried their dead, wore jewelry, and adorned the body with red "
+          },
+          {
+            "text": "ochre",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "23.3%",
+        "left": "45.9%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "pech-merle-main",
+      "type": "image",
+      "src": "vital-sequences/human-history/pech-merle-main.jpg",
+      "alt": "Image of a human hand created with red ochre in Pech Merle cave, France (Gravettian era, 25,000 BC)",
+      "caption": [
+        {
+          "text": "Image of a human hand created with red ochre in "
+        },
+        {
+          "text": "Pech Merle",
+          "style": "link"
+        },
+        {
+          "text": " cave, France ("
+        },
+        {
+          "text": "Gravettian",
+          "style": "link"
+        },
+        {
+          "text": " era, 25,000 BC)"
+        }
+      ],
+      "layout": {
+        "top": "-1.6%",
+        "right": "2.1%",
+        "width": "24.4%"
+      }
+    },
+    {
+      "id": "beginning-around-10-000",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Beginning around 10,000 BCE, the "
+          },
+          {
+            "text": "Neolithic Revolution",
+            "style": "link"
+          },
+          {
+            "text": " marked the development of "
+          },
+          {
+            "text": "agriculture",
+            "style": "link"
+          },
+          {
+            "text": ", which fundamentally changed the human lifestyle."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "80.8%",
+        "left": "23.6%",
+        "width": "45.4%"
+      }
+    },
+    {
+      "id": "traditional-farming-methods-and",
+      "type": "image",
+      "src": "vital-sequences/human-history/traditional-farming-methods-and-equipments.jpg",
+      "alt": "An Indian farmer with a rock-weighted scratch plough pulled by two oxen. Similar ploughs were used throughout antiquity.",
+      "caption": [
+        {
+          "text": "An Indian farmer with a rock-weighted "
+        },
+        {
+          "text": "scratch plough",
+          "style": "link"
+        },
+        {
+          "text": " pulled by two oxen. Similar ploughs were used throughout antiquity."
+        }
+      ],
+      "layout": {
+        "top": "53.9%",
+        "right": "16.9%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "writing-facilitated-the-administration",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Writing facilitated the administration of cities, the expression of ideas, and the preservation of information."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "8.2%",
+        "left": "2.2%",
+        "width": "49.2%"
+      }
+    },
+    {
+      "id": "sales-contract-shuruppak-louvre",
+      "type": "image",
+      "src": "vital-sequences/human-history/sales-contract-shuruppak-louvre-ao3766.jpg",
+      "alt": "A clay tablet with cuneiform writing",
+      "caption": [
+        {
+          "text": "A clay tablet with cuneiform writing"
+        }
+      ],
+      "layout": {
+        "top": "15%",
+        "right": "68.5%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "the-millennium-from-500",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The millennium from 500 BCE to 500 CE saw a series of empires of unprecedented size develop."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "65.9%",
+        "left": "19.7%",
+        "width": "47.8%"
+      }
+    },
+    {
+      "id": "01-terracottawarriorsgroup",
+      "type": "image",
+      "src": "vital-sequences/human-history/01-terracottawarriorsgroup.jpg",
+      "alt": "Warriors and horse from the Terracotta Army",
+      "caption": [
+        {
+          "text": "Warriors and horse from the Terracotta Army"
+        }
+      ],
+      "layout": {
+        "top": "26.7%",
+        "right": "39.5%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "here-were-also-periods",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "There were also periods of technological decay, such as the Roman Empire's decline and fall and the ensuing early medieval period."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "23.1%",
+        "left": "7.1%",
+        "width": "44.7%"
+      }
+    },
+    {
+      "id": "visigoths-sack-rome",
+      "type": "image",
+      "src": "vital-sequences/human-history/visigoths-sack-rome.jpg",
+      "alt": "The Sack of Rome in 410 by the Barbarians by Joseph-Noël Sylvestre, 1890, depicting the sack of Rome",
+      "caption": [
+        {
+          "text": "The Sack of Rome in 410 by the Barbarians",
+          "style": "emphasis"
+        },
+        {
+          "text": " by "
+        },
+        {
+          "text": "Joseph-Noël Sylvestre",
+          "style": "link"
+        },
+        {
+          "text": ", 1890, depicting the "
+        },
+        {
+          "text": "sack of Rome",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "30.1%",
+        "right": "70.6%",
+        "width": "25.6%"
+      }
+    },
+    {
+      "id": "the-age-of-discovery",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The "
+          },
+          {
+            "text": "Age of Discovery",
+            "style": "link"
+          },
+          {
+            "text": " was the first period in which the "
+          },
+          {
+            "text": "Old World",
+            "style": "link"
+          },
+          {
+            "text": " engaged in substantial cultural, material, and biological exchange with the "
+          },
+          {
+            "text": "New World",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "39.8%",
+        "left": "63%",
+        "width": "46.5%"
+      }
+    },
+    {
+      "id": "nanbancarrack-enhanced",
+      "type": "image",
+      "src": "vital-sequences/human-history/nanbancarrack-enhanced.jpg",
+      "alt": "Painting of a ship",
+      "caption": [
+        {
+          "text": "Japanese depiction of a Portuguese "
+        },
+        {
+          "text": "carrack",
+          "style": "link"
+        },
+        {
+          "text": ", a result of globalizing maritime trade"
+        }
+      ],
+      "layout": {
+        "top": "-2.3%",
+        "right": "32.1%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "in-the-postwar-decades",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "In the postwar decades, in a process of "
+          },
+          {
+            "text": "decolonization",
+            "style": "link"
+          },
+          {
+            "text": ", the "
+          },
+          {
+            "text": "African",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "Asian",
+            "style": "link"
+          },
+          {
+            "text": ", and "
+          },
+          {
+            "text": "Oceanian",
+            "style": "link"
+          },
+          {
+            "text": " colonies of European empires won their formal independence."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "76.6%",
+        "left": "60.9%",
+        "width": "51%"
+      }
+    },
+    {
+      "id": "cairo-demonstrations1919",
+      "type": "image",
+      "src": "vital-sequences/human-history/cairo-demonstrations1919.jpg",
+      "alt": "Egyptian women demonstrating during the revolution",
+      "caption": [
+        {
+          "text": "Egyptian women demonstrating during the revolution"
+        }
+      ],
+      "layout": {
+        "top": "13.7%",
+        "right": "9.3%",
+        "width": "24%"
+      }
+    }
+  ],
+  "Philosophy": [
+    {
+      "id": "philosophy-from-ancient-greek",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Philosophy",
+            "style": "strong"
+          },
+          {
+            "text": " (from "
+          },
+          {
+            "text": "Ancient Greek",
+            "style": "link"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "philosophía",
+            "style": "emphasis"
+          },
+          {
+            "text": ", lit. 'love of wisdom') is a systematic study of general and fundamental questions concerning topics like "
+          },
+          {
+            "text": "existence",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "knowledge",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "mind",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "reason",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "language",
+            "style": "link"
+          },
+          {
+            "text": ", and "
+          },
+          {
+            "text": "value",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "23.6%",
+        "left": "46.9%",
+        "width": "59.5%"
+      }
+    },
+    {
+      "id": "le-penseur-by-rodin",
+      "type": "image",
+      "src": "vital-sequences/philosophy/le-penseur-by-rodin-kunsthalle-bielefeld-2014-04.jpg",
+      "alt": "A statue of a man resting his head in one hand sitting on top of a stone.",
+      "caption": [
+        {
+          "text": "The statue "
+        },
+        {
+          "text": "The Thinker",
+          "style": "link"
+        },
+        {
+          "text": " by "
+        },
+        {
+          "text": "Auguste Rodin",
+          "style": "link"
+        },
+        {
+          "text": " is a symbol of philosophical thought."
+        }
+      ],
+      "layout": {
+        "top": "31.6%",
+        "right": "15.4%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "it-requires-thinking-attentively",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "It requires thinking attentively, long and carefully, about the provocative, vexing, and enduring problems central to the "
+          },
+          {
+            "text": "human condition",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "75.2%",
+        "left": "14.7%",
+        "width": "59.3%"
+      }
+    },
+    {
+      "id": "thinking",
+      "type": "image",
+      "src": "vital-sequences/philosophy/thinking.jpg",
+      "alt": "Man thinking on a train journey",
+      "caption": [
+        {
+          "text": "Man thinking on a train journey"
+        }
+      ],
+      "layout": {
+        "top": "43%",
+        "right": "68.8%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "it-often-does-not",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "It often does not result in straightforward answers but may help a person to better understand the topic, examine their life, dispel confusion, and overcome prejudices and self-deceptive ideas associated with common sense."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "5.2%",
+        "left": "56.3%",
+        "width": "55.3%"
+      }
+    },
+    {
+      "id": "dirt-jump-img-7609",
+      "type": "image",
+      "src": "vital-sequences/philosophy/dirt-jump-img-7609.jpg",
+      "alt": "A dirt jumper performing a trick, according to some interpretations, is the result of free will.",
+      "caption": [
+        {
+          "text": "A "
+        },
+        {
+          "text": "dirt jumper",
+          "style": "link"
+        },
+        {
+          "text": " performing a trick, according to some interpretations, is the result of free will."
+        }
+      ],
+      "layout": {
+        "top": "17.4%",
+        "right": "1.4%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "western-philosophy-originated-in",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Western philosophy originated in "
+          },
+          {
+            "text": "Ancient Greece",
+            "style": "link"
+          },
+          {
+            "text": " in the 6th century BCE with the "
+          },
+          {
+            "text": "pre-Socratic",
+            "style": "link"
+          },
+          {
+            "text": " philosophers, such as "
+          },
+          {
+            "text": "Thales of Miletus",
+            "style": "link"
+          },
+          {
+            "text": " (c. 626 – c. 545 BCE). They attempted to provide rational explanations of the "
+          },
+          {
+            "text": "cosmos",
+            "style": "link"
+          },
+          {
+            "text": " as a whole."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "3.4%",
+        "left": "-0.7%",
+        "width": "48.5%"
+      }
+    },
+    {
+      "id": "being-parmenides",
+      "type": "image",
+      "src": "vital-sequences/philosophy/being-parmenides.png",
+      "alt": "Illustration of a perfect sphere.",
+      "caption": [
+        {
+          "text": "According to Parmenides, Being, what exists, is like the mass of a "
+        },
+        {
+          "text": "perfect sphere",
+          "style": "link"
+        },
+        {
+          "text": ": undifferentiated, indivisible, and unchangeable."
+        }
+      ],
+      "layout": {
+        "top": "1%",
+        "right": "42.2%",
+        "width": "23.6%"
+      }
+    },
+    {
+      "id": "one-of-the-distinguishing",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "One of the distinguishing features of Indian philosophy is that it integrates the exploration of the nature of reality, the ways of arriving at knowledge, and the "
+          },
+          {
+            "text": "spiritual",
+            "style": "link"
+          },
+          {
+            "text": " question of how to reach "
+          },
+          {
+            "text": "enlightenment",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "57.8%",
+        "left": "27%",
+        "width": "49.5%"
+      }
+    },
+    {
+      "id": "074-buddha-head-14c",
+      "type": "image",
+      "src": "vital-sequences/philosophy/074-buddha-head-14c-sukhothai-34443565133.jpg",
+      "alt": "Photo of a metal bust of a man",
+      "caption": [
+        {
+          "text": "According to the "
+        },
+        {
+          "text": "Buddha",
+          "style": "link"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "suffering",
+          "style": "link"
+        },
+        {
+          "text": " is a key feature of human existence."
+        }
+      ],
+      "layout": {
+        "top": "15.8%",
+        "right": "16.3%",
+        "width": "21.9%"
+      }
+    },
+    {
+      "id": "daoism-was-founded-by",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Daoism was founded by "
+          },
+          {
+            "text": "Laozi",
+            "style": "link"
+          },
+          {
+            "text": " (6th century BCE) and examined how humans can live in harmony with nature by following the "
+          },
+          {
+            "text": "Dao",
+            "style": "link"
+          },
+          {
+            "text": " or the natural order of the universe."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "73.5%",
+        "left": "31.2%",
+        "width": "50.1%"
+      }
+    },
+    {
+      "id": "taoist-monk",
+      "type": "image",
+      "src": "vital-sequences/philosophy/taoist-monk.jpg",
+      "alt": "A Taoist monk practicing calligraphy with water on stone. Water calligraphy, like sand mandalas, evokes the ephemeral nature of physical reality.",
+      "caption": [
+        {
+          "text": "A Taoist monk practicing calligraphy with water on stone. Water calligraphy, like "
+        },
+        {
+          "text": "sand mandalas",
+          "style": "link"
+        },
+        {
+          "text": ", evokes the ephemeral nature of physical reality."
+        }
+      ],
+      "layout": {
+        "top": "15.3%",
+        "right": "64.3%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "it-explores-what-the",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "[Ethics] explores what the standards of "
+          },
+          {
+            "text": "morality",
+            "style": "link"
+          },
+          {
+            "text": " are and how to live a good life."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "28.7%",
+        "left": "44.1%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "m-s-expedition-and",
+      "type": "image",
+      "src": "vital-sequences/philosophy/m-s-expedition-and-the-adelie-penguin-creche.jpg",
+      "alt": "A group of penguins on an island with a ship in the background.",
+      "caption": [
+        {
+          "text": "Morality may be observed in many "
+        },
+        {
+          "text": "prosocial",
+          "style": "link"
+        },
+        {
+          "text": " or "
+        },
+        {
+          "text": "eusocial",
+          "style": "link"
+        },
+        {
+          "text": " animals ("
+        },
+        {
+          "text": "Adélie penguins",
+          "style": "link"
+        },
+        {
+          "text": " caring for their youths communally in a "
+        },
+        {
+          "text": "crèche",
+          "style": "link"
+        },
+        {
+          "text": " on the "
+        },
+        {
+          "text": "South Orkneys",
+          "style": "link"
+        },
+        {
+          "text": ")."
+        }
+      ],
+      "layout": {
+        "top": "35.1%",
+        "right": "1.6%",
+        "width": "28%"
+      }
+    }
+  ],
+  "Life": [
+    {
+      "id": "life-is-the-capacity",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Life",
+            "style": "strong"
+          },
+          {
+            "text": " is the capacity in "
+          },
+          {
+            "text": "matter",
+            "style": "link"
+          },
+          {
+            "text": ", formed of one or more units called "
+          },
+          {
+            "text": "cells",
+            "style": "link"
+          },
+          {
+            "text": ", for "
+          },
+          {
+            "text": "processes",
+            "style": "link"
+          },
+          {
+            "text": " such as "
+          },
+          {
+            "text": "cell signalling",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "homeostasis",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "metabolism",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "cell growth",
+            "style": "link"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "adaptation",
+            "style": "link"
+          },
+          {
+            "text": ", response to "
+          },
+          {
+            "text": "stimuli",
+            "style": "link"
+          },
+          {
+            "text": ", and "
+          },
+          {
+            "text": "reproduction",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "62.9%",
+        "left": "-1.4%",
+        "width": "69.6%"
+      }
+    },
+    {
+      "id": "smallhuddle",
+      "type": "image",
+      "src": "vital-sequences/life/smallhuddle.jpg",
+      "alt": "Birds huddling for warmth",
+      "caption": [
+        {
+          "text": "Birds huddling for warmth"
+        }
+      ],
+      "layout": {
+        "top": "28.2%",
+        "right": "57.8%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "all-life-eventually-reaches",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "All life eventually reaches a state of "
+          },
+          {
+            "text": "death",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "10%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "male-lion-and-cub",
+      "type": "image",
+      "src": "vital-sequences/life/male-lion-and-cub-chitwa-south-africa-luca.jpg",
+      "alt": "Animal corpses, like this African buffalo, are recycled by the ecosystem, providing energy and nutrients for living organisms.",
+      "caption": [
+        {
+          "text": "Animal corpses, like this "
+        },
+        {
+          "text": "African buffalo",
+          "style": "link"
+        },
+        {
+          "text": ", are recycled by the "
+        },
+        {
+          "text": "ecosystem",
+          "style": "link"
+        },
+        {
+          "text": ", providing energy and nutrients for living organisms."
+        }
+      ],
+      "layout": {
+        "top": "13.9%",
+        "right": "72.5%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "defining-life-is-further",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Defining life",
+            "style": "link"
+          },
+          {
+            "text": " is further complicated by "
+          },
+          {
+            "text": "viruses",
+            "style": "link"
+          },
+          {
+            "text": ", which replicate only in "
+          },
+          {
+            "text": "host",
+            "style": "link"
+          },
+          {
+            "text": " cells, and the possibility of "
+          },
+          {
+            "text": "extraterrestrial life",
+            "style": "link"
+          },
+          {
+            "text": ", which could be very different from life on "
+          },
+          {
+            "text": "Earth",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "83.2%",
+        "left": "36.4%",
+        "width": "53.2%"
+      }
+    },
+    {
+      "id": "arecibo-message",
+      "type": "image",
+      "src": "vital-sequences/life/arecibo-message.svg",
+      "alt": "The Arecibo message (1974) transmitted information into space about basic chemistry of Earth life.",
+      "caption": [
+        {
+          "text": "The "
+        },
+        {
+          "text": "Arecibo message",
+          "style": "link"
+        },
+        {
+          "text": " (1974) transmitted information into space about basic chemistry of Earth life."
+        }
+      ],
+      "layout": {
+        "top": "27.7%",
+        "right": "4.1%",
+        "width": "20.2%"
+      }
+    },
+    {
+      "id": "study-of-fossils-among",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Study of "
+          },
+          {
+            "text": "fossils",
+            "style": "link"
+          },
+          {
+            "text": " among other evidence points to "
+          },
+          {
+            "text": "life originating",
+            "style": "link"
+          },
+          {
+            "text": " at least 3.5 "
+          },
+          {
+            "text": "billion years ago",
+            "style": "link"
+          },
+          {
+            "text": ", among whom evolved the "
+          },
+          {
+            "text": "universal common ancestor",
+            "style": "link"
+          },
+          {
+            "text": " of the "
+          },
+          {
+            "text": "species",
+            "style": "link"
+          },
+          {
+            "text": " alive now, outnumbered by the many "
+          },
+          {
+            "text": "extinct",
+            "style": "link"
+          },
+          {
+            "text": " species we know only from fossils."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "4.7%",
+        "left": "45.8%",
+        "width": "72.6%"
+      }
+    },
+    {
+      "id": "triarthrus-eatoni-pyritized-fossil",
+      "type": "image",
+      "src": "vital-sequences/life/triarthrus-eatoni-pyritized-fossil-trilobite-with-appendages-whetstone.jpg",
+      "alt": "Pyritized Triarthrus eatoni from Whetstone Gulf Formation",
+      "caption": [
+        {
+          "text": "Pyritized "
+        },
+        {
+          "text": "Triarthrus eatoni",
+          "style": "link"
+        },
+        {
+          "text": " from "
+        },
+        {
+          "text": "Whetstone Gulf Formation",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "12.7%",
+        "right": "16.8%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "the-process-of-evolution",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The process of evolution has given rise to "
+          },
+          {
+            "text": "biodiversity",
+            "style": "link"
+          },
+          {
+            "text": " at every level of "
+          },
+          {
+            "text": "biological organisation",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "82.5%",
+        "left": "-1.1%",
+        "width": "48.9%"
+      }
+    },
+    {
+      "id": "fungi-of-saskatchewan",
+      "type": "image",
+      "src": "vital-sequences/life/fungi-of-saskatchewan.jpg",
+      "alt": "An example of the biodiversity of fungi in a forest in North Saskatchewan (in this photo, there are also leaf lichens and mosses).",
+      "caption": [
+        {
+          "text": "An example of the biodiversity of "
+        },
+        {
+          "text": "fungi",
+          "style": "link"
+        },
+        {
+          "text": " in a forest in "
+        },
+        {
+          "text": "North Saskatchewan",
+          "style": "link"
+        },
+        {
+          "text": " (in this photo, there are also leaf "
+        },
+        {
+          "text": "lichens",
+          "style": "link"
+        },
+        {
+          "text": " and "
+        },
+        {
+          "text": "mosses",
+          "style": "link"
+        },
+        {
+          "text": ")."
+        }
+      ],
+      "layout": {
+        "top": "38.6%",
+        "right": "37.3%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "deoxyribonucleic-acid-dna-is",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Deoxyribonucleic acid ("
+          },
+          {
+            "text": "DNA",
+            "style": "link"
+          },
+          {
+            "text": ") is a "
+          },
+          {
+            "text": "molecule",
+            "style": "link"
+          },
+          {
+            "text": " that carries most of the "
+          },
+          {
+            "text": "genetic",
+            "style": "link"
+          },
+          {
+            "text": " instructions used in the growth, development, functioning and "
+          },
+          {
+            "text": "reproduction",
+            "style": "link"
+          },
+          {
+            "text": " of all known living "
+          },
+          {
+            "text": "organisms",
+            "style": "link"
+          },
+          {
+            "text": " and many viruses."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "22.5%",
+        "left": "20.8%",
+        "width": "61.3%"
+      }
+    },
+    {
+      "id": "dna-animation",
+      "type": "image",
+      "src": "vital-sequences/life/dna-animation.gif",
+      "alt": "A section of DNA. The bases lie horizontally between the two spiraling strands (animated version).",
+      "caption": [
+        {
+          "text": "A section of DNA. The bases lie horizontally between the two spiraling strands ("
+        },
+        {
+          "text": "animated version",
+          "style": "link"
+        },
+        {
+          "text": ")."
+        }
+      ],
+      "layout": {
+        "top": "-2%",
+        "right": "4.4%",
+        "width": "26.1%"
+      }
+    },
+    {
+      "id": "other-planets-and-moons",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Other planets and "
+          },
+          {
+            "text": "moons",
+            "style": "link"
+          },
+          {
+            "text": " in the "
+          },
+          {
+            "text": "Solar System",
+            "style": "link"
+          },
+          {
+            "text": " and other "
+          },
+          {
+            "text": "planetary systems",
+            "style": "link"
+          },
+          {
+            "text": " are being examined for evidence of having once supported simple life, and projects such as the "
+          },
+          {
+            "text": "search for extraterrestrial intelligence",
+            "style": "link"
+          },
+          {
+            "text": " (SETI) are trying to detect radio transmissions from possible alien civilisations."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "32.3%",
+        "left": "24.2%",
+        "width": "66.1%"
+      }
+    },
+    {
+      "id": "the-sounds-of-earth",
+      "type": "image",
+      "src": "vital-sequences/life/the-sounds-of-earth-record-cover-gpn-2000.jpg",
+      "alt": "The Sounds of Earth Record Cover - GPN-2000-001978",
+      "caption": [
+        {
+          "text": "The "
+        },
+        {
+          "text": "Voyager",
+          "style": "link"
+        },
+        {
+          "text": " Golden Record"
+        }
+      ],
+      "layout": {
+        "top": "43.2%",
+        "right": "14.7%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "artificial-life-is-the",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Artificial life is the "
+          },
+          {
+            "text": "simulation",
+            "style": "link"
+          },
+          {
+            "text": " of any aspect of life, as through computers, "
+          },
+          {
+            "text": "robotics",
+            "style": "link"
+          },
+          {
+            "text": ", or "
+          },
+          {
+            "text": "biochemistry",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "72.6%",
+        "left": "3.2%",
+        "width": "47.5%"
+      }
+    },
+    {
+      "id": "2005-11-14-shadowleg",
+      "type": "image",
+      "src": "vital-sequences/life/2005-11-14-shadowleg-finished-medium.jpg",
+      "alt": "A robotic leg powered by air muscles",
+      "caption": [
+        {
+          "text": "A "
+        },
+        {
+          "text": "robotic leg",
+          "style": "link"
+        },
+        {
+          "text": " powered by "
+        },
+        {
+          "text": "air muscles",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "10.1%",
+        "right": "52.3%",
+        "width": "24.7%"
+      }
+    }
+  ],
+  "Science": [
+    {
+      "id": "science-is-the-systematic",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Science",
+            "style": "strong"
+          },
+          {
+            "text": " is the systematic discipline that builds and organises "
+          },
+          {
+            "text": "knowledge",
+            "style": "link"
+          },
+          {
+            "text": " in the form of testable explanations about "
+          },
+          {
+            "text": "nature",
+            "style": "link"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "society",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "72.2%",
+        "left": "33.8%",
+        "width": "42.8%"
+      }
+    },
+    {
+      "id": "researchers-in-laboratory",
+      "type": "image",
+      "src": "vital-sequences/science/researchers-in-laboratory.jpg",
+      "alt": "Scientists working in a laboratory",
+      "caption": [
+        {
+          "text": "Scientists working in a "
+        },
+        {
+          "text": "laboratory",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "58.4%",
+        "right": "62.2%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "the-history-of-science",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The "
+          },
+          {
+            "text": "history of science",
+            "style": "link"
+          },
+          {
+            "text": " spans the majority of the historical record, with the earliest identifiable predecessors to modern science dating to the "
+          },
+          {
+            "text": "Bronze Age",
+            "style": "link"
+          },
+          {
+            "text": " in "
+          },
+          {
+            "text": "Egypt",
+            "style": "link"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "Mesopotamia",
+            "style": "link"
+          },
+          {
+            "text": " (c. 3000–1200 BCE)."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "46.6%",
+        "left": "55.4%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "megaliths-aswan-nubia-museum",
+      "type": "image",
+      "src": "vital-sequences/science/megaliths-aswan-nubia-museum.jpg",
+      "alt": "Megaliths from Nabta Playa, constructed by Neolithic populations to coordinate astronomical observations located in Aswan, Upper Egypt.",
+      "caption": [
+        {
+          "text": "Megaliths from "
+        },
+        {
+          "text": "Nabta Playa",
+          "style": "link"
+        },
+        {
+          "text": ", constructed by "
+        },
+        {
+          "text": "Neolithic",
+          "style": "link"
+        },
+        {
+          "text": " populations to coordinate astronomical observations located in "
+        },
+        {
+          "text": "Aswan",
+          "style": "link"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Upper Egypt",
+          "style": "link"
+        },
+        {
+          "text": "."
+        }
+      ],
+      "layout": {
+        "top": "9.1%",
+        "right": "5.6%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "scientific-research-involves-using",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Scientific research involves using the "
+          },
+          {
+            "text": "scientific method",
+            "style": "link"
+          },
+          {
+            "text": ", which seeks to "
+          },
+          {
+            "text": "objectively",
+            "style": "link"
+          },
+          {
+            "text": " explain the events of "
+          },
+          {
+            "text": "nature",
+            "style": "link"
+          },
+          {
+            "text": " in a "
+          },
+          {
+            "text": "reproducible",
+            "style": "link"
+          },
+          {
+            "text": " way."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "26.2%",
+        "left": "36.4%",
+        "width": "43.9%"
+      }
+    },
+    {
+      "id": "the-royal-navy-during",
+      "type": "image",
+      "src": "vital-sequences/science/the-royal-navy-during-the-second-world-war.jpg",
+      "alt": "Analytical chemists testing samples of explosives at Royal Naval Cordite Factory, Holton Heath during World War II",
+      "caption": [
+        {
+          "text": "Analytical chemists testing samples of explosives at "
+        },
+        {
+          "text": "Royal Naval Cordite Factory, Holton Heath",
+          "style": "link"
+        },
+        {
+          "text": " during World War II"
+        }
+      ],
+      "layout": {
+        "top": "14.8%",
+        "right": "59.4%",
+        "width": "30.2%"
+      }
+    },
+    {
+      "id": "scientists-usually-take-for",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Scientists usually take for granted a set of basic assumptions that are needed to justify the scientific method: there is an "
+          },
+          {
+            "text": "objective reality",
+            "style": "link"
+          },
+          {
+            "text": " shared by all rational observers; this objective reality is governed by "
+          },
+          {
+            "text": "natural laws",
+            "style": "link"
+          },
+          {
+            "text": "; these laws were discovered by means of systematic "
+          },
+          {
+            "text": "observation",
+            "style": "link"
+          },
+          {
+            "text": " and experimentation."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "77.3%",
+        "left": "46.5%",
+        "width": "68.6%"
+      }
+    },
+    {
+      "id": "astronoomiahuvilised",
+      "type": "image",
+      "src": "vital-sequences/science/astronoomiahuvilised.jpg",
+      "alt": "An assembly in Estonia to observe meteors",
+      "caption": [
+        {
+          "text": "An assembly in "
+        },
+        {
+          "text": "Estonia",
+          "style": "link"
+        },
+        {
+          "text": " to observe "
+        },
+        {
+          "text": "meteors",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "44.8%",
+        "right": "1.9%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "the-mass-media-face",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The mass media face pressures that can prevent them from accurately depicting competing scientific claims in terms of their credibility within the scientific community as a whole."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "4.8%",
+        "left": "28.5%",
+        "width": "52.3%"
+      }
+    },
+    {
+      "id": "london-society-for-the",
+      "type": "image",
+      "src": "vital-sequences/science/london-society-for-the-abolition-of-compulsory-1880s.png",
+      "alt": "\"Death the Vaccinator\", published by the London Society for the Abolition of Compulsory Vaccination in the late 1800s",
+      "caption": [
+        {
+          "text": "\"Death the Vaccinator\", published by the London Society for the Abolition of Compulsory Vaccination in the late 1800s"
+        }
+      ],
+      "layout": {
+        "top": "13.5%",
+        "right": "17.6%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "the-science-fiction-genre",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "The science fiction genre, primarily "
+          },
+          {
+            "text": "speculative fiction",
+            "style": "link"
+          },
+          {
+            "text": ", can transmit the ideas and methods of science to the general public."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "7.8%",
+        "left": "-0.3%",
+        "width": "43%"
+      }
+    },
+    {
+      "id": "black-hole-interstellar",
+      "type": "image",
+      "src": "vital-sequences/science/black-hole-interstellar.png",
+      "alt": "Miller's planet orbiting Gargantua",
+      "caption": [
+        {
+          "text": "Miller's planet orbiting Gargantua"
+        }
+      ],
+      "layout": {
+        "top": "21.6%",
+        "right": "71.5%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "many-factors-can-act",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Many factors can act as facets of the "
+          },
+          {
+            "text": "politicisation of science",
+            "style": "link"
+          },
+          {
+            "text": ", such as "
+          },
+          {
+            "text": "anti-intellectualism",
+            "style": "link"
+          },
+          {
+            "text": ", perceived threats to religious beliefs, and fear for business interests."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "56.6%",
+        "left": "21.8%",
+        "width": "51.1%"
+      }
+    },
+    {
+      "id": "anti-vax-or-mask",
+      "type": "image",
+      "src": "vital-sequences/science/anti-vax-or-mask-img-3913-51380565971.jpg",
+      "alt": "Anti-vaccine protestor from Ohio, USA protesting against mandatory COVID-19 vaccination.",
+      "caption": [
+        {
+          "text": "Anti-vaccine",
+          "style": "link"
+        },
+        {
+          "text": " protestor from "
+        },
+        {
+          "text": "Ohio, USA",
+          "style": "link"
+        },
+        {
+          "text": " protesting against "
+        },
+        {
+          "text": "mandatory COVID-19 vaccination",
+          "style": "link"
+        },
+        {
+          "text": "."
+        }
+      ],
+      "layout": {
+        "top": "27.6%",
+        "right": "11.8%",
+        "width": "28%"
+      }
+    }
+  ],
+  "Earth": [
+    {
+      "id": "earth-is-the-third",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Earth",
+            "style": "strong"
+          },
+          {
+            "text": " is the third "
+          },
+          {
+            "text": "planet",
+            "style": "link"
+          },
+          {
+            "text": " from the "
+          },
+          {
+            "text": "Sun",
+            "style": "link"
+          },
+          {
+            "text": " and the only "
+          },
+          {
+            "text": "astronomical object",
+            "style": "link"
+          },
+          {
+            "text": " known to "
+          },
+          {
+            "text": "harbor life",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "55.1%",
+        "left": "32.5%",
+        "width": "43.2%"
+      }
+    },
+    {
+      "id": "meteosat-12-fci-march",
+      "type": "image",
+      "src": "vital-sequences/earth/meteosat-12-fci-march-equinox-2025-noon.jpg",
+      "alt": "Earth as seen from Meteosat-12 in 2025, during the March equinox",
+      "caption": [
+        {
+          "text": "Earth as seen from "
+        },
+        {
+          "text": "Meteosat-12",
+          "style": "link"
+        },
+        {
+          "text": " in 2025, during the "
+        },
+        {
+          "text": "March equinox",
+          "style": "link"
+        }
+      ],
+      "layout": {
+        "top": "-1.1%",
+        "right": "36.4%",
+        "width": "25.6%"
+      }
+    },
+    {
+      "id": "this-is-made-possible",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "This is made possible by Earth being an "
+          },
+          {
+            "text": "ocean world",
+            "style": "link"
+          },
+          {
+            "text": ", the only one in the "
+          },
+          {
+            "text": "Solar System",
+            "style": "link"
+          },
+          {
+            "text": " sustaining liquid "
+          },
+          {
+            "text": "surface water",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "10%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "maldivesfish2",
+      "type": "image",
+      "src": "vital-sequences/earth/maldivesfish2.jpg",
+      "alt": "Coral reefs form complex marine ecosystems with tremendous biodiversity.",
+      "caption": [
+        {
+          "text": "Coral reefs form complex marine ecosystems with tremendous "
+        },
+        {
+          "text": "biodiversity",
+          "style": "link"
+        },
+        {
+          "text": "."
+        }
+      ],
+      "layout": {
+        "top": "19%",
+        "right": "69.1%",
+        "width": "32.4%"
+      }
+    },
+    {
+      "id": "most-of-earth-s",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Most of Earth's land is at least somewhat "
+          },
+          {
+            "text": "humid",
+            "style": "link"
+          },
+          {
+            "text": " and covered by "
+          },
+          {
+            "text": "vegetation",
+            "style": "link"
+          },
+          {
+            "text": ", while large "
+          },
+          {
+            "text": "ice sheets",
+            "style": "link"
+          },
+          {
+            "text": " at Earth's "
+          },
+          {
+            "text": "polar deserts",
+            "style": "link"
+          },
+          {
+            "text": " retain more water than Earth's "
+          },
+          {
+            "text": "groundwater",
+            "style": "link"
+          },
+          {
+            "text": ", lakes, rivers, and "
+          },
+          {
+            "text": "atmospheric water",
+            "style": "link"
+          },
+          {
+            "text": " combined."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "79.1%",
+        "left": "48.1%",
+        "width": "66.1%"
+      }
+    },
+    {
+      "id": "antarcticadomecsnow",
+      "type": "image",
+      "src": "vital-sequences/earth/antarcticadomecsnow.jpg",
+      "alt": "Polar desert with ground pattern characteristic of freeze-thaw alternation[citation needed ]",
+      "caption": [
+        {
+          "text": "Polar desert with ground pattern characteristic of freeze-thaw alternation["
+        },
+        {
+          "text": "citation needed ",
+          "style": "emphasis"
+        },
+        {
+          "text": "]"
+        }
+      ],
+      "layout": {
+        "top": "37.8%",
+        "right": "1%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "earth-like-most-other",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Earth, like most other bodies in the Solar System, "
+          },
+          {
+            "text": "formed about 4.5 billion years ago",
+            "style": "link"
+          },
+          {
+            "text": " from gas and dust in the "
+          },
+          {
+            "text": "early Solar System",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "77.8%",
+        "left": "3%",
+        "width": "45.9%"
+      }
+    },
+    {
+      "id": "the-mysterious-case-of",
+      "type": "image",
+      "src": "vital-sequences/earth/the-mysterious-case-of-the-disappearing-dust.jpg",
+      "alt": "A depiction of the early Solar System's protoplanetary disk from which Earth and other Solar System bodies were formed",
+      "caption": [
+        {
+          "text": "A depiction of the early "
+        },
+        {
+          "text": "Solar System",
+          "style": "link"
+        },
+        {
+          "text": "'s "
+        },
+        {
+          "text": "protoplanetary disk",
+          "style": "link"
+        },
+        {
+          "text": " from which Earth and other Solar System bodies were formed"
+        }
+      ],
+      "layout": {
+        "top": "56.1%",
+        "right": "37.2%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "following-the-cambrian-explosion",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Following the Cambrian explosion, 535 Ma, there have been at least five major "
+          },
+          {
+            "text": "mass extinctions",
+            "style": "link"
+          },
+          {
+            "text": " and many minor ones."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "57.2%",
+        "left": "69.7%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "kainops-invius-lateral-and",
+      "type": "image",
+      "src": "vital-sequences/earth/kainops-invius-lateral-and-ventral.jpg",
+      "alt": "Trilobites were highly successful marine animals through much of the Paleozoic, only to succumb to extinction at the Permian–Triassic extinction event",
+      "caption": [
+        {
+          "text": "Trilobites",
+          "style": "link"
+        },
+        {
+          "text": " were highly successful marine animals through much of the Paleozoic, only to succumb to extinction at the Permian–Triassic extinction event"
+        }
+      ],
+      "layout": {
+        "top": "5.3%",
+        "right": "11.2%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "earth-s-axis-of",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Earth's axis of rotation",
+            "style": "link"
+          },
+          {
+            "text": " is tilted with respect to the perpendicular to its orbital plane around the Sun, producing "
+          },
+          {
+            "text": "seasons",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "30.2%",
+        "left": "9.9%",
+        "width": "40%"
+      }
+    },
+    {
+      "id": "maple-trees-by-creek",
+      "type": "image",
+      "src": "vital-sequences/earth/maple-trees-by-creek.jpg",
+      "alt": "Maple leaves changing colour by a creek",
+      "caption": [
+        {
+          "text": "Maple leaves changing colour by a creek"
+        }
+      ],
+      "layout": {
+        "top": "41%",
+        "right": "59.7%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "humans-depend-on-earth",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Humans depend on Earth's "
+          },
+          {
+            "text": "biosphere",
+            "style": "link"
+          },
+          {
+            "text": " and natural resources for their survival, but have "
+          },
+          {
+            "text": "increasingly impacted the planet's environment",
+            "style": "link"
+          },
+          {
+            "text": "."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "42.9%",
+        "left": "57.5%",
+        "width": "49.7%"
+      }
+    },
+    {
+      "id": "rio-tinto-river-carolstoker",
+      "type": "image",
+      "src": "vital-sequences/earth/rio-tinto-river-carolstoker-nasa-ames-research-center.jpg",
+      "alt": "Acid mine drainage in the Rio Tinto River",
+      "caption": [
+        {
+          "text": "Acid mine drainage in the Rio Tinto River"
+        }
+      ],
+      "layout": {
+        "top": "54.4%",
+        "right": "8.3%",
+        "width": "28%"
+      }
+    },
+    {
+      "id": "earth-was-generally-believed",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Earth was generally believed to be "
+          },
+          {
+            "text": "the center of the universe",
+            "style": "link"
+          },
+          {
+            "text": " until the 16th century, when scientists first concluded that it was "
+          },
+          {
+            "text": "a moving object",
+            "style": "link"
+          },
+          {
+            "text": ", one of the planets of the Solar System."
+          }
+        ]
+      ],
+      "layout": {
+        "top": "28.8%",
+        "left": "39.4%",
+        "width": "54.5%"
+      }
+    },
+    {
+      "id": "plane-of-ecliptic",
+      "type": "image",
+      "src": "vital-sequences/earth/plane-of-ecliptic.jpg",
+      "alt": "A color enhanced photograph from the Moon of a range of components of the Solar System. The three dots at the lower left are from left to right the planets Saturn, Mars, and Mercury, and in the middle of the picture rises the Sun's corona over the dark limb of the Moon, which is from the right lit by earthshine.",
+      "caption": [
+        {
+          "text": "A color enhanced photograph from the "
+        },
+        {
+          "text": "Moon",
+          "style": "link"
+        },
+        {
+          "text": " of a range of components of the Solar System. The three dots at the lower left are from left to right the planets "
+        },
+        {
+          "text": "Saturn",
+          "style": "link"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Mars",
+          "style": "link"
+        },
+        {
+          "text": ", and "
+        },
+        {
+          "text": "Mercury",
+          "style": "link"
+        },
+        {
+          "text": ", and in the middle of the picture rises the "
+        },
+        {
+          "text": "Sun's corona",
+          "style": "link"
+        },
+        {
+          "text": " over the dark "
+        },
+        {
+          "text": "limb",
+          "style": "link"
+        },
+        {
+          "text": " of the Moon, which is from the right lit by "
+        },
+        {
+          "text": "earthshine",
+          "style": "link"
+        },
+        {
+          "text": "."
+        }
+      ],
+      "layout": {
+        "top": "37.1%",
+        "right": "15.3%",
+        "width": "35%"
+      }
+    }
+  ],
+  "Technology": [
+    {
+      "id": "temp-technology-0",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "6%",
+        "width": "36%",
+        "rotate": "-1deg"
+      }
+    },
+    {
+      "id": "temp-technology-1",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "14%",
+        "right": "6%",
+        "width": "36%",
+        "rotate": "1.2deg"
+      }
+    },
+    {
+      "id": "temp-technology-2",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "bottom": "12%",
+        "left": "30%",
+        "width": "36%",
+        "rotate": "-0.5deg"
+      }
+    }
+  ],
+  "Culture": [
+    {
+      "id": "temp-culture-0",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "6%",
+        "width": "36%",
+        "rotate": "-1deg"
+      }
+    },
+    {
+      "id": "temp-culture-1",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "14%",
+        "right": "6%",
+        "width": "36%",
+        "rotate": "1.2deg"
+      }
+    },
+    {
+      "id": "temp-culture-2",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "bottom": "12%",
+        "left": "30%",
+        "width": "36%",
+        "rotate": "-0.5deg"
+      }
+    }
+  ],
+  "Society": [
+    {
+      "id": "temp-society-0",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "6%",
+        "width": "36%",
+        "rotate": "-1deg"
+      }
+    },
+    {
+      "id": "temp-society-1",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "14%",
+        "right": "6%",
+        "width": "36%",
+        "rotate": "1.2deg"
+      }
+    },
+    {
+      "id": "temp-society-2",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "bottom": "12%",
+        "left": "30%",
+        "width": "36%",
+        "rotate": "-0.5deg"
+      }
+    }
+  ],
+  "Mathematics": [
+    {
+      "id": "temp-mathematics-0",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "10%",
+        "left": "6%",
+        "width": "36%",
+        "rotate": "-1deg"
+      }
+    },
+    {
+      "id": "temp-mathematics-1",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "top": "14%",
+        "right": "6%",
+        "width": "36%",
+        "rotate": "1.2deg"
+      }
+    },
+    {
+      "id": "temp-mathematics-2",
+      "type": "quote",
+      "paragraphs": [
+        [
+          {
+            "text": "Temp"
+          }
+        ]
+      ],
+      "layout": {
+        "bottom": "12%",
+        "left": "30%",
+        "width": "36%",
+        "rotate": "-0.5deg"
       }
     }
   ]

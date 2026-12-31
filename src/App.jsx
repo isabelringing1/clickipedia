@@ -966,6 +966,9 @@ function Game({ session }) {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [activeVitalSequence, setActiveVitalSequence] = useState(null);
+  // The Epiphany whose icon just dropped into its slot, while the slot
+  // plays its landing.
+  const [landingVitalArticle, setLandingVitalArticle] = useState(null);
   const [activeView, setActiveView] = useState(() =>
     session.game.doorUnlocked && session.game.lastView === "topics"
       ? "topics"
@@ -1156,9 +1159,13 @@ function Game({ session }) {
     ],
   );
 
-  const completeVitalArticleSequence = useCallback(() => {
-    setActiveVitalSequence(null);
-  }, []);
+  const completeVitalArticleSequence = useCallback(
+    ({ landed } = {}) => {
+      setLandingVitalArticle(landed ? activeVitalSequence?.label : null);
+      setActiveVitalSequence(null);
+    },
+    [activeVitalSequence],
+  );
 
   useEffect(() => {
     setQuests((current) => {
@@ -2442,6 +2449,13 @@ function Game({ session }) {
                       ]
                     : null
                 }
+                // Counts from 0 when the upgrades unlock (the first
+                // civilization has ended), up one with each run started.
+                civilizationCount={
+                  genesesUnlocked && firstGenesisEnded
+                    ? Math.max(0, genesisCount - 1)
+                    : null
+                }
                 onThink={thinkOnce}
               />
               <div
@@ -2595,6 +2609,11 @@ function Game({ session }) {
                       wisdom={wisdom}
                       understoodArticles={understoodVitalArticles}
                       onUnderstand={understandVitalArticle}
+                      // Its slot stays empty until the sequence's icon
+                      // lands in it.
+                      pendingLabel={activeVitalSequence?.label}
+                      landingLabel={landingVitalArticle}
+                      onLanded={() => setLandingVitalArticle(null)}
                     />
                   </section>
                 </div>

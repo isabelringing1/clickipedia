@@ -669,3 +669,249 @@ code {
   position: absolute;
   inset: 0 -5px;
 }
+
+/* Article panel */
+.article-toggle input {
+  margin: 0;
+}
+
+.article-column {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--ed-border);
+  background: var(--ed-panel);
+}
+
+.article-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  z-index: 3;
+  cursor: ew-resize;
+}
+
+.article-resize:hover {
+  background: var(--ed-accent-soft);
+}
+
+.article-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.article-bar {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+
+.article-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--ed-border);
+  font-size: 11px;
+}
+
+.article-meta a {
+  color: var(--ed-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.article-tip {
+  color: var(--ed-muted);
+}
+
+.article-scroll {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  padding: 4px 16px 40px;
+}
+
+.article-note {
+  color: var(--ed-muted);
+}
+
+.article-note.error {
+  color: var(--ed-danger);
+}
+
+.article-content {
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #202122;
+}
+
+.article-content ::selection {
+  background: #c7d7f5;
+}
+
+.article-content a {
+  color: #3366cc;
+  text-decoration: none;
+  -webkit-user-drag: none;
+}
+
+.article-content a.new {
+  color: #d73333;
+}
+
+.article-content h2,
+.article-content h3,
+.article-content h4 {
+  margin: 1.2em 0 0.4em;
+  font-family: "Linux Libertine", Georgia, Times, serif;
+  font-weight: normal;
+  line-height: 1.3;
+}
+
+.article-content h2 {
+  border-bottom: 1px solid #c8ccd1;
+  font-size: 1.5em;
+}
+
+.article-content h3 {
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.article-content p {
+  margin: 0.5em 0;
+}
+
+.article-content sup.reference,
+.article-content .mw-ref {
+  font-size: 0.7em;
+  user-select: none;
+}
+
+.article-content img {
+  max-width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+}
+
+.article-content figure {
+  float: right;
+  clear: right;
+  max-width: 45%;
+  margin: 0.3em 0 0.8em 1em;
+  padding: 4px;
+  border: 1px solid #c8ccd1;
+  background: #f8f9fa;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.article-content figcaption {
+  padding-top: 4px;
+}
+
+.article-content [data-seq-file] img {
+  cursor: copy;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.1s;
+}
+
+.article-content [data-seq-file]:hover img {
+  outline-color: var(--ed-accent);
+}
+
+.article-content table {
+  max-width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.article-content .infobox {
+  float: right;
+  clear: right;
+  width: 45%;
+  margin: 0 0 1em 1em;
+  border: 1px solid #c8ccd1;
+  background: #f8f9fa;
+}
+
+.article-content .infobox th,
+.article-content .infobox td {
+  padding: 2px 4px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.article-content ul.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.article-content .gallerybox {
+  width: 140px;
+  font-size: 11px;
+}
+
+.article-content .hatnote {
+  padding-left: 1.6em;
+  color: #54595d;
+  font-style: italic;
+}
+
+.article-content .mw-references-wrap,
+.article-content .reflist,
+.article-content .sistersitebox,
+.article-content .noprint,
+.article-content .metadata,
+.article-content .ambox,
+.article-content .mw-empty-elt,
+.article-content .mwe-math-mathml-inline,
+.article-content .mwe-math-mathml-display {
+  display: none;
+}
+
+.clip-bar {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 300px;
+  padding: 6px 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+  font-size: 12px;
+}
+
+.clip-bar .primary {
+  border-color: var(--ed-accent);
+  background: var(--ed-accent);
+  color: white;
+  font-weight: 600;
+}
+
+.clip-bar .primary:hover:not(:disabled) {
+  border-color: #2a55aa;
+  background: #2a55aa;
+}
+
+.clip-summary {
+  flex-basis: 100%;
+  color: var(--ed-muted);
+}

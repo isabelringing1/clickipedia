@@ -398,7 +398,10 @@ function WinBox({ name, time, openedPercent, onKeepGoing, onReset }) {
     <div className="genesis-box genesis-finale-box">
       <h2 className="genesis-title">{`${name} endures!`}</h2>
       <p className="genesis-result">
-        Congratulations, you have surpassed the Great Filter.
+        You have gained enough knowledge and surpassed the Great Filter.
+      </p>
+      <p className="genesis-result">
+        Carry your learnings and heritage forward and prosper.
       </p>
       <p className="genesis-result genesis-win-stats">
         Total time: {formatDuration(time)}
@@ -861,7 +864,7 @@ export default function Geneses({
                 const count = skills[skill.id];
                 const currency = CURRENCY_BY_ID[skill.currency];
                 return (
-                  <li key={skill.id} className="genesis-role">
+                  <li key={skill.id} className="genesis-role genesis-skill">
                     <span className="genesis-role-name">{skill.name}</span>
                     <span
                       className="room-card-count genesis-role-count"

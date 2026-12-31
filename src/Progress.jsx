@@ -101,6 +101,9 @@ export function CurrencyStats({
   // The Geneses upgrades on offer (Training, Settlers), shown in a section
   // of their own under Reasoning, or null.
   genesisOffers = null,
+  // Civilizations started since the Geneses upgrades unlocked, shown above
+  // them, or null to hide it.
+  civilizationCount = null,
   // Vital Articles' multiplier on how fast Autos open articles and Auto
   // Thinkers think.
   rateMultiplier = 1,
@@ -121,7 +124,8 @@ export function CurrencyStats({
         </span>
       </span>
     );
-  if (shown.length === 0 && !showAutos && !reasoning && !genesisOffers?.length) {
+  const showGenesis = genesisOffers?.length > 0 || civilizationCount !== null;
+  if (shown.length === 0 && !showAutos && !reasoning && !showGenesis) {
     return null;
   }
   return (
@@ -258,9 +262,15 @@ export function CurrencyStats({
         </div>
       )}
       {/* The Geneses upgrades, in their own section under Reasoning. */}
-      {genesisOffers?.length > 0 && (
+      {showGenesis && (
         <div className="progress-container currency-stats">
-          {genesisOffers.map((offer) => (
+          {civilizationCount !== null && (
+            <div className="progress-stat-row">
+              <span>Civilizations</span>
+              <strong>{formatNumber(civilizationCount)}</strong>
+            </div>
+          )}
+          {(genesisOffers ?? []).map((offer) => (
             <ShopButton
               key={offer.card.id}
               offer={offer}

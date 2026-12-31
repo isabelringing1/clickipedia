@@ -91,7 +91,14 @@ function VitalArticleLink({ label, x, y }) {
   );
 }
 
-function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
+function VitalArticles({
+  wisdom,
+  understoodArticles,
+  onUnderstand,
+  pendingLabel,
+  landingLabel,
+  onLanded,
+}) {
   const [tooltip, setTooltip] = useState(null);
   // Each one understood makes the next dearer, and multiplies Auto speed and Reasoning.
   const understood = understoodCount(understoodArticles);
@@ -121,7 +128,9 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
     <>
       <div className="vital-articles">
         <svg
-          className="vital-articles-diagram"
+          className={`vital-articles-diagram${
+            landingLabel ? " vital-slot-impact" : ""
+          }`}
           viewBox="0 0 800 660"
           role="img"
           aria-labelledby="vital-articles-title vital-articles-description"
@@ -134,67 +143,80 @@ function VitalArticles({ wisdom, understoodArticles, onUnderstand }) {
             className="vital-polygon"
             points={vertices.map(({ x, y }) => `${x},${y}`).join(" ")}
           />
-          {vertices.map(({ label, color, icon, iconSize, x, y }) => (
+          {vertices.map(({ label, color, icon, iconSize, x, y }) => {
             // Until understood, an Epiphany is a gray circle named "???";
             // once the next is affordable, hovering one shows its image in
-            // black and white.
-            <g
-              className={`vital-node${
-                understoodArticles[label] ? " understood" : " hidden"
-              }${
-                icon ? " has-icon" : ""
-              }${wisdom >= cost ? " can-understand" : ""}`}
-              key={label}
-              style={{ "--vital-color": color }}
-              onMouseEnter={(event) =>
-                showTooltip(event, understoodArticles[label])
-              }
-              onMouseLeave={() => setTooltip(null)}
-              onFocus={(event) => showTooltip(event, understoodArticles[label])}
-              onBlur={() => setTooltip(null)}
-            >
-              <circle
-                cx={x}
-                cy={y}
-                r={NODE_RADIUS}
-                role="button"
-                tabIndex="0"
-                aria-label={
-                  understoodArticles[label]
-                    ? `${label} understood`
-                    : `Understand an unknown Epiphany for ${cost} Wisdom`
-                }
-                aria-disabled={
-                  !understoodArticles[label] && wisdom < cost
-                }
-                onClick={() => onUnderstand(label)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onUnderstand(label);
+            // black and white. During its sequence it shows as empty.
+            const pending = label === pendingLabel;
+            const understood = understoodArticles[label] && !pending;
+            return (
+              <g
+                className={`vital-node${understood ? " understood" : " hidden"}${
+                  icon ? " has-icon" : ""
+                }${wisdom >= cost && !pending ? " can-understand" : ""}${
+                  label === landingLabel ? " slotting-in" : ""
+                }`}
+                key={label}
+                data-vital-slot={label}
+                onAnimationEnd={(event) => {
+                  if (
+                    label === landingLabel &&
+                    event.animationName === "vital-node-slam"
+                  ) {
+                    onLanded?.();
                   }
                 }}
-              />
-              {icon && (
-                <image
-                  className="vital-node-icon"
-                  href={icon}
-                  x={x - iconSize / 2}
-                  y={y - iconSize / 2}
-                  width={iconSize}
-                  height={iconSize}
-                  aria-hidden="true"
+                style={{ "--vital-color": color }}
+                onMouseEnter={(event) =>
+                  showTooltip(event, understoodArticles[label])
+                }
+                onMouseLeave={() => setTooltip(null)}
+                onFocus={(event) =>
+                  showTooltip(event, understoodArticles[label])
+                }
+                onBlur={() => setTooltip(null)}
+              >
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={NODE_RADIUS}
+                  role="button"
+                  tabIndex="0"
+                  aria-label={
+                    understoodArticles[label]
+                      ? `${label} understood`
+                      : `Understand an unknown Epiphany for ${cost} Wisdom`
+                  }
+                  aria-disabled={!understoodArticles[label] && wisdom < cost}
+                  onClick={() => onUnderstand(label)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onUnderstand(label);
+                    }
+                  }}
                 />
-              )}
-              {understoodArticles[label] ? (
-                <VitalArticleLink label={label} x={x} y={y} />
-              ) : (
-                <text x={x} y={y + 53}>
-                  ???
-                </text>
-              )}
-            </g>
-          ))}
+                {icon && (
+                  <image
+                    className="vital-node-icon"
+                    href={icon}
+                    x={x - iconSize / 2}
+                    y={y - iconSize / 2}
+                    width={iconSize}
+                    height={iconSize}
+                    aria-hidden="true"
+                  />
+                )}
+                {understood ? (
+                  <VitalArticleLink label={label} x={x} y={y} />
+                ) : (
+                  <text x={x} y={y + 53}>
+                    ???
+                  </text>
+                )}
+              </g>
+            );
+          })}
         </svg>
       </div>
       <VitalArticleTooltip tooltip={tooltip} />
